@@ -1,0 +1,11 @@
+# Netlify: compila el frontend con Vite y publica /dist.
+# Las funciones (backend sin servidor) viven en netlify/functions.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SPA: cualquier ruta del navegador carga index.html (React Router decide).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

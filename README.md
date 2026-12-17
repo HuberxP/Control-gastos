@@ -1,0 +1,51 @@
+# Control de Gastos 💸
+
+App web personal para registrar ingresos, egresos, transferencias, deudas y gastos fijos,
+ver resúmenes con gráficos y pedir consejos a la IA **DeepSeek** (solo con tu permiso).
+
+## Arquitectura (fase 1: Netlify + Supabase)
+
+```
+Navegador (React + Vite)  ──►  Supabase (Postgres + Auth + RLS)
+        │                          ▲
+        └──►  Netlify Function /api/asesor ──► DeepSeek API
+                 (guarda la API key, verifica que seas el propietario)
+```
+
+| Pieza | Qué hace | Por qué |
+|---|---|---|
+| **React + Vite** (`src/`) | Interfaz: resumen, movimientos, análisis, deudas, asesor, ajustes | Vite compila rápido y genera archivos estáticos que Netlify sirve gratis. |
+| **Supabase** | Base de datos Postgres, login y seguridad | Gratis, y la seguridad la hacen las **políticas RLS** en la base: solo el email propietario lee/escribe, aunque la clave publicable sea pública. |
+| **Funciones SQL** (`resumen()`, `gastos_categoria()`, `revisar_tope()`…) | Cálculos de saldos, topes, deudas | El cálculo vive junto a los datos: una consulta en vez de muchas. |
+| **Netlify Function** (`netlify/functions/asesor.mts`) | Único "backend" propio | La API key de DeepSeek es secreta y no puede ir al navegador. |
+| **`src/lib/data.js`** | Toda la lectura/escritura de datos | Cuando pasemos a Express + VPS (fase 2), solo cambia este archivo. |
+
+### Privacidad con la IA
+Antes de enviar nada, la página **Asesor IA** te muestra el JSON exacto: totales por mes y
+categoría, saldos, topes y deudas con nombres reemplazados por "Persona 1, 2…". Nunca se
+envían descripciones ni nombres. Solo se envía si marcas la casilla de consentimiento.
+
+## Suposiciones de la v1
+- Moneda única: **COP**, sin decimales. Sin tarjetas de crédito ni cuentas en dólares.
+- Datos en el proyecto Supabase existente (tablas `cuentas`, `categorias`, `movimientos`, `deudas`, `recurrentes`, `terceros`).
+- El **perfil para la IA** (sobre mí, metas) se guarda solo en el navegador (localStorage).
+- Un solo usuario (propietario). Multiusuario llega en una fase posterior.
+
+## Configuración
+
+Variables de entorno en Netlify (*Site configuration → Environment variables*):
+
+| Variable | Pública | Valor |
+|---|---|---|
+| `VITE_SUPABASE_URL` | sí | URL del proyecto Supabase |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | sí | clave `sb_publishable_…` |
+| `DEEPSEEK_API_KEY` | **secreta** | tu clave de https://platform.deepseek.com (alcance: Functions) |
+| `DEEPSEEK_MODEL` | no | opcional, por defecto `deepseek-chat` |
+
+## Desarrollo local
+```bash
+cp .env.example .env.local   # pon la URL y la clave publicable
+npm install
+npm run dev                  # solo frontend
+npx netlify dev              # frontend + función del asesor
+```

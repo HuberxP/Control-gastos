@@ -1,0 +1,43 @@
+import { useState } from 'react'
+import { supabase } from '../lib/supabase'
+
+// Login con email + contraseña de Supabase Auth.
+// Solo el email configurado como propietario (config_privada) puede ver datos:
+// cualquier otro usuario entra pero las políticas RLS le devuelven vacío.
+export default function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [modo, setModo] = useState('password')
+  const [msg, setMsg] = useState('')
+  const [cargando, setCargando] = useState(false)
+
+  const entrar = async (e) => {
+    e.preventDefault()
+    setCargando(true)
+    setMsg('')
+    const { error } =
+      modo === 'password'
+        ? await supabase.auth.signInWithPassword({ email, password })
+        : await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin, shouldCreateUser: false } })
+    setCargando(false)
+    if (error) setMsg(error.message)
+    else if (modo === 'link') setMsg('Te envié un enlace a tu correo. Ábrelo en este dispositivo.')
+  }
+
+  return (
+    <div className="centro">
+      <form className="tarjeta login" onSubmit={entrar}>
+        <h1>💸 Control de Gastos</h1>
+        <label>Correo<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        {modo === 'password' && (
+          <label>Contraseña<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        )}
+        <button className="btn" disabled={cargando}>{cargando ? 'Entrando…' : modo === 'password' ? 'Entrar' : 'Enviar enlace'}</button>
+        <button type="button" className="btn-link" onClick={() => setModo(modo === 'password' ? 'link' : 'password')}>
+          {modo === 'password' ? 'Prefiero un enlace mágico por correo' : 'Usar contraseña'}
+        </button>
+        {msg && <p className="aviso">{msg}</p>}
+      </form>
+    </div>
+  )
+}
