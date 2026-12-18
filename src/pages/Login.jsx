@@ -21,20 +21,20 @@ export default function Login() {
         : await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin, shouldCreateUser: false } })
     setCargando(false)
     if (error) setMsg(error.message)
-    else if (modo === 'link') setMsg('Te envié un enlace a tu correo. Ábrelo en este dispositivo.')
+    else if (modo === 'link') setMsg('Enviamos un enlace de acceso a su correo. Ábralo en este dispositivo.')
   }
 
   return (
     <div className="centro">
       <form className="tarjeta login" onSubmit={entrar}>
         <h1>💸 Control de Gastos</h1>
-        <label>Correo<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>Correo Electrónico<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         {modo === 'password' && (
           <label>Contraseña<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         )}
-        <button className="btn" disabled={cargando}>{cargando ? 'Entrando…' : modo === 'password' ? 'Entrar' : 'Enviar enlace'}</button>
+        <button className="btn" disabled={cargando}>{cargando ? 'Ingresando…' : modo === 'password' ? 'Iniciar Sesión' : 'Enviar Enlace'}</button>
         <button type="button" className="btn-link" onClick={() => setModo(modo === 'password' ? 'link' : 'password')}>
-          {modo === 'password' ? 'Prefiero un enlace mágico por correo' : 'Usar contraseña'}
+          {modo === 'password' ? 'Ingresar con Enlace por Correo' : 'Ingresar con Contraseña'}
         </button>
         {msg && <p className="aviso">{msg}</p>}
       </form>

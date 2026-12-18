@@ -68,31 +68,31 @@ export default function Asesor() {
 
   return (
     <div className="stack">
-      <h2>Asesor IA ✨ <small className="tenue">DeepSeek</small></h2>
+      <h2>Asesor Financiero IA ✨ <small className="tenue">DeepSeek</small></h2>
       <section className="tarjeta">
-        <p className="tenue">Nada se envía hasta que veas exactamente qué datos salen y lo apruebes. Van totales por mes y categoría, saldos y deudas sin nombres; nunca descripciones ni personas.</p>
+        <p className="tenue">No se envía ninguna información sin su aprobación previa. Solo se comparten totales por mes y categoría, saldos y deudas anonimizadas; nunca descripciones ni nombres de personas.</p>
         <div className="grid-2">
           <label>Periodo
-            <select value={meses} onChange={(e) => setMeses(Number(e.target.value))}><option value={1}>Este mes</option><option value={3}>Últimos 3 meses</option><option value={6}>Últimos 6 meses</option></select>
+            <select value={meses} onChange={(e) => setMeses(Number(e.target.value))}><option value={1}>Mes Actual</option><option value={3}>Últimos 3 Meses</option><option value={6}>Últimos 6 Meses</option></select>
           </label>
-          <label>Pregunta (opcional)<input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="¿Cómo puedo ahorrar 500 mil al mes?" /></label>
+          <label>Consulta Específica (Opcional)<input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Ej.: ¿Cómo puedo ahorrar $500.000 al mes?" /></label>
         </div>
-        <button className="btn" onClick={preparar} disabled={estado === 'preparando'}>{estado === 'preparando' ? 'Preparando…' : '1. Preparar datos'}</button>
+        <button className="btn" onClick={preparar} disabled={estado === 'preparando'}>{estado === 'preparando' ? 'Preparando…' : '1. Preparar Datos'}</button>
       </section>
 
       {datos && (
         <section className="tarjeta">
-          <h3>Esto es lo que se enviaría</h3>
+          <h3>Vista Previa de los Datos a Enviar</h3>
           <pre className="json">{JSON.stringify(datos, null, 2)}</pre>
-          <label className="check"><input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} /> Acepto enviar estos datos a DeepSeek para este análisis.</label>
-          <button className="btn" disabled={!acepto || estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Analizando… (puede tardar ~30 s)' : '2. Pedir análisis'}</button>
+          <label className="check"><input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} /> Autorizo el envío de estos datos a DeepSeek para este análisis.</label>
+          <button className="btn" disabled={!acepto || estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : '2. Solicitar Análisis'}</button>
         </section>
       )}
 
       {error && <p className="error">{error}</p>}
       {respuesta && (
         <section className="tarjeta">
-          <h3>Análisis</h3>
+          <h3>Resultado del Análisis</h3>
           <Markdown texto={respuesta.texto} />
           {respuesta.uso && <small className="tenue">Modelo {respuesta.modelo} · {respuesta.uso.total_tokens} tokens</small>}
         </section>

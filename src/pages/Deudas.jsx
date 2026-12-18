@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getDeudas, guardarDeuda, getCatalogos, guardarMovimiento, guardarTercero } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
+import { ESTADO_DEUDA, cap } from '../lib/etiquetas'
 
 // Deudas y préstamos. Una deuda "pausada" es la que pagas cuando puedas:
 // no cuenta en los totales activos ni genera alertas de vencimiento.
@@ -24,20 +25,20 @@ export default function Deudas() {
   const Bloque = ({ titulo, items, clase }) => (
     <section className="tarjeta">
       <h3>{titulo} <span className={clase}>{money(items.filter((d) => d.estado === 'activa').reduce((s, d) => s + Number(d.pendiente), 0))}</span></h3>
-      {items.length === 0 && <p className="tenue">Nada por aquí.</p>}
+      {items.length === 0 && <p className="tenue">No hay registros.</p>}
       {items.map((d) => {
         const vencida = d.estado === 'activa' && d.fecha_limite && d.fecha_limite < hoyCO() && d.pendiente > 0
         const pct = d.total > 0 ? (d.abonado / d.total) * 100 : 0
         return (
           <div key={d.id} className={'deuda ' + d.estado}>
             <div className="fila-entre">
-              <div><b>{d.tercero}</b> {d.descripcion && <span className="tenue">· {d.descripcion}</span>}
-                <span className={'chip ' + (vencida ? 'neg' : '')}>{vencida ? 'vencida' : d.estado}</span></div>
+              <div><b>{d.tercero}</b> {d.descripcion && <span className="tenue">· {cap(d.descripcion)}</span>}
+                <span className={'chip ' + (vencida ? 'neg' : '')}>{vencida ? 'Vencida' : ESTADO_DEUDA[d.estado]}</span></div>
               <b>{money(d.pendiente)}</b>
             </div>
             <div className="barra"><div style={{ width: pct + '%', background: '#22c55e' }} /></div>
             <div className="fila-entre">
-              <small className="tenue">Total {money(d.total)} · abonado {money(d.abonado)} · desde {fechaLarga(d.fecha)}{d.fecha_limite && ` · límite ${fechaLarga(d.fecha_limite)}`}</small>
+              <small className="tenue">Total: {money(d.total)} · Abonado: {money(d.abonado)} · Desde: {fechaLarga(d.fecha)}{d.fecha_limite && ` · Fecha límite: ${fechaLarga(d.fecha_limite)}`}</small>
               <div className="fila">
                 {d.estado !== 'saldada' && d.pendiente > 0 && <button className="btn-sec" onClick={() => setAbono(d)}>Abonar</button>}
                 {d.estado === 'activa' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'pausada')}>Pausar</button>}
@@ -55,15 +56,15 @@ export default function Deudas() {
   return (
     <div className="stack">
       <header className="fila-entre">
-        <h2>Deudas y préstamos</h2>
+        <h2>Deudas y Préstamos</h2>
         <div className="fila">
-          <label className="check"><input type="checkbox" checked={verSaldadas} onChange={(e) => setVerSaldadas(e.target.checked)} /> Ver saldadas</label>
-          <button className="btn" onClick={() => setForm({ direccion: 'debo', estado: 'activa', fecha: hoyCO(), monto_base: '' })}>+ Nueva</button>
+          <label className="check"><input type="checkbox" checked={verSaldadas} onChange={(e) => setVerSaldadas(e.target.checked)} /> Mostrar Saldadas</label>
+          <button className="btn" onClick={() => setForm({ direccion: 'debo', estado: 'activa', fecha: hoyCO(), monto_base: '' })}>+ Nueva Deuda</button>
         </div>
       </header>
       <div className="grid-2">
-        <Bloque titulo="Yo debo" items={grupo('debo')} clase="neg" />
-        <Bloque titulo="Me deben" items={grupo('me_deben')} clase="pos" />
+        <Bloque titulo="Por Pagar" items={grupo('debo')} clase="neg" />
+        <Bloque titulo="Por Cobrar" items={grupo('me_deben')} clase="pos" />
       </div>
       {form && <FormDeuda inicial={form} terceros={cat.data.terceros} onClose={() => setForm(null)} onSaved={() => { setForm(null); deudas.reload(); cat.reload() }} />}
       {abono && <FormAbono deuda={abono} cuentas={cat.data.cuentas} onClose={() => setAbono(null)} onSaved={() => { setAbono(null); deudas.reload() }} />}
@@ -88,27 +89,27 @@ function FormDeuda({ inicial, terceros, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{d.id ? 'Editar deuda' : 'Nueva deuda'}</h3>
+        <h3>{d.id ? 'Editar Deuda' : 'Nueva Deuda'}</h3>
         <div className="segmentado">
-          <button type="button" className={d.direccion === 'debo' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'debo' })}>Yo debo</button>
-          <button type="button" className={d.direccion === 'me_deben' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'me_deben' })}>Me deben</button>
+          <button type="button" className={d.direccion === 'debo' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'debo' })}>Por Pagar</button>
+          <button type="button" className={d.direccion === 'me_deben' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'me_deben' })}>Por Cobrar</button>
         </div>
         <div className="grid-2">
-          <label>Persona/entidad
+          <label>Persona o Entidad
             <select value={d.tercero_id || ''} onChange={set('tercero_id')} required>
-              <option value="">—</option>{terceros.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}<option value="nuevo">+ Nueva…</option>
+              <option value="">—</option>{terceros.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}<option value="nuevo">+ Agregar Nueva…</option>
             </select>
           </label>
           {d.tercero_id === 'nuevo' && <label>Nombre<input value={d.nuevo_tercero || ''} onChange={set('nuevo_tercero')} required /></label>}
           <label>Monto (COP)<input type="number" min="0" value={d.monto_base} onChange={set('monto_base')} required /></label>
           <label>Fecha<input type="date" value={d.fecha} onChange={set('fecha')} /></label>
-          <label>Fecha límite (opcional)<input type="date" value={d.fecha_limite || ''} onChange={set('fecha_limite')} /></label>
+          <label>Fecha Límite (Opcional)<input type="date" value={d.fecha_limite || ''} onChange={set('fecha_limite')} /></label>
           <label>Estado
-            <select value={d.estado} onChange={set('estado')}><option value="activa">Activa</option><option value="pausada">Pausada (pago cuando pueda)</option><option value="saldada">Saldada</option></select>
+            <select value={d.estado} onChange={set('estado')}><option value="activa">Activa</option><option value="pausada">Pausada (Pago Flexible)</option><option value="saldada">Saldada</option></select>
           </label>
         </div>
         <label>Descripción<input value={d.descripcion || ''} onChange={set('descripcion')} /></label>
-        <small className="tenue">El monto aquí no mueve tus cuentas. Si el dinero sí entró o salió de una cuenta, regístralo también como movimiento.</small>
+        <small className="tenue">Este monto no afecta los saldos de sus cuentas. Si el dinero entró o salió de una cuenta, regístrelo también como movimiento.</small>
         {error && <p className="error">{error}</p>}
         <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
       </form>
@@ -135,7 +136,7 @@ function FormAbono({ deuda, cuentas, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{deuda.direccion === 'debo' ? 'Pagar a' : 'Recibir de'} {deuda.tercero}</h3>
+        <h3>{deuda.direccion === 'debo' ? 'Registrar Pago a' : 'Registrar Cobro a'} {deuda.tercero}</h3>
         <p className="tenue">Pendiente: {money(deuda.pendiente)}</p>
         <div className="grid-2">
           <label>Monto<input type="number" min="1" max={deuda.pendiente} value={monto} onChange={(e) => setMonto(e.target.value)} required /></label>
@@ -143,7 +144,7 @@ function FormAbono({ deuda, cuentas, onClose, onSaved }) {
           <label>Cuenta<select value={cuenta_id} onChange={(e) => setCuenta(e.target.value)}>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
         </div>
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Registrar abono</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Registrar Abono</button></div>
       </form>
     </div>
   )

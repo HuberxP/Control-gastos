@@ -15,7 +15,7 @@ const NAV = [
   ['/movimientos', 'Movimientos', '📒'],
   ['/analisis', 'Análisis', '📊'],
   ['/deudas', 'Deudas', '🤝'],
-  ['/asesor', 'Asesor', '✨'],
+  ['/asesor', 'Asesor IA', '✨'],
   ['/ajustes', 'Ajustes', '⚙️'],
 ]
 
@@ -36,15 +36,15 @@ export default function App() {
   return (
     <div className="app">
       <nav className="nav">
-        <div className="marca">💸 Gastos</div>
+        <div className="marca">💸 Control de Gastos</div>
         {NAV.map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'} className="nav-link">
             <span className="nav-icon">{icon}</span>
             <span className="nav-label">{label}</span>
           </NavLink>
         ))}
-        {disponible && <button className="btn-sec instalar-nav" onClick={instalar}>📲 Instalar app</button>}
-        <button className="btn-link salir" onClick={() => supabase.auth.signOut()}>Salir</button>
+        {disponible && <button className="btn-sec instalar-nav" onClick={instalar}>📲 Instalar App</button>}
+        <button className="btn-link salir" onClick={() => supabase.auth.signOut()}>Cerrar Sesión</button>
       </nav>
       {pathname !== '/asesor' && pathname !== '/ajustes' && (
         <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento">+</Link>

@@ -3,6 +3,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { getResumen } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, COLORES, fechaLarga } from '../lib/format'
+import { TIPO_CUENTA } from '../lib/etiquetas'
 
 // Panel principal: usa la función SQL resumen() que ya existe en Supabase,
 // así el cálculo pesado vive en la base de datos (una sola consulta).
@@ -11,27 +12,27 @@ export default function Resumen() {
   if (loading) return <p>Cargando…</p>
   if (error) return <p className="error">{error}</p>
 
-  const cats = (r.mes.categorias || []).map((c) => ({ name: c.categoria, value: Number(c.total) }))
+  const cats = (r.mes.categorias || []).map((c) => ({ name: c.categoria === 'Sin categoría' ? 'Sin Categoría' : c.categoria, value: Number(c.total) }))
   const balance = r.mes.ingresos - r.mes.egresos
 
   return (
     <div className="stack">
       <header className="fila-entre">
-        <h2>Resumen · {fechaLarga(r.hoy)}</h2>
-        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1">+ Movimiento</Link>
+        <h2>Resumen General · {fechaLarga(r.hoy)}</h2>
+        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1">+ Nuevo Movimiento</Link>
       </header>
 
       <div className="kpis">
-        <Kpi titulo="Saldo total" valor={money(r.saldo_total)} />
-        <Kpi titulo="Libre tras fijos" valor={money(r.saldo_libre)} nota={`Fijos pendientes: ${money(r.fijos_pendientes)}`} />
-        <Kpi titulo="Gasto diario (30 d)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Te alcanza ~${r.dias_saldo} días` : ''} />
-        <Kpi titulo="Balance del mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`+${money(r.mes.ingresos)} / −${money(r.mes.egresos)}`} />
+        <Kpi titulo="Saldo Total" valor={money(r.saldo_total)} />
+        <Kpi titulo="Disponible Tras Gastos Fijos" valor={money(r.saldo_libre)} nota={`Gastos fijos pendientes: ${money(r.fijos_pendientes)}`} />
+        <Kpi titulo="Gasto Diario Promedio (30 Días)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Cobertura estimada: ${r.dias_saldo} días` : ''} />
+        <Kpi titulo="Balance del Mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`+${money(r.mes.ingresos)} / −${money(r.mes.egresos)}`} />
       </div>
 
       <div className="grid-2">
         <section className="tarjeta">
-          <h3>Gastos del mes por categoría</h3>
-          {cats.length === 0 ? <p className="tenue">Aún no hay gastos este mes.</p> : (
+          <h3>Gastos del Mes por Categoría</h3>
+          {cats.length === 0 ? <p className="tenue">No hay gastos registrados este mes.</p> : (
             <div className="pie-wrap">
               <ResponsiveContainer width="100%" height={240}>
                 <PieChart>
@@ -54,13 +55,13 @@ export default function Resumen() {
           <h3>Cuentas</h3>
           <ul className="lista">
             {r.cuentas.map((c) => (
-              <li key={c.id}><span className="punto" style={{ background: c.color }} />{c.nombre}<span className="tenue"> · {c.tipo}</span><b>{money(c.saldo)}</b></li>
+              <li key={c.id}><span className="punto" style={{ background: c.color }} />{c.nombre}<span className="tenue"> · {TIPO_CUENTA[c.tipo] || c.tipo}</span><b>{money(c.saldo)}</b></li>
             ))}
           </ul>
           <h3>Deudas</h3>
           <ul className="lista">
-            <li>Debo<b className="neg">{money(r.deudas.debo)}</b></li>
-            <li>Me deben<b className="pos">{money(r.deudas.me_deben)}</b></li>
+            <li>Por Pagar<b className="neg">{money(r.deudas.debo)}</b></li>
+            <li>Por Cobrar<b className="pos">{money(r.deudas.me_deben)}</b></li>
             <li>Pausadas<b>{r.deudas.pausadas}</b></li>
             {r.deudas.vencidas > 0 && <li className="neg">Vencidas<b>{r.deudas.vencidas}</b></li>}
           </ul>
@@ -69,7 +70,7 @@ export default function Resumen() {
 
       {r.topes.length > 0 && (
         <section className="tarjeta">
-          <h3>Topes mensuales</h3>
+          <h3>Topes Mensuales</h3>
           {r.topes.map((t) => {
             const pct = Math.min(100, (t.gastado / t.tope) * 100)
             return (
@@ -84,10 +85,10 @@ export default function Resumen() {
 
       {r.recurrentes.length > 0 && (
         <section className="tarjeta">
-          <h3>Gastos fijos próximos</h3>
+          <h3>Próximos Gastos Fijos</h3>
           <ul className="lista">
             {r.recurrentes.map((x) => (
-              <li key={x.id}>{x.nombre}<span className="tenue"> · {x.dias_faltan <= 0 ? 'hoy/vencido' : `en ${x.dias_faltan} días`}</span><b>{money(x.monto)}</b></li>
+              <li key={x.id}>{x.nombre}<span className="tenue"> · {x.dias_faltan <= 0 ? 'Vence hoy o vencido' : `En ${x.dias_faltan} días`}</span><b>{money(x.monto)}</b></li>
             ))}
           </ul>
         </section>

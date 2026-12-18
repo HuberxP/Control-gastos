@@ -22,7 +22,7 @@ export default function Analisis() {
       if (m.tipo === 'ingreso') porMes[ym].ingresos += Number(m.monto)
       if (m.tipo === 'egreso') {
         porMes[ym].egresos += Number(m.monto)
-        const n = nombres[m.categoria_id] || 'Sin categoría'
+        const n = nombres[m.categoria_id] || 'Sin Categoría'
         porCatMes[ym] ??= { ym }
         porCatMes[ym][n] = (porCatMes[ym][n] || 0) + Number(m.monto)
         totCat[n] = (totCat[n] || 0) + Number(m.monto)
@@ -46,21 +46,21 @@ export default function Analisis() {
   return (
     <div className="stack">
       <header className="fila-entre">
-        <h2>Análisis</h2>
+        <h2>Análisis Financiero</h2>
         <select value={meses} onChange={(e) => setMeses(Number(e.target.value))}>
-          <option value={3}>Últimos 3 meses</option><option value={6}>Últimos 6 meses</option><option value={12}>Últimos 12 meses</option>
+          <option value={3}>Últimos 3 Meses</option><option value={6}>Últimos 6 Meses</option><option value={12}>Últimos 12 Meses</option>
         </select>
       </header>
 
-      {porMes.length === 0 ? <p className="tenue">No hay movimientos en este periodo. Prueba un rango más largo.</p> : <>
+      {porMes.length === 0 ? <p className="tenue">No hay movimientos en este periodo. Seleccione un rango más amplio.</p> : <>
       <div className="kpis">
-        <div className="tarjeta kpi"><span className="tenue">Gasto promedio/mes</span><strong>{money(promMes)}</strong></div>
-        <div className="tarjeta kpi"><span className="tenue">Categoría principal</span><strong>{topCats[0]?.n || '—'}</strong><small className="tenue">{topCats[0] ? `${Math.round((topCats[0].v / totalEg) * 100)}% del gasto` : ''}</small></div>
-        <div className="tarjeta kpi"><span className="tenue">Meses con ahorro</span><strong>{porMes.filter((m) => m.ahorro > 0).length} / {porMes.length}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Gasto Promedio Mensual</span><strong>{money(promMes)}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Categoría Principal</span><strong>{topCats[0]?.n || '—'}</strong><small className="tenue">{topCats[0] ? `${Math.round((topCats[0].v / totalEg) * 100)}% del gasto` : ''}</small></div>
+        <div className="tarjeta kpi"><span className="tenue">Meses con Ahorro</span><strong>{porMes.filter((m) => m.ahorro > 0).length} / {porMes.length}</strong></div>
       </div>
 
       <section className="tarjeta">
-        <h3>Ingresos vs egresos por mes</h3>
+        <h3>Ingresos vs. Egresos por Mes</h3>
         <ResponsiveContainer width="100%" height={280}>
           <BarChart data={porMes}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
@@ -74,7 +74,7 @@ export default function Analisis() {
       </section>
 
       <section className="tarjeta">
-        <h3>Gasto por categoría, mes a mes (top 6)</h3>
+        <h3>Gasto Mensual por Categoría (Top 6)</h3>
         <ResponsiveContainer width="100%" height={300}>
           <BarChart data={porCategoria}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
@@ -87,19 +87,19 @@ export default function Analisis() {
       </section>
 
       <section className="tarjeta">
-        <h3>Ahorro mensual</h3>
+        <h3>Ahorro Mensual</h3>
         <ResponsiveContainer width="100%" height={220}>
           <LineChart data={porMes}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
             <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1e293b', border: 0 }} />
-            <Line dataKey="ahorro" name="Ingresos − egresos" stroke="#38bdf8" strokeWidth={2} />
+            <Line dataKey="ahorro" name="Ingresos − Egresos" stroke="#38bdf8" strokeWidth={2} />
           </LineChart>
         </ResponsiveContainer>
       </section>
 
       <section className="tarjeta">
-        <h3>Ranking de categorías</h3>
+        <h3>Ranking de Categorías</h3>
         {topCats.map((c, i) => (
           <div key={c.n} className="tope">
             <div className="fila-entre"><span>{c.n}</span><span>{money(c.v)} · {Math.round((c.v / totalEg) * 100)}%</span></div>
