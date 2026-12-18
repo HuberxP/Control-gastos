@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getCatalogos, getMovimientos, guardarMovimiento, borrarMovimiento, revisarTope, guardarTercero } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
@@ -10,7 +10,9 @@ export default function Movimientos() {
   const [params, setParams] = useSearchParams()
   const [mes, setMes] = useState(hoyCO().slice(0, 7))
   const [filtros, setFiltros] = useState({ tipo: '', categoria_id: '', cuenta_id: '', texto: '' })
-  const [editando, setEditando] = useState(params.get('nuevo') ? vacio() : null)
+  const [editando, setEditando] = useState(null)
+  const [verFiltros, setVerFiltros] = useState(false)
+  useEffect(() => { if (params.get('nuevo')) setEditando(vacio()) }, [params])
 
   const cat = useAsync(getCatalogos)
   const [desde, hasta] = mes ? rangoMes(mes) : [null, null]
@@ -28,10 +30,13 @@ export default function Movimientos() {
     <div className="stack">
       <header className="fila-entre">
         <h2>Movimientos</h2>
-        <button className="btn" onClick={() => setEditando(vacio())}>+ Nuevo</button>
+        <div className="fila">
+          <button className="btn-sec solo-movil" onClick={() => setVerFiltros(!verFiltros)}>Filtros</button>
+          <button className="btn solo-escritorio" onClick={() => setEditando(vacio())}>+ Nuevo</button>
+        </div>
       </header>
 
-      <div className="tarjeta filtros">
+      <div className={'tarjeta filtros' + (verFiltros ? ' abierto' : '')}>
         <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} title="Vacío = todos los meses" />
         <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })}>
           <option value="">Todos los tipos</option><option value="egreso">Egresos</option><option value="ingreso">Ingresos</option><option value="transferencia">Transferencias</option>
@@ -47,14 +52,28 @@ export default function Movimientos() {
         <input placeholder="Buscar descripción o lugar" value={filtros.texto} onChange={(e) => setFiltros({ ...filtros, texto: e.target.value })} />
       </div>
 
-      <div className="kpis">
+      <div className="kpis kpis-3">
         <div className="tarjeta kpi"><span className="tenue">Ingresos</span><strong className="pos">{money(totales.ingreso)}</strong></div>
         <div className="tarjeta kpi"><span className="tenue">Egresos</span><strong className="neg">{money(totales.egreso)}</strong></div>
         <div className="tarjeta kpi"><span className="tenue">Balance</span><strong>{money(totales.ingreso - totales.egreso)}</strong></div>
       </div>
 
       {movs.error && <p className="error">{movs.error}</p>}
-      <div className="tarjeta sin-padding">
+      <ul className="tarjeta lista-movs solo-movil">
+        {movs.loading && <li>Cargando…</li>}
+        {!movs.loading && movs.data?.length === 0 && <li className="tenue">Sin movimientos.</li>}
+        {movs.data?.map((m) => (
+          <li key={m.id} onClick={() => setEditando({ ...vacio(), ...m })}>
+            <div className="mov-info">
+              <b>{m.descripcion || m.lugar || (m.tipo === 'transferencia' ? 'Transferencia' : m.categoria || 'Movimiento')}</b>
+              <small className="tenue">{fechaLarga(m.fecha)} · {m.tipo === 'transferencia' ? `${m.cuenta} → ${m.cuenta_destino}` : `${m.categoria || 'Sin categoría'} · ${m.cuenta}`}{m.deuda_id ? ' · deuda' : ''}</small>
+            </div>
+            <span className={'mov-monto ' + (m.tipo === 'ingreso' ? 'pos' : m.tipo === 'egreso' ? 'neg' : '')}>{m.tipo === 'egreso' ? '−' : m.tipo === 'ingreso' ? '+' : ''}{money(m.monto)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="tarjeta sin-padding solo-escritorio">
         <table className="tabla">
           <thead><tr><th>Fecha</th><th>Detalle</th><th>Categoría</th><th>Cuenta</th><th className="der">Monto</th></tr></thead>
           <tbody>

@@ -3,6 +3,7 @@ import { getCatalogos, guardarCuenta, guardarCategoria } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { leerPerfil, guardarPerfil } from '../lib/perfil'
+import { useInstalar } from '../lib/instalar'
 
 const SUGERIDAS = [
   { nombre: 'Nu', tipo: 'banco', color: '#820AD1' },
@@ -18,6 +19,7 @@ export default function Ajustes() {
   const [perfil, setPerfil] = useState(leerPerfil)
   const [guardado, setGuardado] = useState(false)
   const [error, setError] = useState('')
+  const app = useInstalar()
 
   if (cat.loading) return <p>Cargando…</p>
   if (cat.error) return <p className="error">{cat.error}</p>
@@ -75,6 +77,14 @@ export default function Ajustes() {
             <button className="btn">Guardar</button><button type="button" className="btn-sec" onClick={() => setCategoria(null)}>Cancelar</button>
           </form>
         )}
+      </section>
+
+      <section className="tarjeta">
+        <h3>📲 Instalar en el celular</h3>
+        {app.instalada ? <p className="pos">Ya la estás usando como app instalada ✓</p>
+          : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar app</button>
+          : app.ios ? <p className="tenue">En iPhone: abre esta página en Safari, toca Compartir ⬆️ y luego "Agregar a inicio".</p>
+          : <p className="tenue">En Android: abre el menú ⋮ de Chrome y toca "Instalar app" o "Agregar a pantalla principal".</p>}
       </section>
 
       <section className="tarjeta">

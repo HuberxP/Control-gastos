@@ -18,7 +18,7 @@ export default function Resumen() {
     <div className="stack">
       <header className="fila-entre">
         <h2>Resumen · {fechaLarga(r.hoy)}</h2>
-        <Link className="btn" to="/movimientos?nuevo=1">+ Movimiento</Link>
+        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1">+ Movimiento</Link>
       </header>
 
       <div className="kpis">

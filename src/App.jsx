@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
+import { NavLink, Route, Routes, Navigate, Link, useLocation } from 'react-router-dom'
+import { useInstalar } from './lib/instalar'
 import { supabase } from './lib/supabase'
 import Login from './pages/Login'
 const Resumen = lazy(() => import('./pages/Resumen'))
@@ -10,16 +11,18 @@ const Asesor = lazy(() => import('./pages/Asesor'))
 const Ajustes = lazy(() => import('./pages/Ajustes'))
 
 const NAV = [
-  ['/', 'Resumen', '🏠'],
+  ['/', 'Inicio', '🏠'],
   ['/movimientos', 'Movimientos', '📒'],
   ['/analisis', 'Análisis', '📊'],
   ['/deudas', 'Deudas', '🤝'],
-  ['/asesor', 'Asesor IA', '✨'],
+  ['/asesor', 'Asesor', '✨'],
   ['/ajustes', 'Ajustes', '⚙️'],
 ]
 
 export default function App() {
   const [session, setSession] = useState(undefined)
+  const { pathname } = useLocation()
+  const { disponible, instalar } = useInstalar()
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -40,8 +43,12 @@ export default function App() {
             <span className="nav-label">{label}</span>
           </NavLink>
         ))}
+        {disponible && <button className="btn-sec instalar-nav" onClick={instalar}>📲 Instalar app</button>}
         <button className="btn-link salir" onClick={() => supabase.auth.signOut()}>Salir</button>
       </nav>
+      {pathname !== '/asesor' && pathname !== '/ajustes' && (
+        <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento">+</Link>
+      )}
       <main className="contenido">
         <Suspense fallback={<p>Cargando…</p>}>
         <Routes>
