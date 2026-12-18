@@ -4,6 +4,7 @@ import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { leerPerfil, guardarPerfil } from '../lib/perfil'
 import { useInstalar } from '../lib/instalar'
+import { supabase } from '../lib/supabase'
 
 const SUGERIDAS = [
   { nombre: 'Nu', tipo: 'banco', color: '#820AD1' },
@@ -79,6 +80,8 @@ export default function Ajustes() {
         )}
       </section>
 
+      <CambiarClave />
+
       <section className="tarjeta">
         <h3>📲 Instalar en el celular</h3>
         {app.instalada ? <p className="pos">Ya la estás usando como app instalada ✓</p>
@@ -96,5 +99,31 @@ export default function Ajustes() {
         <div className="fila"><button className="btn" onClick={() => { guardarPerfil(perfil); setGuardado(true); setTimeout(() => setGuardado(false), 2000) }}>Guardar perfil</button>{guardado && <span className="pos">Guardado ✓</span>}</div>
       </section>
     </div>
+  )
+}
+
+// Cambiar contraseña de la cuenta (Supabase Auth). Útil si entraste con enlace mágico.
+function CambiarClave() {
+  const [clave, setClave] = useState('')
+  const [clave2, setClave2] = useState('')
+  const [msg, setMsg] = useState(null)
+  const guardar = async (e) => {
+    e.preventDefault()
+    if (clave !== clave2) return setMsg({ error: 'Las contraseñas no coinciden.' })
+    const { error } = await supabase.auth.updateUser({ password: clave })
+    setMsg(error ? { error: error.message } : { ok: 'Contraseña actualizada ✓' })
+    if (!error) { setClave(''); setClave2('') }
+  }
+  return (
+    <section className="tarjeta">
+      <h3>🔑 Cambiar contraseña</h3>
+      <form className="sub-form" onSubmit={guardar} style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}>
+        <input type="password" placeholder="Nueva contraseña (mín. 8)" minLength={8} value={clave} onChange={(e) => setClave(e.target.value)} required autoComplete="new-password" />
+        <input type="password" placeholder="Repítela" minLength={8} value={clave2} onChange={(e) => setClave2(e.target.value)} required autoComplete="new-password" />
+        <button className="btn">Guardar</button>
+      </form>
+      {msg?.error && <p className="error">{msg.error}</p>}
+      {msg?.ok && <p className="pos">{msg.ok}</p>}
+    </section>
   )
 }
