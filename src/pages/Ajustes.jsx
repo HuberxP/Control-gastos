@@ -7,6 +7,7 @@ import { leerPerfil, guardarPerfil } from '../lib/perfil'
 import { useInstalar } from '../lib/instalar'
 import { supabase } from '../lib/supabase'
 import { BANCOS, BancoLogo, bancoPorId } from '../lib/bancos'
+import InputMonto from '../lib/InputMonto'
 
 const SECCIONES = [
   ['cuentas', '🏦', 'Cuentas'],
@@ -95,7 +96,7 @@ function FormCuenta({ inicial, onClose, onSaved }) {
               {Object.entries(TIPO_CUENTA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
-          <label>Saldo Inicial (COP)<input type="number" value={c.saldo_inicial} onChange={(e) => setC({ ...c, saldo_inicial: e.target.value })} /></label>
+          <label>Saldo Inicial (COP)<InputMonto permitirNegativo value={c.saldo_inicial} onChange={(e) => setC({ ...c, saldo_inicial: e.target.value })} /></label>
           <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Cuenta Activa</label>
         </div>
         <small className="tenue">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos.</small>
@@ -159,7 +160,7 @@ function FormCategoria({ inicial, onClose, onSaved }) {
           </div>
         </div>
         {c.tipo === 'egreso' && (
-          <label>Tope Mensual (Opcional)<input type="number" min="1" value={c.tope_mensual} onChange={(e) => setC({ ...c, tope_mensual: e.target.value })} placeholder="Ej.: 300000" />
+          <label>Tope Mensual (Opcional)<InputMonto min={1} value={c.tope_mensual} onChange={(e) => setC({ ...c, tope_mensual: e.target.value })} placeholder="Ej.: 300.000" />
             <small className="tenue">Recibirá un aviso cuando un gasto haga superar este límite en el mes.</small></label>
         )}
         <label className="check"><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Categoría Activa</label>

@@ -3,6 +3,7 @@ import { getDeudas, guardarDeuda, getCatalogos, guardarMovimiento, guardarTercer
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { ESTADO_DEUDA, cap } from '../lib/etiquetas'
+import InputMonto from '../lib/InputMonto'
 
 // Deudas y préstamos. Una deuda "pausada" es la que pagas cuando puedas:
 // no cuenta en los totales activos ni genera alertas de vencimiento.
@@ -106,7 +107,7 @@ function FormDeuda({ inicial, terceros, onClose, onSaved }) {
             </select>
           </label>
           {d.tercero_id === 'nuevo' && <label>Nombre<input value={d.nuevo_tercero || ''} onChange={set('nuevo_tercero')} required /></label>}
-          <label>Monto (COP)<input type="number" min="0" value={d.monto_base} onChange={set('monto_base')} required /></label>
+          <label>Monto (COP)<InputMonto min={0} value={d.monto_base} onChange={set('monto_base')} required /></label>
           <label>Fecha<input type="date" value={d.fecha} onChange={set('fecha')} /></label>
           <label>Fecha Límite (Opcional)<input type="date" value={d.fecha_limite || ''} onChange={set('fecha_limite')} /></label>
           <label>Estado
@@ -144,7 +145,7 @@ function FormAbono({ deuda, cuentas, onClose, onSaved }) {
         <h3>{deuda.direccion === 'debo' ? 'Registrar Pago a' : 'Registrar Cobro a'} {deuda.tercero}</h3>
         <p className="tenue">Pendiente: {money(deuda.pendiente)}</p>
         <div className="grid-2">
-          <label>Monto<input type="number" min="1" max={deuda.pendiente} value={monto} onChange={(e) => setMonto(e.target.value)} required /></label>
+          <label>Monto<InputMonto className="input-monto" min={1} max={deuda.pendiente} value={monto} onChange={(e) => setMonto(e.target.value)} required /></label>
           <label>Fecha<input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
           <label>Cuenta<select value={cuenta_id} onChange={(e) => setCuenta(e.target.value)}>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
         </div>

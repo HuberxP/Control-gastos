@@ -5,6 +5,7 @@ import { BancoLogo } from '../lib/bancos'
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO, rangoMes } from '../lib/format'
 import { TIPO_MOV, cap } from '../lib/etiquetas'
+import InputMonto from '../lib/InputMonto'
 
 const vacio = () => ({ tipo: 'egreso', fecha: hoyCO(), monto: '', cuenta_id: '', cuenta_destino_id: '', categoria_id: '', tercero_id: '', lugar: '', descripcion: '' })
 
@@ -180,7 +181,7 @@ function FormMovimiento({ inicial, cat, onClose, onSaved }) {
             <button type="button" key={t} className={m.tipo === t ? 'activo' : ''} onClick={() => setM({ ...m, tipo: t, categoria_id: '' })}>{TIPO_MOV[t]}</button>
           ))}
         </div>
-        <label>Monto (COP)<input className="input-monto" type="number" min="1" step="1" inputMode="numeric" value={m.monto} onChange={set('monto')} onBlur={() => chequearTope(m.categoria_id, m.monto)} required autoFocus placeholder="0" /></label>
+        <label>Monto (COP)<InputMonto className="input-monto" min={1} value={m.monto} onChange={set('monto')} onBlur={() => chequearTope(m.categoria_id, m.monto)} required autoFocus placeholder="0" /></label>
         <div className="campo">
           <span className="campo-titulo">{m.tipo === 'transferencia' ? 'Cuenta de Origen' : 'Cuenta'}</span>
           <div className="chips">

@@ -74,7 +74,7 @@ html { -webkit-tap-highlight-color:transparent; }
 .chip-opcion { display:inline-flex; align-items:center; gap:.4rem; background:#0b1222; color:var(--txt); border:1px solid var(--borde); border-radius:99px; padding:.35rem .75rem .35rem .4rem; cursor:pointer; font:inherit; font-size:.88rem; }
 .chips-cat .chip-opcion { padding:.4rem .75rem; }
 .chip-opcion.activo { border-color:var(--acento); background:#0c2a3d; box-shadow:0 0 0 1px var(--acento) inset; }
-.input-monto { font-size:1.6rem !important; font-weight:700; padding:.6rem .8rem; }
+input.input-monto { font-size:1.6rem !important; font-weight:700; }
 .bancos-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:.5rem; }
 .banco-opcion { display:flex; flex-direction:column; align-items:center; gap:.3rem; background:#0b1222; border:1px solid var(--borde); border-radius:12px; padding:.6rem .3rem; color:var(--txt); cursor:pointer; font:inherit; }
 .banco-opcion small { font-size:.72rem; text-align:center; }
@@ -168,3 +168,9 @@ html { -webkit-tap-highlight-color:transparent; }
   .sub-form > input, .sub-form > select, .sub-form > label { min-width:100%; }
 }
 @keyframes subir { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+.input-dinero { display:flex; align-items:center; background:#0b1222; border:1px solid var(--borde); border-radius:8px; padding-left:.65rem; }
+.input-dinero:focus-within { border-color:var(--acento); }
+.input-dinero span { color:var(--tenue); font-weight:600; }
+.input-dinero input { border:0; background:transparent; padding-left:.35rem; outline:none; }
+.input-dinero.input-monto span { font-size:1.4rem; }
+.input-dinero.input-monto input { font-size:1.6rem; font-weight:700; }

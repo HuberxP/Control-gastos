@@ -3,6 +3,7 @@ import { getMetas, guardarMeta, borrarMeta, getRecurrentes, getRecurrentesPendie
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { BancoLogo } from '../lib/bancos'
+import InputMonto from '../lib/InputMonto'
 
 // Planificación: metas de ahorro + gastos/ingresos fijos del mes.
 export default function Planificacion() {
@@ -90,8 +91,8 @@ function FormMeta({ inicial, onClose, onSaved }) {
         <h3>{m.id ? 'Editar Meta' : 'Nueva Meta de Ahorro'}</h3>
         <label>Nombre<input value={m.nombre} onChange={set('nombre')} required placeholder="Ej.: Fondo de Emergencia" /></label>
         <div className="grid-2">
-          <label>Monto Objetivo (COP)<input type="number" min="1" value={m.objetivo} onChange={set('objetivo')} required /></label>
-          <label>Ya Ahorrado (COP)<input type="number" min="0" value={m.ahorrado} onChange={set('ahorrado')} /></label>
+          <label>Monto Objetivo (COP)<InputMonto min={1} value={m.objetivo} onChange={set('objetivo')} required /></label>
+          <label>Ya Ahorrado (COP)<InputMonto min={0} value={m.ahorrado} onChange={set('ahorrado')} /></label>
           <label>Fecha Límite (Opcional)<input type="date" value={m.fecha_limite} onChange={set('fecha_limite')} /></label>
           <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={m.activa} onChange={(e) => setM({ ...m, activa: e.target.checked })} /> Meta Activa</label>
         </div>
@@ -122,7 +123,7 @@ function FormAporte({ meta, signo, onClose, onSaved }) {
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
         <h3>{signo > 0 ? 'Aportar a' : 'Retirar de'} {meta.nombre}</h3>
-        <label>Monto (COP)<input className="input-monto" type="number" min="1" value={monto} onChange={(e) => setMonto(e.target.value)} required autoFocus placeholder="0" /></label>
+        <label>Monto (COP)<InputMonto className="input-monto" min={1} value={monto} onChange={(e) => setMonto(e.target.value)} required autoFocus /></label>
         <small className="tenue">Esto actualiza el progreso de la meta. Si además movió dinero entre cuentas, regístrelo como transferencia en Movimientos.</small>
         <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">{signo > 0 ? 'Aportar' : 'Retirar'}</button></div>
       </form>
@@ -205,7 +206,7 @@ function FormFijo({ inicial, cat, onClose, onSaved }) {
         </div>
         <label>Nombre<input value={r.nombre} onChange={set('nombre')} required placeholder="Ej.: Arriendo, Netflix, Nómina" /></label>
         <div className="grid-2">
-          <label>Monto (COP)<input type="number" min="1" value={r.monto} onChange={set('monto')} required /></label>
+          <label>Monto (COP)<InputMonto min={1} value={r.monto} onChange={set('monto')} required /></label>
           <label>Día del Mes<input type="number" min="1" max="31" value={r.dia_mes} onChange={set('dia_mes')} required /></label>
           <label>Categoría
             <select value={r.categoria_id || ''} onChange={set('categoria_id')}>
