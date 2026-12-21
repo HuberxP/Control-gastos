@@ -174,3 +174,20 @@ input.input-monto { font-size:1.6rem !important; font-weight:700; }
 .input-dinero input { border:0; background:transparent; padding-left:.35rem; outline:none; }
 .input-dinero.input-monto span { font-size:1.4rem; }
 .input-dinero.input-monto input { font-size:1.6rem; font-weight:700; }
+.motivos { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:.4rem; }
+.motivo { display:flex; flex-direction:column; align-items:center; gap:.2rem; padding:.6rem .4rem; background:#0b1222; border:1px solid var(--borde); border-radius:12px; color:var(--txt); cursor:pointer; font:inherit; font-size:.85rem; text-align:center; }
+.motivo span { font-size:1.4rem; }
+.motivo.activo { border-color:var(--acento); background:#0c2a3d; box-shadow:0 0 0 1px var(--acento) inset; }
+.buscador { position:relative; }
+.buscador-lista { position:absolute; z-index:20; left:0; right:0; top:calc(100% + 4px); list-style:none; margin:0; padding:.3rem; background:#0f1a2e; border:1px solid var(--borde); border-radius:10px; box-shadow:0 10px 30px #000a; max-height:260px; overflow:auto; }
+.buscador-lista button { width:100%; display:flex; align-items:center; gap:.6rem; padding:.55rem .5rem; background:none; border:0; color:var(--txt); font:inherit; text-align:left; border-radius:8px; cursor:pointer; }
+.buscador-lista button:hover { background:#273449; }
+.buscador-lista .crear { color:var(--acento); font-weight:600; }
+.vacio-lista { padding:.5rem; font-size:.85rem; }
+.avatar { width:28px; height:28px; border-radius:50%; background:#334155; display:grid; place-items:center; font-weight:700; font-size:.85rem; flex:none; }
+.tercero-elegido { display:flex; align-items:center; gap:.6rem; background:#0b1222; border:1px solid var(--borde); border-radius:10px; padding:.45rem .6rem; }
+.tercero-elegido b { flex:1; }
+.chip-nueva { border-style:dashed; color:var(--acento); }
+.nueva-cat { display:flex; flex-direction:column; gap:.5rem; margin-top:.5rem; padding:.6rem; background:#0b1222; border-radius:10px; border:1px dashed var(--borde); }
+details.opcional summary { cursor:pointer; color:var(--tenue); font-size:.85rem; margin-bottom:.4rem; }
+.segmentado button:disabled { opacity:.35; cursor:default; }

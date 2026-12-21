@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getCatalogos, getMovimientos, guardarMovimiento, borrarMovimiento, revisarTope, guardarTercero, exportarCSV } from '../lib/data'
+import { getCatalogos, getMovimientos, exportarCSV } from '../lib/data'
 import { BancoLogo } from '../lib/bancos'
+import FormMovimiento from './FormMovimiento'
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO, rangoMes } from '../lib/format'
 import { TIPO_MOV, cap } from '../lib/etiquetas'
-import InputMonto from '../lib/InputMonto'
 
 const vacio = () => ({ tipo: 'egreso', fecha: hoyCO(), monto: '', cuenta_id: '', cuenta_destino_id: '', categoria_id: '', tercero_id: '', lugar: '', descripcion: '' })
 
@@ -72,7 +72,7 @@ export default function Movimientos() {
             {cat.data?.cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
         </label>
-        <label className="filtro-buscar">Buscar<input placeholder="Descripción o lugar" value={filtros.texto} onChange={(e) => setFiltros({ ...filtros, texto: e.target.value })} /></label>
+        <label className="filtro-buscar">Buscar<input placeholder="Descripción o persona" value={filtros.texto} onChange={(e) => setFiltros({ ...filtros, texto: e.target.value })} /></label>
         <div className="fila filtro-acciones">
           {hayFiltros && <button className="btn-sec" onClick={() => setFiltros({ tipo: '', categoria_id: '', cuenta_id: '', texto: '' })}>Limpiar Filtros</button>}
           <button className="btn-sec" disabled={!movs.data?.length} onClick={() => exportarCSV(movs.data, `movimientos-${periodo === 'mes' ? mes : periodo === 'anio' ? anio : 'todo'}.csv`)}>⬇️ Exportar a Excel (CSV)</button>
@@ -128,110 +128,6 @@ export default function Movimientos() {
       {editando && cat.data && (
         <FormMovimiento inicial={editando} cat={cat.data} onClose={cerrar} onSaved={() => { cerrar(); movs.reload(); cat.reload() }} />
       )}
-    </div>
-  )
-}
-
-function FormMovimiento({ inicial, cat, onClose, onSaved }) {
-  const [m, setM] = useState({ ...inicial, cuenta_id: inicial.cuenta_id || cat.cuentas.find((c) => c.activa)?.id || '' })
-  const [error, setError] = useState('')
-  const [aviso, setAviso] = useState('')
-  const [guardando, setGuardando] = useState(false)
-  const set = (k) => (e) => setM({ ...m, [k]: e.target.value })
-  const cats = cat.categorias.filter((c) => c.tipo === m.tipo && (c.activa || String(c.id) === String(m.categoria_id)))
-
-  const chequearTope = async (categoria_id, monto) => {
-    setAviso('')
-    if (m.tipo !== 'egreso' || !categoria_id || !monto || m.id) return
-    const t = await revisarTope(Number(categoria_id), Number(monto)).catch(() => null)
-    if (t?.superado) setAviso(`Atención: con este gasto, ${t.categoria} alcanza ${money(t.nuevo_total)} y supera su tope mensual de ${money(t.tope)}.`)
-  }
-
-  const nuevoTercero = async () => {
-    const nombre = prompt('Nombre de la persona o entidad')
-    if (!nombre) return
-    const t = await guardarTercero(nombre)
-    cat.terceros.push(t)
-    setM({ ...m, tercero_id: t.id })
-  }
-
-  const guardar = async (e) => {
-    e.preventDefault()
-    if (m.tipo === 'transferencia' && !m.cuenta_destino_id) return setError('Seleccione la cuenta de destino.')
-    if (!m.cuenta_id) return setError('Seleccione una cuenta.')
-    setGuardando(true); setError('')
-    try {
-      const { cuenta, cuenta_destino, categoria, tercero, deuda_direccion, creado, usuario, origen, ...fila } = m
-      await guardarMovimiento({ ...fila, monto: Number(m.monto) })
-      onSaved()
-    } catch (err) { setError(err.message) } finally { setGuardando(false) }
-  }
-
-  const borrar = async () => {
-    if (!confirm('¿Desea eliminar este movimiento? Esta acción no se puede deshacer.')) return
-    try { await borrarMovimiento(m.id); onSaved() } catch (err) { setError(err.message) }
-  }
-
-  return (
-    <div className="modal-fondo" onClick={onClose}>
-      <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{m.id ? 'Editar Movimiento' : 'Nuevo Movimiento'}</h3>
-        <div className="segmentado">
-          {['egreso', 'ingreso', 'transferencia'].map((t) => (
-            <button type="button" key={t} className={m.tipo === t ? 'activo' : ''} onClick={() => setM({ ...m, tipo: t, categoria_id: '' })}>{TIPO_MOV[t]}</button>
-          ))}
-        </div>
-        <label>Monto (COP)<InputMonto className="input-monto" min={1} value={m.monto} onChange={set('monto')} onBlur={() => chequearTope(m.categoria_id, m.monto)} required autoFocus placeholder="0" /></label>
-        <div className="campo">
-          <span className="campo-titulo">{m.tipo === 'transferencia' ? 'Cuenta de Origen' : 'Cuenta'}</span>
-          <div className="chips">
-            {cat.cuentas.filter((c) => c.activa).map((c) => (
-              <button type="button" key={c.id} className={'chip-opcion' + (String(m.cuenta_id) === String(c.id) ? ' activo' : '')} onClick={() => setM({ ...m, cuenta_id: c.id })}>
-                <BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={22} />{c.nombre}
-              </button>
-            ))}
-          </div>
-        </div>
-        {m.tipo === 'transferencia' ? (
-          <div className="campo">
-            <span className="campo-titulo">Cuenta de Destino</span>
-            <div className="chips">
-              {cat.cuentas.filter((c) => c.activa && String(c.id) !== String(m.cuenta_id)).map((c) => (
-                <button type="button" key={c.id} className={'chip-opcion' + (String(m.cuenta_destino_id) === String(c.id) ? ' activo' : '')} onClick={() => setM({ ...m, cuenta_destino_id: c.id })}>
-                  <BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={22} />{c.nombre}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="campo">
-            <span className="campo-titulo">Categoría</span>
-            <div className="chips chips-cat">
-              {cats.map((c) => (
-                <button type="button" key={c.id} className={'chip-opcion' + (String(m.categoria_id) === String(c.id) ? ' activo' : '')}
-                  onClick={() => { const v = String(m.categoria_id) === String(c.id) ? '' : c.id; setM({ ...m, categoria_id: v }); chequearTope(v, m.monto) }}>
-                  <span>{c.icono || '🏷️'}</span>{c.nombre}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="grid-2">
-          <label>Fecha<input type="date" value={m.fecha} onChange={set('fecha')} required /></label>
-          <label>Lugar<input value={m.lugar || ''} onChange={set('lugar')} placeholder="Ej.: D1, Rappi" /></label>
-          <label>Persona o Entidad
-            <div className="fila"><select value={m.tercero_id || ''} onChange={set('tercero_id')}><option value="">—</option>{cat.terceros.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select>
-            <button type="button" className="btn-sec" onClick={nuevoTercero}>+</button></div>
-          </label>
-        </div>
-        <label>Descripción<input value={m.descripcion || ''} onChange={set('descripcion')} placeholder="Detalle del movimiento" /></label>
-        {aviso && <p className="aviso">{aviso}</p>}
-        {error && <p className="error">{error}</p>}
-        <div className="fila-entre">
-          {m.id ? <button type="button" className="btn-peligro" onClick={borrar}>Eliminar</button> : <span />}
-          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button></div>
-        </div>
-      </form>
     </div>
   )
 }

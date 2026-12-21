@@ -214,7 +214,6 @@ function FormFijo({ inicial, cat, onClose, onSaved }) {
               {cat.categorias.filter((c) => c.tipo === r.tipo && c.activa).map((c) => <option key={c.id} value={c.id}>{c.icono} {c.nombre}</option>)}
             </select>
           </label>
-          <label>Lugar o Proveedor<input value={r.lugar || ''} onChange={set('lugar')} /></label>
         </div>
         <div className="campo"><span className="campo-titulo">Cuenta</span>
           <div className="chips">
