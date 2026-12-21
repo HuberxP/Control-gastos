@@ -35,14 +35,14 @@ export default function Resumen() {
           <h3>Gastos del Mes por Categoría</h3>
           {cats.length === 0 ? <p className="tenue">No hay gastos registrados este mes.</p> : (
             <div className="pie-wrap">
-              <ResponsiveContainer width="100%" height={240}>
+              <div className="grafico"><ResponsiveContainer width="99%" height={240}>
                 <PieChart>
                   <Pie data={cats} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2}>
                     {cats.map((_, i) => <Cell key={i} fill={COLORES[i % COLORES.length]} />)}
                   </Pie>
                   <Tooltip formatter={(v) => money(v)} />
                 </PieChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer></div>
               <ul className="leyenda">
                 {cats.map((c, i) => (
                   <li key={c.name}><span className="punto" style={{ background: COLORES[i % COLORES.length] }} />{c.name}<b>{money(c.value)}</b></li>

@@ -117,3 +117,15 @@ export const exportarCSV = (filas, nombre = 'movimientos.csv') => {
   a.click()
   URL.revokeObjectURL(a.href)
 }
+
+// ---------- Datos completos para análisis avanzado ----------
+// Trae TODO el historial (para un uso personal son pocas filas) y las deudas sin agregar.
+export const getDatosAnalisis = async () => {
+  const [movs, deudas, cuentas, pend] = await Promise.all([
+    supabase.from('movimientos').select('id,fecha,tipo,monto,cuenta_id,categoria_id,deuda_id,deuda_rol,recurrente_id,lugar,descripcion').order('fecha'),
+    supabase.from('deudas').select('id,direccion,monto_base,fecha,estado'),
+    supabase.from('v_cuentas').select('id,saldo_inicial,saldo,activa'),
+    supabase.rpc('recurrentes_pendientes'),
+  ])
+  return { movs: check(movs), deudas: check(deudas), cuentas: check(cuentas), pendientes: check(pend) }
+}

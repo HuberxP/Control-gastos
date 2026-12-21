@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid, LineChart, Line } from 'recharts'
-import { getHistorialMensual, getCatalogos } from '../lib/data'
+import { getHistorialMensual, getCatalogos, getDatosAnalisis } from '../lib/data'
+import { Patrimonio, Proyeccion, Calendario, Hormiga } from './analisis/Avanzado'
 import { useAsync } from '../lib/useAsync'
 import { money, nombreMes, COLORES } from '../lib/format'
 
@@ -8,7 +9,7 @@ const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.
 
 // Análisis: agrega en el navegador los movimientos de los últimos N meses.
 // (Con pocos miles de filas es más simple que crear otra función SQL.)
-export default function Analisis() {
+function General() {
   const [meses, setMeses] = useState(6)
   const hist = useAsync(() => getHistorialMensual(meses), [meses])
   const cat = useAsync(getCatalogos)
@@ -46,7 +47,7 @@ export default function Analisis() {
   return (
     <div className="stack">
       <header className="fila-entre">
-        <h2>Análisis Financiero</h2>
+        <h3>Ingresos, Egresos y Categorías</h3>
         <select value={meses} onChange={(e) => setMeses(Number(e.target.value))}>
           <option value={3}>Últimos 3 Meses</option><option value={6}>Últimos 6 Meses</option><option value={12}>Últimos 12 Meses</option>
         </select>
@@ -61,7 +62,7 @@ export default function Analisis() {
 
       <section className="tarjeta">
         <h3>Ingresos vs. Egresos por Mes</h3>
-        <ResponsiveContainer width="100%" height={280}>
+        <div className="grafico"><ResponsiveContainer width="99%" height={280}>
           <BarChart data={porMes}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
@@ -70,12 +71,12 @@ export default function Analisis() {
             <Bar dataKey="ingresos" name="Ingresos" fill="#22c55e" radius={[4, 4, 0, 0]} />
             <Bar dataKey="egresos" name="Egresos" fill="#f43f5e" radius={[4, 4, 0, 0]} />
           </BarChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer></div>
       </section>
 
       <section className="tarjeta">
         <h3>Gasto Mensual por Categoría (Top 6)</h3>
-        <ResponsiveContainer width="100%" height={300}>
+        <div className="grafico"><ResponsiveContainer width="99%" height={300}>
           <BarChart data={porCategoria}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
@@ -83,19 +84,19 @@ export default function Analisis() {
             <Legend />
             {top6.map((n, i) => <Bar key={n} dataKey={n} stackId="a" fill={COLORES[i]} />)}
           </BarChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer></div>
       </section>
 
       <section className="tarjeta">
         <h3>Ahorro Mensual</h3>
-        <ResponsiveContainer width="100%" height={220}>
+        <div className="grafico"><ResponsiveContainer width="99%" height={220}>
           <LineChart data={porMes}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
             <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1e293b', border: 0 }} />
             <Line dataKey="ahorro" name="Ingresos − Egresos" stroke="#38bdf8" strokeWidth={2} />
           </LineChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer></div>
       </section>
 
       <section className="tarjeta">
@@ -108,6 +109,38 @@ export default function Analisis() {
         ))}
       </section>
       </>}
+    </div>
+  )
+}
+
+const PESTANAS = [
+  ['general', '📊', 'General'],
+  ['patrimonio', '🏛️', 'Patrimonio'],
+  ['proyeccion', '🔮', 'Proyección'],
+  ['calendario', '📅', 'Calendario'],
+  ['hormiga', '🐜', 'Hormiga'],
+]
+
+export default function Analisis() {
+  const [pestana, setPestana] = useState(() => new URLSearchParams(location.search).get('vista') || 'general')
+  const datos = useAsync(getDatosAnalisis)
+  const cat = useAsync(getCatalogos)
+  const listo = !datos.loading && !cat.loading
+  return (
+    <div className="stack">
+      <h2>Análisis Financiero</h2>
+      <div className="pestanas pestanas-ajustes">
+        {PESTANAS.map(([id, icono, nombre]) => (
+          <button key={id} className={pestana === id ? 'activo' : ''} onClick={() => setPestana(id)}><span>{icono}</span>{nombre}</button>
+        ))}
+      </div>
+      {datos.error && <p className="error">{datos.error}</p>}
+      {pestana === 'general' && <General />}
+      {pestana !== 'general' && !listo && <p>Cargando…</p>}
+      {listo && datos.data && pestana === 'patrimonio' && <Patrimonio d={datos.data} />}
+      {listo && datos.data && pestana === 'proyeccion' && <Proyeccion d={datos.data} />}
+      {listo && datos.data && pestana === 'calendario' && <Calendario d={datos.data} cat={cat.data} />}
+      {listo && datos.data && pestana === 'hormiga' && <Hormiga d={datos.data} cat={cat.data} />}
     </div>
   )
 }

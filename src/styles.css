@@ -63,7 +63,7 @@ html { -webkit-tap-highlight-color:transparent; }
 
 :root { --egreso:#facc15; --ingreso:#22c55e; }
 .txt { color:var(--txt); }
-.pestanas { display:flex; gap:.5rem; background:#0b1222; padding:4px; border-radius:12px; border:1px solid var(--borde); overflow-x:auto; }
+.pestanas { min-width:0; display:flex; gap:.5rem; background:#0b1222; padding:4px; border-radius:12px; border:1px solid var(--borde); overflow-x:auto; }
 .pestanas button { flex:1; display:flex; flex-direction:column; align-items:center; gap:.15rem; border:0; background:none; color:var(--tenue); padding:.6rem .8rem; border-radius:9px; cursor:pointer; font:inherit; white-space:nowrap; }
 .pestanas button b { font-size:1.05rem; }
 .pestanas button.activo { background:var(--card); color:var(--txt); box-shadow:0 1px 0 #ffffff10 inset; }
@@ -117,6 +117,25 @@ html { -webkit-tap-highlight-color:transparent; }
 .periodo-actual { margin:-.4rem 0 0; font-size:.9rem; }
 .btn-sec:disabled { opacity:.45; cursor:default; }
 
+.grafico { width:100%; min-width:0; overflow:hidden; }
+.tarjeta { min-width:0; }
+.destacado { display:flex; flex-direction:column; gap:.4rem; background:linear-gradient(135deg, #1e293b, #0c2a3d); }
+.cifra-grande { font-size:2rem; font-weight:800; letter-spacing:-.02em; }
+.ecuacion { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; margin:.4rem 0; }
+.ecuacion > div { display:flex; flex-direction:column; background:#0b122299; padding:.5rem .75rem; border-radius:10px; }
+.ecuacion > span { color:var(--tenue); font-size:1.2rem; }
+.tabla.compacta { margin-top:.75rem; font-size:.82rem; } .tabla.compacta th, .tabla.compacta td { padding:.45rem .5rem; }
+.calendario { display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; margin-top:.5rem; }
+.cal-cab { text-align:center; color:var(--tenue); font-size:.75rem; padding:.2rem 0; }
+.cal-dia { aspect-ratio:1; border:1px solid var(--borde); border-radius:8px; color:var(--txt); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; font:inherit; padding:0; min-height:40px; }
+.cal-dia span { font-weight:600; font-size:.9rem; } .cal-dia small { font-size:.65rem; opacity:.9; }
+.cal-dia.hoy { outline:2px solid var(--acento); } .cal-dia.activo { outline:2px solid #fff; } .cal-dia.futuro { opacity:.35; }
+.leyenda-calor { display:flex; align-items:center; gap:4px; justify-content:flex-end; font-size:.75rem; color:var(--tenue); margin-top:.5rem; }
+.leyenda-calor i { width:14px; height:14px; border-radius:3px; border:1px solid var(--borde); }
+.detalle-dia { margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--borde); }
+.detalle-dia h4 { text-transform:capitalize; }
+.destacado.hormiga { background:linear-gradient(135deg, #1e293b, #2a2008); }
+
 @media (max-width:760px) {
   .solo-movil { display:revert !important; } .solo-escritorio { display:none !important; }
   .app { flex-direction:column; }
@@ -126,7 +145,9 @@ html { -webkit-tap-highlight-color:transparent; }
   .nav-mas { display:flex; }
   .grid-tarjetas { grid-template-columns:1fr; }
   .grid-cat { grid-template-columns:repeat(3, 1fr); }
-  .pestanas-ajustes button { flex-direction:column; font-size:.78rem; gap:.1rem; }
+  .pestanas-ajustes button { flex-direction:column; font-size:.72rem; gap:.1rem; padding:.5rem .4rem; }
+  .cifra-grande { font-size:1.6rem; }
+  .tabla.compacta th:nth-child(3), .tabla.compacta td:nth-child(3), .tabla.compacta th:nth-child(4), .tabla.compacta td:nth-child(4) { display:none; }
   .bancos-grid { grid-template-columns:repeat(4, 1fr); }
   .nav-link { flex:1; flex-direction:column; align-items:center; gap:.1rem; padding:.35rem 0; font-size:.65rem; border-radius:10px; }
   .nav-icon { font-size:1.25rem; }
