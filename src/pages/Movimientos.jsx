@@ -84,10 +84,11 @@ export default function Movimientos() {
         {movs.data && ` · ${movs.data.length} movimiento${movs.data.length === 1 ? '' : 's'}`}{hayFiltros && ' · Con filtros'}
       </p>
 
-      <div className="kpis kpis-3">
+      <div className="kpis kpis-4">
         <div className="tarjeta kpi"><span className="tenue">Ingresos</span><strong className="pos">{money(totales.ingreso)}</strong></div>
         <div className="tarjeta kpi"><span className="tenue">Egresos</span><strong className="neg">{money(totales.egreso)}</strong></div>
-        <div className="tarjeta kpi"><span className="tenue">Balance</span><strong>{money(totales.ingreso - totales.egreso)}</strong></div>
+        <div className="tarjeta kpi" title="Ingresos menos egresos del periodo filtrado"><span className="tenue">Flujo del Periodo</span><strong className={totales.ingreso - totales.egreso < 0 ? 'neg' : 'pos'}>{money(totales.ingreso - totales.egreso)}</strong></div>
+        <div className="tarjeta kpi destacado" title="Saldo inicial de cada cuenta más ingresos menos egresos"><span className="tenue">Saldo en Cuentas</span><strong>{money((cat.data?.cuentas || []).filter((c) => c.activa).reduce((a, c) => a + Number(c.saldo || 0), 0))}</strong></div>
       </div>
 
       {movs.error && <p className="error">{movs.error}</p>}

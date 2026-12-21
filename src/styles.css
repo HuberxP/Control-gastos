@@ -45,7 +45,10 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; color:var(--txt
 .modal-fondo { position:fixed; inset:0; background:#000a; display:grid; place-items:center; padding:1rem; z-index:10; }
 .modal { width:min(620px, 100%); max-height:92vh; overflow:auto; display:flex; flex-direction:column; gap:.8rem; }
 .segmentado { display:flex; background:#0b1222; border-radius:10px; padding:3px; } .segmentado button { flex:1; border:0; background:none; color:var(--tenue); padding:.5rem; border-radius:8px; cursor:pointer; font:inherit; } .segmentado .activo { background:var(--card); color:var(--txt); font-weight:600; }
-.deuda { padding:.75rem 0; border-bottom:1px solid var(--borde); display:flex; flex-direction:column; gap:.35rem; } .deuda.pausada { opacity:.7; } .deuda.saldada { opacity:.45; }
+.deuda { padding:.75rem 0; border-bottom:1px solid var(--borde); display:flex; flex-direction:column; gap:.35rem; } .deuda.saldada { opacity:.45; }
+.deuda.activa, .deuda.pausada { border-radius:10px; padding:.75rem .85rem; margin-bottom:.6rem; border:1px solid transparent; }
+.deuda.activa { background:rgba(56,189,248,.12); border-color:rgba(56,189,248,.35); }
+.deuda.pausada { background:rgba(250,204,21,.13); border-color:rgba(250,204,21,.4); }
 .sub-form { display:flex; flex-wrap:wrap; gap:.6rem; align-items:flex-end; margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--borde); } .sub-form > input, .sub-form > select { width:auto; flex:1; min-width:140px; }
 .json { background:#0b1222; padding:.8rem; border-radius:8px; max-height:320px; overflow:auto; font-size:.78rem; }
 .md h4 { margin:1rem 0 .3rem; color:var(--acento); } .md p { margin:.3rem 0; line-height:1.5; } .md li { margin:.2rem 0 .2rem 1.2rem; line-height:1.5; }
@@ -157,6 +160,7 @@ input.input-monto { font-size:1.6rem !important; font-weight:700; }
   h2 { font-size:1.25rem; }
   .kpis { grid-template-columns:1fr 1fr; gap:.6rem; } .kpi strong { font-size:1.05rem; } .kpi { padding:.75rem; }
   .kpis-3 { grid-template-columns:repeat(3, 1fr); } .kpis-3 .kpi strong { font-size:.9rem; }
+  .kpis-4 { grid-template-columns:repeat(2, 1fr); } .kpis-4 .kpi strong { font-size:.95rem; }
   .grid-2 { grid-template-columns:1fr; gap:.75rem; }
   .tarjeta { border-radius:12px; padding:.85rem; }
   .pie-wrap { grid-template-columns:1fr; }
