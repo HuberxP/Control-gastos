@@ -2,108 +2,206 @@ import { useState } from 'react'
 import { getCatalogos, guardarCuenta, guardarCategoria } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
-import { TIPO_CUENTA, TIPO_CAT } from '../lib/etiquetas'
+import { TIPO_CUENTA } from '../lib/etiquetas'
 import { leerPerfil, guardarPerfil } from '../lib/perfil'
 import { useInstalar } from '../lib/instalar'
 import { supabase } from '../lib/supabase'
+import { BANCOS, BancoLogo, bancoPorId } from '../lib/bancos'
 
-const SUGERIDAS = [
-  { nombre: 'Nu', tipo: 'banco', color: '#820AD1' },
-  { nombre: 'Nequi', tipo: 'billetera', color: '#DA0081' },
-  { nombre: 'Bancolombia', tipo: 'banco', color: '#FDDA24' },
-  { nombre: 'Efectivo', tipo: 'efectivo', color: '#22C55E' },
+const SECCIONES = [
+  ['cuentas', '🏦', 'Cuentas'],
+  ['categorias', '🏷️', 'Categorías'],
+  ['perfil', '✨', 'Perfil IA'],
+  ['app', '⚙️', 'Aplicación'],
 ]
+const ICONOS = ['🍽️', '🏠', '🌐', '🛋️', '🎮', '🎬', '👕', '🧼', '🐜', '👪', '👨‍👩‍👧', '🎓', '🤖', '🚌', '⛽', '💊', '🐶', '🎁', '📱', '💡', '💧', '🛒', '☕', '🍺', '✈️', '💼', '💰', '📈', '🏷️']
 
 export default function Ajustes() {
+  const [seccion, setSeccion] = useState('cuentas')
   const cat = useAsync(getCatalogos)
-  const [cuenta, setCuenta] = useState(null)
-  const [categoria, setCategoria] = useState(null)
-  const [perfil, setPerfil] = useState(leerPerfil)
-  const [guardado, setGuardado] = useState(false)
-  const [error, setError] = useState('')
-  const app = useInstalar()
-
-  if (cat.loading) return <p>Cargando…</p>
-  if (cat.error) return <p className="error">{cat.error}</p>
-  const { cuentas, categorias } = cat.data
-  const faltan = SUGERIDAS.filter((s) => !cuentas.some((c) => c.nombre.toLowerCase() === s.nombre.toLowerCase()))
-
-  const guardar = async (fn, obj, cerrar) => {
-    setError('')
-    try { await fn(obj); cerrar(null); cat.reload() } catch (e) { setError(e.message) }
-  }
 
   return (
     <div className="stack">
       <h2>Ajustes</h2>
-      {error && <p className="error">{error}</p>}
-
-      <section className="tarjeta">
-        <div className="fila-entre"><h3>Cuentas</h3><button className="btn-sec" onClick={() => setCuenta({ nombre: '', tipo: 'banco', saldo_inicial: 0, color: '#38bdf8', activa: true })}>+ Nueva Cuenta</button></div>
-        <ul className="lista">
-          {cuentas.map((c) => (
-            <li key={c.id} className="clic" onClick={() => setCuenta(c)}><span className="punto" style={{ background: c.color }} />{c.nombre}<span className="tenue"> · {TIPO_CUENTA[c.tipo] || c.tipo}{!c.activa && ' · Inactiva'}</span><b>{money(c.saldo)}</b></li>
-          ))}
-        </ul>
-        {faltan.length > 0 && (
-          <p className="tenue">Agregar rápidamente: {faltan.map((s) => <button key={s.nombre} className="chip clic" onClick={() => setCuenta({ ...s, saldo_inicial: 0, activa: true })}>+ {s.nombre}</button>)}</p>
-        )}
-        {cuenta && (
-          <form className="sub-form" onSubmit={(e) => { e.preventDefault(); guardar(guardarCuenta, { ...cuenta, saldo_inicial: Number(cuenta.saldo_inicial) }, setCuenta) }}>
-            <input placeholder="Nombre" value={cuenta.nombre} onChange={(e) => setCuenta({ ...cuenta, nombre: e.target.value })} required />
-            <select value={cuenta.tipo} onChange={(e) => setCuenta({ ...cuenta, tipo: e.target.value })}>
-              {Object.entries(TIPO_CUENTA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-            <label>Saldo Inicial<input type="number" value={cuenta.saldo_inicial} onChange={(e) => setCuenta({ ...cuenta, saldo_inicial: e.target.value })} /></label>
-            <input type="color" value={cuenta.color} onChange={(e) => setCuenta({ ...cuenta, color: e.target.value })} />
-            <label className="check"><input type="checkbox" checked={cuenta.activa} onChange={(e) => setCuenta({ ...cuenta, activa: e.target.checked })} /> Activa</label>
-            <button className="btn">Guardar</button><button type="button" className="btn-sec" onClick={() => setCuenta(null)}>Cancelar</button>
-          </form>
-        )}
-      </section>
-
-      <section className="tarjeta">
-        <div className="fila-entre"><h3>Categorías</h3><button className="btn-sec" onClick={() => setCategoria({ nombre: '', tipo: 'egreso', tope_mensual: '', icono: '', activa: true })}>+ Nueva Categoría</button></div>
-        <ul className="lista">
-          {categorias.map((c) => (
-            <li key={c.id} className="clic" onClick={() => setCategoria({ ...c, tope_mensual: c.tope_mensual ?? '' })}>{c.icono} {c.nombre}<span className="tenue"> · {TIPO_CAT[c.tipo]}</span><b>{c.tope_mensual ? `Tope: ${money(c.tope_mensual)}` : ''}</b></li>
-          ))}
-        </ul>
-        {categoria && (
-          <form className="sub-form" onSubmit={(e) => { e.preventDefault(); guardar(guardarCategoria, { ...categoria, tope_mensual: categoria.tope_mensual ? Number(categoria.tope_mensual) : null }, setCategoria) }}>
-            <input placeholder="Ícono (Emoji)" value={categoria.icono || ''} onChange={(e) => setCategoria({ ...categoria, icono: e.target.value })} style={{ width: 90 }} />
-            <input placeholder="Nombre" value={categoria.nombre} onChange={(e) => setCategoria({ ...categoria, nombre: e.target.value })} required />
-            <select value={categoria.tipo} onChange={(e) => setCategoria({ ...categoria, tipo: e.target.value })}><option value="egreso">Egreso</option><option value="ingreso">Ingreso</option></select>
-            <label>Tope Mensual<input type="number" min="1" value={categoria.tope_mensual} onChange={(e) => setCategoria({ ...categoria, tope_mensual: e.target.value })} placeholder="Opcional" /></label>
-            <label className="check"><input type="checkbox" checked={categoria.activa} onChange={(e) => setCategoria({ ...categoria, activa: e.target.checked })} /> Activa</label>
-            <button className="btn">Guardar</button><button type="button" className="btn-sec" onClick={() => setCategoria(null)}>Cancelar</button>
-          </form>
-        )}
-      </section>
-
-      <CambiarClave />
-
-      <section className="tarjeta">
-        <h3>📲 Instalar en el Celular</h3>
-        {app.instalada ? <p className="pos">La aplicación ya está instalada en este dispositivo ✓</p>
-          : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar Aplicación</button>
-          : app.ios ? <p className="tenue">En iPhone: abra esta página en Safari, toque Compartir ⬆️ y luego "Agregar a Inicio".</p>
-          : <p className="tenue">En Android: abra el menú ⋮ de Chrome y toque "Instalar Aplicación" o "Agregar a Pantalla Principal".</p>}
-      </section>
-
-      <section className="tarjeta">
-        <h3>Perfil para el Asesor IA</h3>
-        <p className="tenue">Esta información solo se envía a DeepSeek cuando solicita un análisis y lo autoriza. Se almacena únicamente en este navegador.</p>
-        <label>Sobre Mí<textarea rows={3} value={perfil.sobre_mi} onChange={(e) => setPerfil({ ...perfil, sobre_mi: e.target.value })} placeholder="Ej.: Estudiante universitario en Colombia, ingreso por nómina…" /></label>
-        <label>Metas<textarea rows={3} value={perfil.metas} onChange={(e) => setPerfil({ ...perfil, metas: e.target.value })} placeholder="Ej.: Ahorrar $2.000.000 para marzo, reducir el gasto hormiga…" /></label>
-        <label>Tono de las Recomendaciones<input value={perfil.tono} onChange={(e) => setPerfil({ ...perfil, tono: e.target.value })} /></label>
-        <div className="fila"><button className="btn" onClick={() => { guardarPerfil(perfil); setGuardado(true); setTimeout(() => setGuardado(false), 2000) }}>Guardar Perfil</button>{guardado && <span className="pos">Guardado ✓</span>}</div>
-      </section>
+      <div className="pestanas pestanas-ajustes">
+        {SECCIONES.map(([id, icono, nombre]) => (
+          <button key={id} className={seccion === id ? 'activo' : ''} onClick={() => setSeccion(id)}><span>{icono}</span>{nombre}</button>
+        ))}
+      </div>
+      {cat.error && <p className="error">{cat.error}</p>}
+      {cat.loading ? <p>Cargando…</p> : <>
+        {seccion === 'cuentas' && <Cuentas cuentas={cat.data.cuentas} recargar={cat.reload} />}
+        {seccion === 'categorias' && <Categorias categorias={cat.data.categorias} recargar={cat.reload} />}
+      </>}
+      {seccion === 'perfil' && <Perfil />}
+      {seccion === 'app' && <><Instalar /><CambiarClave /></>}
     </div>
   )
 }
 
-// Cambiar contraseña de la cuenta (Supabase Auth). Útil si entraste con enlace mágico.
+// ---------------- Cuentas ----------------
+function Cuentas({ cuentas, recargar }) {
+  const [editando, setEditando] = useState(null)
+  const total = cuentas.filter((c) => c.activa).reduce((s, c) => s + Number(c.saldo), 0)
+  return (
+    <>
+      <div className="fila-entre">
+        <p className="tenue">Saldo total en cuentas activas: <b className="txt">{money(total)}</b></p>
+        <button className="btn" onClick={() => setEditando({ nombre: '', banco: '', tipo: 'banco', saldo_inicial: 0, color: '#38bdf8', activa: true })}>+ Nueva Cuenta</button>
+      </div>
+      <div className="grid-tarjetas">
+        {cuentas.map((c) => (
+          <button key={c.id} className={'tarjeta cuenta-card' + (c.activa ? '' : ' inactiva')} onClick={() => setEditando(c)}>
+            <BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={44} />
+            <div className="cuenta-info">
+              <b>{c.nombre}</b>
+              <small className="tenue">{TIPO_CUENTA[c.tipo] || c.tipo}{!c.activa && ' · Inactiva'}</small>
+            </div>
+            <strong className={Number(c.saldo) < 0 ? 'neg' : ''}>{money(c.saldo)}</strong>
+          </button>
+        ))}
+      </div>
+      {editando && <FormCuenta inicial={editando} onClose={() => setEditando(null)} onSaved={() => { setEditando(null); recargar() }} />}
+    </>
+  )
+}
+
+function FormCuenta({ inicial, onClose, onSaved }) {
+  const [c, setC] = useState(inicial)
+  const [error, setError] = useState('')
+  const elegirBanco = (b) => setC({ ...c, banco: b.id, tipo: b.tipo, color: b.fondo, nombre: c.nombre && c.nombre !== bancoPorId(c.banco)?.nombre ? c.nombre : b.nombre })
+  const guardar = async (e) => {
+    e.preventDefault()
+    try { await guardarCuenta({ ...c, saldo_inicial: Number(c.saldo_inicial || 0), banco: c.banco || null }); onSaved() } catch (err) { setError(err.message) }
+  }
+  return (
+    <div className="modal-fondo" onClick={onClose}>
+      <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
+        <h3>{c.id ? 'Editar Cuenta' : 'Nueva Cuenta'}</h3>
+        <div className="campo">
+          <span className="campo-titulo">Banco o Billetera</span>
+          <div className="bancos-grid">
+            {BANCOS.map((b) => (
+              <button type="button" key={b.id} className={'banco-opcion' + (c.banco === b.id ? ' activo' : '')} onClick={() => elegirBanco(b)}>
+                <BancoLogo banco={b.id} size={40} /><small>{b.nombre}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid-2">
+          <label>Nombre de la Cuenta<input value={c.nombre} onChange={(e) => setC({ ...c, nombre: e.target.value })} required placeholder="Ej.: Nu Ahorros" /></label>
+          <label>Tipo
+            <select value={c.tipo} onChange={(e) => setC({ ...c, tipo: e.target.value })}>
+              {Object.entries(TIPO_CUENTA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <label>Saldo Inicial (COP)<input type="number" value={c.saldo_inicial} onChange={(e) => setC({ ...c, saldo_inicial: e.target.value })} /></label>
+          <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Cuenta Activa</label>
+        </div>
+        <small className="tenue">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos.</small>
+        {error && <p className="error">{error}</p>}
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+      </form>
+    </div>
+  )
+}
+
+// ---------------- Categorías ----------------
+function Categorias({ categorias, recargar }) {
+  const [editando, setEditando] = useState(null)
+  const grupo = (tipo) => categorias.filter((c) => c.tipo === tipo)
+  const Lista = ({ tipo, titulo }) => (
+    <section className="tarjeta">
+      <div className="fila-entre">
+        <h3>{titulo} <span className={'etiqueta-tipo ' + tipo}>{tipo === 'egreso' ? 'Egreso' : 'Ingreso'}</span></h3>
+        <button className="btn-sec" onClick={() => setEditando({ nombre: '', tipo, tope_mensual: '', icono: tipo === 'egreso' ? '🏷️' : '💰', activa: true })}>+ Agregar</button>
+      </div>
+      <div className="grid-cat">
+        {grupo(tipo).map((c) => (
+          <button key={c.id} className={'cat-card ' + tipo} onClick={() => setEditando({ ...c, tope_mensual: c.tope_mensual ?? '' })}>
+            <span className="cat-icono">{c.icono || '🏷️'}</span>
+            <span className="cat-nombre">{c.nombre}</span>
+            {c.tope_mensual && <small className="tenue">Tope: {money(c.tope_mensual)}</small>}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+  return (
+    <>
+      <Lista tipo="egreso" titulo="Categorías de Gastos" />
+      <Lista tipo="ingreso" titulo="Categorías de Ingresos" />
+      {editando && <FormCategoria inicial={editando} onClose={() => setEditando(null)} onSaved={() => { setEditando(null); recargar() }} />}
+    </>
+  )
+}
+
+function FormCategoria({ inicial, onClose, onSaved }) {
+  const [c, setC] = useState(inicial)
+  const [error, setError] = useState('')
+  const guardar = async (e) => {
+    e.preventDefault()
+    try { await guardarCategoria({ ...c, tope_mensual: c.tope_mensual ? Number(c.tope_mensual) : null }); onSaved() } catch (err) { setError(err.message) }
+  }
+  return (
+    <div className="modal-fondo" onClick={onClose}>
+      <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
+        <h3>{c.id ? 'Editar Categoría' : 'Nueva Categoría'}</h3>
+        <div className="segmentado">
+          <button type="button" className={c.tipo === 'egreso' ? 'activo txt-egreso' : ''} onClick={() => setC({ ...c, tipo: 'egreso' })}>Egreso</button>
+          <button type="button" className={c.tipo === 'ingreso' ? 'activo txt-ingreso' : ''} onClick={() => setC({ ...c, tipo: 'ingreso' })}>Ingreso</button>
+        </div>
+        <label>Nombre<input value={c.nombre} onChange={(e) => setC({ ...c, nombre: e.target.value })} required /></label>
+        <div className="campo">
+          <span className="campo-titulo">Ícono</span>
+          <div className="iconos-grid">
+            {ICONOS.map((i) => <button type="button" key={i} className={c.icono === i ? 'activo' : ''} onClick={() => setC({ ...c, icono: i })}>{i}</button>)}
+          </div>
+        </div>
+        {c.tipo === 'egreso' && (
+          <label>Tope Mensual (Opcional)<input type="number" min="1" value={c.tope_mensual} onChange={(e) => setC({ ...c, tope_mensual: e.target.value })} placeholder="Ej.: 300000" />
+            <small className="tenue">Recibirá un aviso cuando un gasto haga superar este límite en el mes.</small></label>
+        )}
+        <label className="check"><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Categoría Activa</label>
+        {error && <p className="error">{error}</p>}
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+      </form>
+    </div>
+  )
+}
+
+// ---------------- Perfil IA ----------------
+function Perfil() {
+  const [perfil, setPerfil] = useState(leerPerfil)
+  const [guardado, setGuardado] = useState(false)
+  return (
+    <section className="tarjeta stack">
+      <div>
+        <h3>Perfil para el Asesor IA</h3>
+        <p className="tenue">Esta información solo se envía a DeepSeek cuando solicita un análisis y lo autoriza. Se almacena únicamente en este navegador.</p>
+      </div>
+      <label>Sobre Mí<textarea rows={3} value={perfil.sobre_mi} onChange={(e) => setPerfil({ ...perfil, sobre_mi: e.target.value })} placeholder="Ej.: Estudiante universitario en Colombia, ingreso por nómina…" /></label>
+      <label>Metas Financieras<textarea rows={3} value={perfil.metas} onChange={(e) => setPerfil({ ...perfil, metas: e.target.value })} placeholder="Ej.: Ahorrar $2.000.000 para marzo, reducir el gasto hormiga…" /></label>
+      <label>Tono de las Recomendaciones<input value={perfil.tono} onChange={(e) => setPerfil({ ...perfil, tono: e.target.value })} /></label>
+      <div className="fila"><button className="btn" onClick={() => { guardarPerfil(perfil); setGuardado(true); setTimeout(() => setGuardado(false), 2000) }}>Guardar Perfil</button>{guardado && <span className="pos">Guardado ✓</span>}</div>
+    </section>
+  )
+}
+
+// ---------------- Aplicación ----------------
+function Instalar() {
+  const app = useInstalar()
+  return (
+    <section className="tarjeta">
+      <h3>📲 Instalar en el Celular</h3>
+      {app.instalada ? <p className="pos">La aplicación ya está instalada en este dispositivo ✓</p>
+        : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar Aplicación</button>
+        : app.ios ? <p className="tenue">En iPhone: abra esta página en Safari, toque Compartir ⬆️ y luego "Agregar a Inicio".</p>
+        : <p className="tenue">En Android: abra el menú ⋮ de Chrome y toque "Instalar Aplicación" o "Agregar a Pantalla Principal".</p>}
+    </section>
+  )
+}
+
 function CambiarClave() {
   const [clave, setClave] = useState('')
   const [clave2, setClave2] = useState('')

@@ -4,6 +4,7 @@ import { getResumen } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, COLORES, fechaLarga } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
+import { BancoLogo } from '../lib/bancos'
 
 // Panel principal: usa la función SQL resumen() que ya existe en Supabase,
 // así el cálculo pesado vive en la base de datos (una sola consulta).
@@ -55,13 +56,13 @@ export default function Resumen() {
           <h3>Cuentas</h3>
           <ul className="lista">
             {r.cuentas.map((c) => (
-              <li key={c.id}><span className="punto" style={{ background: c.color }} />{c.nombre}<span className="tenue"> · {TIPO_CUENTA[c.tipo] || c.tipo}</span><b>{money(c.saldo)}</b></li>
+              <li key={c.id}><BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={28} />{c.nombre}<span className="tenue"> · {TIPO_CUENTA[c.tipo] || c.tipo}</span><b>{money(c.saldo)}</b></li>
             ))}
           </ul>
           <h3>Deudas</h3>
           <ul className="lista">
-            <li>Por Pagar<b className="neg">{money(r.deudas.debo)}</b></li>
-            <li>Por Cobrar<b className="pos">{money(r.deudas.me_deben)}</b></li>
+            <li><Link to="/deudas" className="link-fila">Por Pagar</Link><b className="neg">{money(r.deudas.debo)}</b></li>
+            <li><Link to="/deudas" className="link-fila">Por Cobrar</Link><b className="pos">{money(r.deudas.me_deben)}</b></li>
             <li>Pausadas<b>{r.deudas.pausadas}</b></li>
             {r.deudas.vencidas > 0 && <li className="neg">Vencidas<b>{r.deudas.vencidas}</b></li>}
           </ul>

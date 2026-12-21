@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { getHistorialMensual, getCatalogos, getResumen, getDeudas } from '../lib/data'
+import { getHistorialMensual, getCatalogos, getResumen, getDeudas, getMetas } from '../lib/data'
 import { leerPerfil } from '../lib/perfil'
 
 // Asesor IA con consentimiento explícito:
@@ -8,7 +8,7 @@ import { leerPerfil } from '../lib/perfil'
 // 2) te lo mostramos tal cual,
 // 3) solo si aceptas, se envía a DeepSeek a través de nuestra función de Netlify.
 async function armarDatos(meses) {
-  const [movs, cat, res, deudas] = await Promise.all([getHistorialMensual(meses), getCatalogos(), getResumen(), getDeudas()])
+  const [movs, cat, res, deudas, metas] = await Promise.all([getHistorialMensual(meses), getCatalogos(), getResumen(), getDeudas(), getMetas()])
   const nombres = Object.fromEntries(cat.categorias.map((c) => [c.id, c.nombre]))
   const porMes = {}
   for (const m of movs) {
@@ -31,6 +31,7 @@ async function armarDatos(meses) {
     gastos_fijos_pendientes: res.fijos_pendientes,
     topes_mensuales: res.topes.map((t) => ({ categoria: t.categoria, tope: t.tope, gastado_este_mes: t.gastado })),
     deudas: activas.map((d, i) => ({ quien: `Persona ${i + 1}`, direccion: d.direccion, pendiente: d.pendiente, estado: d.estado, fecha_limite: d.fecha_limite })),
+    metas_ahorro: metas.filter((m) => m.activa).map((m) => ({ meta: m.nombre, objetivo: m.objetivo, ahorrado: m.ahorrado, fecha_limite: m.fecha_limite })),
     perfil: leerPerfil(),
   }
 }

@@ -13,7 +13,7 @@ export const getResumen = async () => check(await supabase.rpc('resumen'))
 export const getCatalogos = async () => {
   const [cuentas, categorias, terceros] = await Promise.all([
     supabase.from('v_cuentas').select('*').order('orden'),
-    supabase.from('categorias').select('*').eq('activa', true).order('nombre'),
+    supabase.from('categorias').select('*').order('nombre'),
     supabase.from('terceros').select('*').eq('activo', true).order('nombre'),
   ])
   return { cuentas: check(cuentas), categorias: check(categorias), terceros: check(terceros) }
@@ -82,4 +82,38 @@ export const getHistorialMensual = async (meses = 12) => {
     await supabase.from('movimientos').select('fecha,tipo,monto,categoria_id,deuda_id').gte('fecha', desde).is('deuda_id', null)
   )
   return filas
+}
+
+// ---------- Metas de ahorro ----------
+export const getMetas = async () => check(await supabase.from('metas').select('*').order('activa', { ascending: false }).order('creado'))
+export const guardarMeta = async (m) => {
+  const { id, creado, ...resto } = limpiar(m)
+  return id
+    ? check(await supabase.from('metas').update(resto).eq('id', id).select().single())
+    : check(await supabase.from('metas').insert(resto).select().single())
+}
+export const borrarMeta = async (id) => check(await supabase.from('metas').delete().eq('id', id))
+
+// ---------- Gastos e ingresos fijos (recurrentes) ----------
+export const getRecurrentes = async () => check(await supabase.from('recurrentes').select('*').order('dia_mes'))
+export const getRecurrentesPendientes = async () => check(await supabase.rpc('recurrentes_pendientes'))
+export const guardarRecurrente = async (r) => {
+  const { id, creado, ultimo_mes, ...resto } = limpiar(r)
+  return id
+    ? check(await supabase.from('recurrentes').update(resto).eq('id', id).select().single())
+    : check(await supabase.from('recurrentes').insert(resto).select().single())
+}
+export const borrarRecurrente = async (id) => check(await supabase.from('recurrentes').update({ activo: false }).eq('id', id))
+export const registrarRecurrente = async (id) => check(await supabase.rpc('registrar_recurrente', { p_id: id, p_origen: 'web' }))
+
+// ---------- Exportar ----------
+export const exportarCSV = (filas, nombre = 'movimientos.csv') => {
+  const cols = ['fecha', 'tipo', 'monto', 'cuenta', 'cuenta_destino', 'categoria', 'tercero', 'lugar', 'descripcion']
+  const esc = (v) => (v == null ? '' : /[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
+  const csv = '\ufeff' + [cols.join(';'), ...filas.map((f) => cols.map((c) => esc(f[c])).join(';'))].join('\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  a.download = nombre
+  a.click()
+  URL.revokeObjectURL(a.href)
 }

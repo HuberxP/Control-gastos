@@ -14,6 +14,7 @@ export default function Deudas() {
   const [form, setForm] = useState(null)
   const [abono, setAbono] = useState(null)
   const [verSaldadas, setVerSaldadas] = useState(false)
+  const [pestana, setPestana] = useState('me_deben')
 
   if (deudas.loading || cat.loading) return <p>Cargando…</p>
   if (deudas.error) return <p className="error">{deudas.error}</p>
@@ -22,10 +23,9 @@ export default function Deudas() {
   const grupo = (dir) => lista.filter((d) => d.direccion === dir)
   const cambiarEstado = async (d, estado) => { await guardarDeuda({ id: d.id, estado }); deudas.reload() }
 
-  const Bloque = ({ titulo, items, clase }) => (
+  const Bloque = ({ items }) => (
     <section className="tarjeta">
-      <h3>{titulo} <span className={clase}>{money(items.filter((d) => d.estado === 'activa').reduce((s, d) => s + Number(d.pendiente), 0))}</span></h3>
-      {items.length === 0 && <p className="tenue">No hay registros.</p>}
+      {items.length === 0 && <p className="tenue">No hay registros en esta sección.</p>}
       {items.map((d) => {
         const vencida = d.estado === 'activa' && d.fecha_limite && d.fecha_limite < hoyCO() && d.pendiente > 0
         const pct = d.total > 0 ? (d.abonado / d.total) * 100 : 0
@@ -59,13 +59,18 @@ export default function Deudas() {
         <h2>Deudas y Préstamos</h2>
         <div className="fila">
           <label className="check"><input type="checkbox" checked={verSaldadas} onChange={(e) => setVerSaldadas(e.target.checked)} /> Mostrar Saldadas</label>
-          <button className="btn" onClick={() => setForm({ direccion: 'debo', estado: 'activa', fecha: hoyCO(), monto_base: '' })}>+ Nueva Deuda</button>
+          <button className="btn" onClick={() => setForm({ direccion: pestana, estado: 'activa', fecha: hoyCO(), monto_base: '' })}>+ Nueva Deuda</button>
         </div>
       </header>
-      <div className="grid-2">
-        <Bloque titulo="Por Pagar" items={grupo('debo')} clase="neg" />
-        <Bloque titulo="Por Cobrar" items={grupo('me_deben')} clase="pos" />
+      <div className="pestanas">
+        <button className={pestana === 'me_deben' ? 'activo' : ''} onClick={() => setPestana('me_deben')}>
+          <span>💚 Por Cobrar</span><b className="pos">{money(grupo('me_deben').filter((x) => x.estado !== 'saldada').reduce((s, x) => s + Number(x.pendiente), 0))}</b>
+        </button>
+        <button className={pestana === 'debo' ? 'activo' : ''} onClick={() => setPestana('debo')}>
+          <span>🧾 Por Pagar</span><b className="neg">{money(grupo('debo').filter((x) => x.estado !== 'saldada').reduce((s, x) => s + Number(x.pendiente), 0))}</b>
+        </button>
       </div>
+      {pestana === 'me_deben' ? <Bloque items={grupo('me_deben')} /> : <Bloque items={grupo('debo')} />}
       {form && <FormDeuda inicial={form} terceros={cat.data.terceros} onClose={() => setForm(null)} onSaved={() => { setForm(null); deudas.reload(); cat.reload() }} />}
       {abono && <FormAbono deuda={abono} cuentas={cat.data.cuentas} onClose={() => setAbono(null)} onSaved={() => { setAbono(null); deudas.reload() }} />}
     </div>

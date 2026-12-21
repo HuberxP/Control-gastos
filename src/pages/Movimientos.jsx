@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getCatalogos, getMovimientos, guardarMovimiento, borrarMovimiento, revisarTope, guardarTercero } from '../lib/data'
+import { getCatalogos, getMovimientos, guardarMovimiento, borrarMovimiento, revisarTope, guardarTercero, exportarCSV } from '../lib/data'
+import { BancoLogo } from '../lib/bancos'
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO, rangoMes } from '../lib/format'
 import { TIPO_MOV, cap } from '../lib/etiquetas'
@@ -9,15 +10,21 @@ const vacio = () => ({ tipo: 'egreso', fecha: hoyCO(), monto: '', cuenta_id: '',
 
 export default function Movimientos() {
   const [params, setParams] = useSearchParams()
+  // Periodo: un mes, un año completo o todo el historial
+  const [periodo, setPeriodo] = useState('mes')
   const [mes, setMes] = useState(hoyCO().slice(0, 7))
+  const [anio, setAnio] = useState(hoyCO().slice(0, 4))
   const [filtros, setFiltros] = useState({ tipo: '', categoria_id: '', cuenta_id: '', texto: '' })
   const [editando, setEditando] = useState(null)
   const [verFiltros, setVerFiltros] = useState(false)
   useEffect(() => { if (params.get('nuevo')) setEditando(vacio()) }, [params])
 
   const cat = useAsync(getCatalogos)
-  const [desde, hasta] = mes ? rangoMes(mes) : [null, null]
-  const movs = useAsync(() => getMovimientos({ desde, hasta, ...filtros }), [mes, JSON.stringify(filtros)])
+  const [desde, hasta] =
+    periodo === 'mes' && mes ? rangoMes(mes) : periodo === 'anio' ? [`${anio}-01-01`, `${anio}-12-31`] : [null, null]
+  const movs = useAsync(() => getMovimientos({ desde, hasta, ...filtros }), [desde, hasta, JSON.stringify(filtros)])
+  const anios = Array.from({ length: 6 }, (_, i) => String(Number(hoyCO().slice(0, 4)) - i))
+  const hayFiltros = filtros.tipo || filtros.categoria_id || filtros.cuenta_id || filtros.texto
 
   const totales = useMemo(() => {
     const t = { ingreso: 0, egreso: 0 }
@@ -38,19 +45,37 @@ export default function Movimientos() {
       </header>
 
       <div className={'tarjeta filtros' + (verFiltros ? ' abierto' : '')}>
-        <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} title="Vacío = todos los meses" />
-        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })}>
-          <option value="">Todos los Tipos</option><option value="egreso">Egresos</option><option value="ingreso">Ingresos</option><option value="transferencia">Transferencias</option>
-        </select>
-        <select value={filtros.categoria_id} onChange={(e) => setFiltros({ ...filtros, categoria_id: e.target.value })}>
-          <option value="">Todas las Categorías</option>
-          {cat.data?.categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-        </select>
-        <select value={filtros.cuenta_id} onChange={(e) => setFiltros({ ...filtros, cuenta_id: e.target.value })}>
-          <option value="">Todas las Cuentas</option>
-          {cat.data?.cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-        </select>
-        <input placeholder="Buscar por descripción o lugar" value={filtros.texto} onChange={(e) => setFiltros({ ...filtros, texto: e.target.value })} />
+        <label>Periodo
+          <select value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
+            <option value="mes">Por Mes</option><option value="anio">Por Año</option><option value="todo">Todo el Historial</option>
+          </select>
+        </label>
+        {periodo === 'mes' && <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>}
+        {periodo === 'anio' && (
+          <label>Año<select value={anio} onChange={(e) => setAnio(e.target.value)}>{anios.map((a) => <option key={a}>{a}</option>)}</select></label>
+        )}
+        <label>Tipo
+          <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })}>
+            <option value="">Todos</option><option value="egreso">Egresos</option><option value="ingreso">Ingresos</option><option value="transferencia">Transferencias</option>
+          </select>
+        </label>
+        <label>Categoría
+          <select value={filtros.categoria_id} onChange={(e) => setFiltros({ ...filtros, categoria_id: e.target.value })}>
+            <option value="">Todas</option>
+            {cat.data?.categorias.map((c) => <option key={c.id} value={c.id}>{c.icono ? c.icono + ' ' : ''}{c.nombre}</option>)}
+          </select>
+        </label>
+        <label>Cuenta
+          <select value={filtros.cuenta_id} onChange={(e) => setFiltros({ ...filtros, cuenta_id: e.target.value })}>
+            <option value="">Todas</option>
+            {cat.data?.cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+        </label>
+        <label className="filtro-buscar">Buscar<input placeholder="Descripción o lugar" value={filtros.texto} onChange={(e) => setFiltros({ ...filtros, texto: e.target.value })} /></label>
+        <div className="fila filtro-acciones">
+          {hayFiltros && <button className="btn-sec" onClick={() => setFiltros({ tipo: '', categoria_id: '', cuenta_id: '', texto: '' })}>Limpiar Filtros</button>}
+          <button className="btn-sec" disabled={!movs.data?.length} onClick={() => exportarCSV(movs.data, `movimientos-${periodo === 'mes' ? mes : periodo === 'anio' ? anio : 'todo'}.csv`)}>⬇️ Exportar a Excel (CSV)</button>
+        </div>
       </div>
 
       <div className="kpis kpis-3">
@@ -65,6 +90,7 @@ export default function Movimientos() {
         {!movs.loading && movs.data?.length === 0 && <li className="tenue">No hay movimientos para los filtros seleccionados.</li>}
         {movs.data?.map((m) => (
           <li key={m.id} onClick={() => setEditando({ ...vacio(), ...m })}>
+            <span className="mov-icono">{cat.data?.categorias.find((c) => c.id === m.categoria_id)?.icono || (m.tipo === 'transferencia' ? '🔁' : m.tipo === 'ingreso' ? '💰' : '💸')}</span>
             <div className="mov-info">
               <b>{cap(m.descripcion || m.lugar) || (m.tipo === 'transferencia' ? 'Transferencia' : m.categoria || 'Movimiento')}</b>
               <small className="tenue">{fechaLarga(m.fecha)} · {m.tipo === 'transferencia' ? `${m.cuenta} → ${m.cuenta_destino}` : `${m.categoria || 'Sin Categoría'} · ${m.cuenta}`}{m.deuda_id ? ' · Deuda' : ''}</small>
@@ -85,7 +111,7 @@ export default function Movimientos() {
                 <td>{fechaLarga(m.fecha)}</td>
                 <td>{cap(m.descripcion || m.lugar) || <span className="tenue">—</span>}{m.tercero && <span className="chip">{m.tercero}</span>}{m.deuda_id && <span className="chip">Deuda</span>}</td>
                 <td>{m.tipo === 'transferencia' ? 'Transferencia' : m.categoria || <span className="tenue">Sin Categoría</span>}</td>
-                <td>{m.cuenta}{m.cuenta_destino && ` → ${m.cuenta_destino}`}</td>
+                <td><span className="fila-mini"><BancoLogo banco={cat.data?.cuentas.find((c) => c.id === m.cuenta_id)?.banco} nombre={m.cuenta} size={20} />{m.cuenta}{m.cuenta_destino && ` → ${m.cuenta_destino}`}</span></td>
                 <td className={'der ' + (m.tipo === 'ingreso' ? 'pos' : m.tipo === 'egreso' ? 'neg' : '')}>{m.tipo === 'egreso' ? '−' : m.tipo === 'ingreso' ? '+' : ''}{money(m.monto)}</td>
               </tr>
             ))}
@@ -101,12 +127,12 @@ export default function Movimientos() {
 }
 
 function FormMovimiento({ inicial, cat, onClose, onSaved }) {
-  const [m, setM] = useState({ ...inicial, cuenta_id: inicial.cuenta_id || cat.cuentas[0]?.id || '' })
+  const [m, setM] = useState({ ...inicial, cuenta_id: inicial.cuenta_id || cat.cuentas.find((c) => c.activa)?.id || '' })
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [guardando, setGuardando] = useState(false)
   const set = (k) => (e) => setM({ ...m, [k]: e.target.value })
-  const cats = cat.categorias.filter((c) => c.tipo === m.tipo)
+  const cats = cat.categorias.filter((c) => c.tipo === m.tipo && (c.activa || String(c.id) === String(m.categoria_id)))
 
   const chequearTope = async (categoria_id, monto) => {
     setAviso('')
@@ -125,6 +151,8 @@ function FormMovimiento({ inicial, cat, onClose, onSaved }) {
 
   const guardar = async (e) => {
     e.preventDefault()
+    if (m.tipo === 'transferencia' && !m.cuenta_destino_id) return setError('Seleccione la cuenta de destino.')
+    if (!m.cuenta_id) return setError('Seleccione una cuenta.')
     setGuardando(true); setError('')
     try {
       const { cuenta, cuenta_destino, categoria, tercero, deuda_direccion, creado, usuario, origen, ...fila } = m
@@ -147,25 +175,43 @@ function FormMovimiento({ inicial, cat, onClose, onSaved }) {
             <button type="button" key={t} className={m.tipo === t ? 'activo' : ''} onClick={() => setM({ ...m, tipo: t, categoria_id: '' })}>{TIPO_MOV[t]}</button>
           ))}
         </div>
+        <label>Monto (COP)<input className="input-monto" type="number" min="1" step="1" inputMode="numeric" value={m.monto} onChange={set('monto')} onBlur={() => chequearTope(m.categoria_id, m.monto)} required autoFocus placeholder="0" /></label>
+        <div className="campo">
+          <span className="campo-titulo">{m.tipo === 'transferencia' ? 'Cuenta de Origen' : 'Cuenta'}</span>
+          <div className="chips">
+            {cat.cuentas.filter((c) => c.activa).map((c) => (
+              <button type="button" key={c.id} className={'chip-opcion' + (String(m.cuenta_id) === String(c.id) ? ' activo' : '')} onClick={() => setM({ ...m, cuenta_id: c.id })}>
+                <BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={22} />{c.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+        {m.tipo === 'transferencia' ? (
+          <div className="campo">
+            <span className="campo-titulo">Cuenta de Destino</span>
+            <div className="chips">
+              {cat.cuentas.filter((c) => c.activa && String(c.id) !== String(m.cuenta_id)).map((c) => (
+                <button type="button" key={c.id} className={'chip-opcion' + (String(m.cuenta_destino_id) === String(c.id) ? ' activo' : '')} onClick={() => setM({ ...m, cuenta_destino_id: c.id })}>
+                  <BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={22} />{c.nombre}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="campo">
+            <span className="campo-titulo">Categoría</span>
+            <div className="chips chips-cat">
+              {cats.map((c) => (
+                <button type="button" key={c.id} className={'chip-opcion' + (String(m.categoria_id) === String(c.id) ? ' activo' : '')}
+                  onClick={() => { const v = String(m.categoria_id) === String(c.id) ? '' : c.id; setM({ ...m, categoria_id: v }); chequearTope(v, m.monto) }}>
+                  <span>{c.icono || '🏷️'}</span>{c.nombre}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="grid-2">
-          <label>Monto (COP)<input type="number" min="1" step="1" inputMode="numeric" value={m.monto} onChange={set('monto')} onBlur={() => chequearTope(m.categoria_id, m.monto)} required autoFocus /></label>
           <label>Fecha<input type="date" value={m.fecha} onChange={set('fecha')} required /></label>
-          <label>{m.tipo === 'transferencia' ? 'Cuenta de Origen' : 'Cuenta'}
-            <select value={m.cuenta_id} onChange={set('cuenta_id')} required>{cat.cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
-          </label>
-          {m.tipo === 'transferencia' ? (
-            <label>Cuenta de Destino
-              <select value={m.cuenta_destino_id || ''} onChange={set('cuenta_destino_id')} required>
-                <option value="">—</option>{cat.cuentas.filter((c) => String(c.id) !== String(m.cuenta_id)).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
-            </label>
-          ) : (
-            <label>Categoría
-              <select value={m.categoria_id || ''} onChange={(e) => { set('categoria_id')(e); chequearTope(e.target.value, m.monto) }}>
-                <option value="">Sin Categoría</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.icono ? c.icono + ' ' : ''}{c.nombre}</option>)}
-              </select>
-            </label>
-          )}
           <label>Lugar<input value={m.lugar || ''} onChange={set('lugar')} placeholder="Ej.: D1, Rappi" /></label>
           <label>Persona o Entidad
             <div className="fila"><select value={m.tercero_id || ''} onChange={set('tercero_id')}><option value="">—</option>{cat.terceros.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select>

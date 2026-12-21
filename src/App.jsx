@@ -9,20 +9,25 @@ const Analisis = lazy(() => import('./pages/Analisis'))
 const Deudas = lazy(() => import('./pages/Deudas'))
 const Asesor = lazy(() => import('./pages/Asesor'))
 const Ajustes = lazy(() => import('./pages/Ajustes'))
+const Planificacion = lazy(() => import('./pages/Planificacion'))
 
+// [ruta, etiqueta, ícono, visible en la barra inferior del celular]
 const NAV = [
-  ['/', 'Inicio', '🏠'],
-  ['/movimientos', 'Movimientos', '📒'],
-  ['/analisis', 'Análisis', '📊'],
-  ['/deudas', 'Deudas', '🤝'],
-  ['/asesor', 'Asesor IA', '✨'],
-  ['/ajustes', 'Ajustes', '⚙️'],
+  ['/', 'Inicio', '🏠', true],
+  ['/movimientos', 'Movimientos', '📒', true],
+  ['/deudas', 'Deudas', '🤝', true],
+  ['/planificacion', 'Planificación', '🎯', true],
+  ['/analisis', 'Análisis', '📊', false],
+  ['/asesor', 'Asesor IA', '✨', false],
+  ['/ajustes', 'Ajustes', '⚙️', false],
 ]
 
 export default function App() {
   const [session, setSession] = useState(undefined)
   const { pathname } = useLocation()
   const { disponible, instalar } = useInstalar()
+  const [mas, setMas] = useState(false)
+  useEffect(() => setMas(false), [pathname])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -37,16 +42,30 @@ export default function App() {
     <div className="app">
       <nav className="nav">
         <div className="marca">💸 Control de Gastos</div>
-        {NAV.map(([to, label, icon]) => (
-          <NavLink key={to} to={to} end={to === '/'} className="nav-link">
+        {NAV.map(([to, label, icon, movil]) => (
+          <NavLink key={to} to={to} end={to === '/'} className={'nav-link' + (movil ? '' : ' solo-escritorio-nav')}>
             <span className="nav-icon">{icon}</span>
             <span className="nav-label">{label}</span>
           </NavLink>
         ))}
+        <button className={'nav-link nav-mas' + (NAV.some(([to, , , m]) => !m && pathname === to) ? ' active' : '')} onClick={() => setMas(!mas)}>
+          <span className="nav-icon">☰</span><span className="nav-label">Más</span>
+        </button>
         {disponible && <button className="btn-sec instalar-nav" onClick={instalar}>📲 Instalar App</button>}
         <button className="btn-link salir" onClick={() => supabase.auth.signOut()}>Cerrar Sesión</button>
       </nav>
-      {pathname !== '/asesor' && pathname !== '/ajustes' && (
+      {mas && (
+        <div className="modal-fondo" onClick={() => setMas(false)}>
+          <div className="tarjeta modal menu-mas" onClick={(e) => e.stopPropagation()}>
+            {NAV.filter(([, , , m]) => !m).map(([to, label, icon]) => (
+              <NavLink key={to} to={to} className="menu-item"><span>{icon}</span>{label}</NavLink>
+            ))}
+            {disponible && <button className="menu-item" onClick={instalar}><span>📲</span>Instalar App</button>}
+            <button className="menu-item neg" onClick={() => supabase.auth.signOut()}><span>🚪</span>Cerrar Sesión</button>
+          </div>
+        </div>
+      )}
+      {['/', '/movimientos', '/deudas'].includes(pathname) && (
         <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento">+</Link>
       )}
       <main className="contenido">
@@ -58,6 +77,7 @@ export default function App() {
           <Route path="/deudas" element={<Deudas />} />
           <Route path="/asesor" element={<Asesor />} />
           <Route path="/ajustes" element={<Ajustes />} />
+          <Route path="/planificacion" element={<Planificacion />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         </Suspense>
