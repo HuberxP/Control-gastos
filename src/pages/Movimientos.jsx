@@ -78,6 +78,11 @@ export default function Movimientos() {
         </div>
       </div>
 
+      <p className="tenue periodo-actual">
+        {periodo === 'mes' ? new Date(mes + '-15').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase()) : periodo === 'anio' ? `Año ${anio}` : 'Todo el Historial'}
+        {movs.data && ` · ${movs.data.length} movimiento${movs.data.length === 1 ? '' : 's'}`}{hayFiltros && ' · Con filtros'}
+      </p>
+
       <div className="kpis kpis-3">
         <div className="tarjeta kpi"><span className="tenue">Ingresos</span><strong className="pos">{money(totales.ingreso)}</strong></div>
         <div className="tarjeta kpi"><span className="tenue">Egresos</span><strong className="neg">{money(totales.egreso)}</strong></div>

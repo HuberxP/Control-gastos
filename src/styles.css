@@ -114,6 +114,7 @@ html { -webkit-tap-highlight-color:transparent; }
 .menu-item { display:flex; align-items:center; gap:.8rem; padding:.85rem .6rem; border-radius:10px; color:var(--txt); text-decoration:none; background:none; border:0; font:inherit; font-size:1rem; cursor:pointer; text-align:left; }
 .menu-item span { font-size:1.3rem; } .menu-item.active, .menu-item:hover { background:#273449; }
 .menu-item.neg { color:var(--neg); }
+.periodo-actual { margin:-.4rem 0 0; font-size:.9rem; }
 .btn-sec:disabled { opacity:.45; cursor:default; }
 
 @media (max-width:760px) {

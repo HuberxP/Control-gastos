@@ -61,9 +61,9 @@ export default function Resumen() {
           </ul>
           <h3>Deudas</h3>
           <ul className="lista">
-            <li><Link to="/deudas" className="link-fila">Por Pagar</Link><b className="neg">{money(r.deudas.debo)}</b></li>
-            <li><Link to="/deudas" className="link-fila">Por Cobrar</Link><b className="pos">{money(r.deudas.me_deben)}</b></li>
-            <li>Pausadas<b>{r.deudas.pausadas}</b></li>
+            <li><Link to="/deudas" className="link-fila">Por Pagar (Activas)</Link><b className="neg">{money(r.deudas.debo)}</b></li>
+            <li><Link to="/deudas" className="link-fila">Por Cobrar (Activas)</Link><b className="pos">{money(r.deudas.me_deben)}</b></li>
+            <li>Deudas Pausadas<b>{r.deudas.pausadas}</b></li>
             {r.deudas.vencidas > 0 && <li className="neg">Vencidas<b>{r.deudas.vencidas}</b></li>}
           </ul>
         </section>
