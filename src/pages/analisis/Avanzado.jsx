@@ -5,7 +5,7 @@ import { seriePatrimonio, proyeccionMes, gastoPorDia, gastoPorDiaSemana, gastosH
 import { cap } from '../../lib/etiquetas'
 
 const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v)
-const tooltip = { contentStyle: { background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }, formatter: (v) => money(v) }
+const tooltip = { contentStyle: { background: '#1a1d22', border: '1px solid #2a2e35', borderRadius: 8 }, formatter: (v) => money(v) }
 
 // ---------------- Patrimonio neto ----------------
 export function Patrimonio({ d }) {
@@ -39,7 +39,7 @@ export function Patrimonio({ d }) {
         <div className="grafico"><ResponsiveContainer width="99%" height={260}>
           <AreaChart data={serie}>
             <defs><linearGradient id="gPat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.5} /><stop offset="100%" stopColor="#38bdf8" stopOpacity={0} /></linearGradient></defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#2a2e35" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" width={48} />
             <Tooltip {...tooltip} />
             <ReferenceLine y={0} stroke="#64748b" />
@@ -115,7 +115,7 @@ export function Calendario({ d, cat }) {
   const nombreCat = (id) => cat.categorias.find((c) => c.id === id)
 
   const color = (v) => {
-    if (!v) return '#0b1222'
+    if (!v) return '#121418'
     const t = v / max
     return t > 0.75 ? '#f43f5e' : t > 0.5 ? '#f97316' : t > 0.25 ? '#f59e0b' : '#22c55e99'
   }
@@ -143,7 +143,7 @@ export function Calendario({ d, cat }) {
             )
           })}
         </div>
-        <div className="leyenda-calor"><span>Menos</span>{['#0b1222', '#22c55e99', '#f59e0b', '#f97316', '#f43f5e'].map((c) => <i key={c} style={{ background: c }} />)}<span>Más</span></div>
+        <div className="leyenda-calor"><span>Menos</span>{['#121418', '#22c55e99', '#f59e0b', '#f97316', '#f43f5e'].map((c) => <i key={c} style={{ background: c }} />)}<span>Más</span></div>
         {sel && (
           <div className="detalle-dia">
             <h4>{sel} de {new Date(y, m - 1, 15).toLocaleDateString('es-CO', { month: 'long' })}</h4>
@@ -160,7 +160,7 @@ export function Calendario({ d, cat }) {
         <p className="tenue">Últimos 90 días. {peorDia?.promedio > 0 && <>El día que más gasta es el <b className="txt">{peorDia.nombre}</b>.</>}</p>
         <div className="grafico"><ResponsiveContainer width="99%" height={220}>
           <BarChart data={semana}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#2a2e35" />
             <XAxis dataKey="dia" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" width={44} />
             <Tooltip {...tooltip} />
             <Bar isAnimationActive={false} dataKey="promedio" name="Promedio" radius={[6, 6, 0, 0]}>
