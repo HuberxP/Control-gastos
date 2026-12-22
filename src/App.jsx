@@ -11,23 +11,29 @@ const Asesor = lazy(() => import('./pages/Asesor'))
 const Ajustes = lazy(() => import('./pages/Ajustes'))
 const Planificacion = lazy(() => import('./pages/Planificacion'))
 
-// [ruta, etiqueta, ícono, visible en la barra inferior del celular]
+// [ruta, etiqueta, ícono]
 const NAV = [
-  ['/', 'Inicio', '🏠', true],
-  ['/movimientos', 'Movimientos', '📒', true],
-  ['/deudas', 'Deudas', '🤝', true],
-  ['/planificacion', 'Planificación', '🎯', true],
-  ['/analisis', 'Análisis', '📊', false],
-  ['/asesor', 'Asesor IA', '✨', false],
-  ['/ajustes', 'Ajustes', '⚙️', false],
+  ['/', 'Inicio', '🏠'],
+  ['/movimientos', 'Movimientos', '📒'],
+  ['/deudas', 'Deudas', '🤝'],
+  ['/planificacion', 'Planificación', '🎯'],
+  ['/analisis', 'Análisis', '📊'],
+  ['/asesor', 'Asesor IA', '✨'],
+  ['/ajustes', 'Ajustes', '⚙️'],
 ]
 
 export default function App() {
   const [session, setSession] = useState(undefined)
   const { pathname } = useLocation()
   const { disponible, instalar } = useInstalar()
-  const [mas, setMas] = useState(false)
-  useEffect(() => setMas(false), [pathname])
+  const [plegado, setPlegado] = useState(() => {
+    const g = localStorage.getItem('cg_nav_plegado')
+    return g === null ? window.innerWidth < 1000 : g === '1'
+  })
+  const [abierto, setAbierto] = useState(false)
+  useEffect(() => setAbierto(false), [pathname])
+  const esMovil = () => window.matchMedia('(max-width:760px)').matches
+  const alternarNav = () => esMovil() ? setAbierto((a) => !a) : setPlegado((p) => { localStorage.setItem('cg_nav_plegado', p ? '0' : '1'); return !p })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -39,32 +45,26 @@ export default function App() {
   if (!session) return <Login />
 
   return (
-    <div className="app">
-      <nav className="nav">
+    <div className={'app' + (plegado ? ' nav-plegado' : '') + (abierto ? ' menu-abierto' : '')}>
+      <header className="barra-superior">
+        <button className="nav-toggle" onClick={() => setAbierto(true)} aria-label="Abrir Menú">☰</button>
         <div className="marca">💸 Control de Gastos</div>
-        {NAV.map(([to, label, icon, movil]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={'nav-link' + (movil ? '' : ' solo-escritorio-nav')}>
+      </header>
+      <div className="nav-fondo" onClick={() => setAbierto(false)} />
+      <nav className="nav">
+        <div className="nav-cabecera">
+          <button className="nav-toggle" onClick={alternarNav} aria-label="Menú" title={plegado ? 'Expandir Menú' : 'Contraer Menú'}>☰</button>
+          <div className="marca">💸 Control de Gastos</div>
+        </div>
+        {NAV.map(([to, label, icon]) => (
+          <NavLink key={to} to={to} end={to === '/'} className="nav-link" title={label}>
             <span className="nav-icon">{icon}</span>
             <span className="nav-label">{label}</span>
           </NavLink>
         ))}
-        <button className={'nav-link nav-mas' + (NAV.some(([to, , , m]) => !m && pathname === to) ? ' active' : '')} onClick={() => setMas(!mas)}>
-          <span className="nav-icon">☰</span><span className="nav-label">Más</span>
-        </button>
         {disponible && <button className="btn-sec instalar-nav" onClick={instalar}>📲 Instalar App</button>}
-        <button className="btn-link salir" onClick={() => supabase.auth.signOut()}>Cerrar Sesión</button>
+        <button className="btn-link salir" title="Cerrar Sesión" onClick={() => supabase.auth.signOut()}><span className="salir-icono">🚪</span><span className="salir-texto">Cerrar Sesión</span></button>
       </nav>
-      {mas && (
-        <div className="modal-fondo" onClick={() => setMas(false)}>
-          <div className="tarjeta modal menu-mas" onClick={(e) => e.stopPropagation()}>
-            {NAV.filter(([, , , m]) => !m).map(([to, label, icon]) => (
-              <NavLink key={to} to={to} className="menu-item"><span>{icon}</span>{label}</NavLink>
-            ))}
-            {disponible && <button className="menu-item" onClick={instalar}><span>📲</span>Instalar App</button>}
-            <button className="menu-item neg" onClick={() => supabase.auth.signOut()}><span>🚪</span>Cerrar Sesión</button>
-          </div>
-        </div>
-      )}
       {['/', '/movimientos', '/deudas'].includes(pathname) && (
         <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento">+</Link>
       )}
