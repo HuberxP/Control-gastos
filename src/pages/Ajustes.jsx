@@ -18,7 +18,7 @@ const SECCIONES = [
 const ICONOS = ['🍽️', '🏠', '🌐', '🛋️', '🎮', '🎬', '👕', '🧼', '🐜', '👪', '👨‍👩‍👧', '🎓', '🤖', '🚌', '⛽', '💊', '🐶', '🎁', '📱', '💡', '💧', '🛒', '☕', '🍺', '✈️', '💼', '💰', '📈', '🏷️']
 
 export default function Ajustes() {
-  const [seccion, setSeccion] = useState('cuentas')
+  const [seccion, setSeccion] = useState(() => new URLSearchParams(location.search).get('seccion') || 'cuentas')
   const cat = useAsync(getCatalogos)
 
   return (

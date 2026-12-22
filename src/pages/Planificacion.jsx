@@ -7,7 +7,7 @@ import InputMonto from '../lib/InputMonto'
 
 // Planificación: metas de ahorro + gastos/ingresos fijos del mes.
 export default function Planificacion() {
-  const [pestana, setPestana] = useState('metas')
+  const [pestana, setPestana] = useState(() => new URLSearchParams(location.search).get('vista') === 'fijos' ? 'fijos' : 'metas')
   return (
     <div className="stack">
       <h2>Planificación</h2>

@@ -24,10 +24,10 @@ export default function Resumen() {
       </header>
 
       <div className="kpis">
-        <Kpi titulo="Saldo Total" valor={money(r.saldo_total)} />
-        <Kpi titulo="Disponible Tras Gastos Fijos" valor={money(r.saldo_libre)} nota={`Gastos fijos pendientes: ${money(r.fijos_pendientes)}`} />
-        <Kpi titulo="Gasto Diario Promedio (30 Días)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Cobertura estimada: ${r.dias_saldo} días` : ''} />
-        <Kpi titulo="Balance del Mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`+${money(r.mes.ingresos)} / −${money(r.mes.egresos)}`} />
+        <Kpi a="/ajustes?seccion=cuentas" ayuda="Ver el saldo de cada cuenta" titulo="Saldo Total" valor={money(r.saldo_total)} nota="Ver detalle por cuenta" />
+        <Kpi a="/planificacion?vista=fijos" ayuda="Ver los pagos fijos" titulo="Disponible Tras Gastos Fijos" valor={money(r.saldo_libre)} nota={`Gastos fijos pendientes: ${money(r.fijos_pendientes)}`} />
+        <Kpi a="/analisis?vista=calendario" ayuda="Ver el calendario de gasto" titulo="Gasto Diario Promedio (30 Días)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Cobertura estimada: ${r.dias_saldo} días` : ''} />
+        <Kpi a="/movimientos" ayuda="Ver los movimientos del mes" titulo="Balance del Mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`+${money(r.mes.ingresos)} / −${money(r.mes.egresos)}`} />
       </div>
 
       <div className="grid-2">
@@ -98,12 +98,17 @@ export default function Resumen() {
   )
 }
 
-function Kpi({ titulo, valor, nota, clase = '' }) {
-  return (
-    <div className="tarjeta kpi">
+// Tarjeta de métrica. Con `a`, es un botón que lleva al detalle de esa cifra.
+function Kpi({ titulo, valor, nota, clase = '', a, ayuda }) {
+  const contenido = (
+    <>
       <span className="tenue">{titulo}</span>
       <strong className={clase}>{valor}</strong>
       {nota && <small className="tenue">{nota}</small>}
-    </div>
+      {a && <span className="kpi-ir" aria-hidden="true">›</span>}
+    </>
   )
+  return a
+    ? <Link to={a} className="kpi" title={ayuda} aria-label={`${titulo}: ${valor}. ${ayuda}`}>{contenido}</Link>
+    : <div className="tarjeta kpi">{contenido}</div>
 }

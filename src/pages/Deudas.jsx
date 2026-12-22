@@ -16,6 +16,8 @@ export default function Deudas() {
   const [abono, setAbono] = useState(null)
   const [verSaldadas, setVerSaldadas] = useState(false)
   const [pestana, setPestana] = useState('me_deben')
+  const [abiertas, setAbiertas] = useState(() => new Set())
+  const alternar = (id) => setAbiertas((a) => { const n = new Set(a); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   if (deudas.loading || cat.loading) return <p>Cargando…</p>
   if (deudas.error) return <p className="error">{deudas.error}</p>
@@ -31,23 +33,37 @@ export default function Deudas() {
         const vencida = d.estado === 'activa' && d.fecha_limite && d.fecha_limite < hoyCO() && d.pendiente > 0
         const pct = d.total > 0 ? (d.abonado / d.total) * 100 : 0
         return (
-          <div key={d.id} className={'deuda ' + d.estado}>
-            <div className="fila-entre">
-              <div><b>{d.tercero}</b> {d.descripcion && <span className="tenue">· {cap(d.descripcion)}</span>}
-                <span className={'chip ' + (vencida ? 'neg' : '')}>{vencida ? 'Vencida' : ESTADO_DEUDA[d.estado]}</span></div>
-              <b>{money(d.pendiente)}</b>
-            </div>
-            <div className="barra"><div style={{ width: pct + '%', background: '#22c55e' }} /></div>
-            <div className="fila-entre">
-              <small className="tenue">Total: {money(d.total)} · Abonado: {money(d.abonado)} · Desde: {fechaLarga(d.fecha)}{d.fecha_limite && ` · Fecha límite: ${fechaLarga(d.fecha_limite)}`}</small>
-              <div className="fila">
-                {d.estado !== 'saldada' && d.pendiente > 0 && <button className="btn-sec" onClick={() => setAbono(d)}>Abonar</button>}
-                {d.estado === 'activa' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'pausada')}>Pausar</button>}
-                {d.estado === 'pausada' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'activa')}>Reactivar</button>}
-                {d.estado !== 'saldada' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'saldada')}>Saldar</button>}
-                <button className="btn-sec" onClick={() => setForm(d)}>Editar</button>
+          <div key={d.id} className={'deuda ' + d.estado + (abiertas.has(d.id) ? ' abierta' : '')}>
+            <button type="button" className="deuda-cabeza" onClick={() => alternar(d.id)} aria-expanded={abiertas.has(d.id)}>
+              <div className="deuda-titulo">
+                <b>{d.tercero}</b>
+                <span className={'chip ' + (vencida ? 'neg' : '')}>{vencida ? 'Vencida' : ESTADO_DEUDA[d.estado]}</span>
+                {d.descripcion && <small className="tenue deuda-desc">{cap(d.descripcion)}</small>}
               </div>
-            </div>
+              <div className="deuda-monto">
+                <b>{money(d.pendiente)}</b>
+                <span className="deuda-flecha" aria-hidden="true">▾</span>
+              </div>
+            </button>
+            <div className="barra"><div style={{ width: pct + '%', background: '#22c55e' }} /></div>
+            {abiertas.has(d.id) && (
+              <div className="deuda-detalle">
+                <dl className="deuda-datos">
+                  <div><dt>Total</dt><dd>{money(d.total)}</dd></div>
+                  <div><dt>Abonado</dt><dd>{money(d.abonado)} <small>({Math.round(pct)}%)</small></dd></div>
+                  <div><dt>Pendiente</dt><dd><b>{money(d.pendiente)}</b></dd></div>
+                  <div><dt>Desde</dt><dd>{fechaLarga(d.fecha)}</dd></div>
+                  {d.fecha_limite && <div><dt>Fecha Límite</dt><dd>{fechaLarga(d.fecha_limite)}</dd></div>}
+                </dl>
+                <div className="fila deuda-acciones">
+                  {d.estado !== 'saldada' && d.pendiente > 0 && <button className="btn-sec" onClick={() => setAbono(d)}>Abonar</button>}
+                  {d.estado === 'activa' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'pausada')}>Pausar</button>}
+                  {d.estado === 'pausada' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'activa')}>Reactivar</button>}
+                  {d.estado !== 'saldada' && <button className="btn-sec" onClick={() => cambiarEstado(d, 'saldada')}>Saldar</button>}
+                  <button className="btn-sec" onClick={() => setForm(d)}>Editar</button>
+                </div>
+              </div>
+            )}
           </div>
         )
       })}
