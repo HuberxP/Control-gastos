@@ -187,8 +187,8 @@ input.input-monto { font-size:1.6rem !important; font-weight:700; }
   .app.nav-plegado .salir-icono { display:none; }
   .app.nav-plegado .nav-link { justify-content:flex-start; padding:.7rem .65rem; }
   .nav-link { padding:.7rem .65rem; font-size:1rem; }
-  .contenido { padding:1rem .85rem calc(6rem + env(safe-area-inset-bottom)); }
-  .fab { display:grid; place-items:center; position:fixed; right:1rem; bottom:calc(1.2rem + env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:50%;
+  .contenido { padding:1rem .85rem calc(10rem + env(safe-area-inset-bottom)); }
+  .fab { display:grid; place-items:center; position:fixed; right:1rem; bottom:calc(6.2rem + env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:50%;
          background:var(--acento); color:#04121f; font-size:2rem; font-weight:300; text-decoration:none; box-shadow:0 6px 20px #0008; z-index:6; }
 }
 @keyframes subir { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
