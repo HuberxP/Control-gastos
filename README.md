@@ -49,3 +49,10 @@ npm install
 npm run dev                  # solo frontend
 npx netlify dev              # frontend + función del asesor
 ```
+
+## Publicar en Cloudflare Pages
+
+- Build: `npm run build` · Carpeta de salida: `dist` (Node 22, ver `.node-version`).
+- La carpeta `functions/` tiene la función `/api/asesor` para Cloudflare; `netlify/functions/` la de Netlify. Ambas usan `server/asesor.js`.
+- Sin `404.html`, Cloudflare Pages sirve `index.html` en cualquier ruta (modo SPA).
+- Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y, como secreto, `DEEPSEEK_API_KEY` (opcional `DEEPSEEK_MODEL`).
