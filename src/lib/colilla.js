@@ -36,7 +36,26 @@ const RE_QTY = /^\d{1,3}[.,]\d{1,2}$/
 const RE_MONEY = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$|^\d{1,6}$/
 
 // Lee los renglones "código concepto [cantidad] valor" (uno o dos por línea, como en colillas de dos columnas).
-export function parsearColilla(lineas) {
+// Une conceptos cuyo nombre quedó partido en varias líneas, ej.:
+//   "RECARGO DOMIN DIUR" / "1125  0.67  11.155" / "190%"  →  "1125 RECARGO DOMIN DIUR 190% 0.67 11.155"
+export function unirLineasPartidas(lineas) {
+  const out = [...lineas]
+  const soloTexto = (l) => l && !/^\s*\d{3,6}\s/.test(l) && !/\d{1,3}\.\d{3}/.test(l) && /[A-Za-z%]/.test(l) && l.length <= 40 && !/SUBTOTAL|NETO|TOTAL|CONCEPTOS/i.test(l)
+  for (let i = 0; i < out.length; i++) {
+    const m = out[i]?.match(/^\s*(\d{3,6})\s+([\d.,\s]+)$/)
+    if (!m) continue
+    const antes = soloTexto(out[i - 1]) ? out[i - 1].trim() : ''
+    const despues = soloTexto(out[i + 1]) && out[i + 1].trim().length <= 12 ? out[i + 1].trim() : ''
+    if (!antes && !despues) continue
+    out[i] = `${m[1]}  ${[antes, despues].filter(Boolean).join(' ')}  ${m[2].trim()}`
+    if (antes) out[i - 1] = ''
+    if (despues) out[i + 1] = ''
+  }
+  return out.filter(Boolean)
+}
+
+export function parsearColilla(lineasOriginales) {
+  const lineas = unirLineasPartidas(lineasOriginales)
   const texto = lineas.join('\n')
   const t = norm(texto)
   const r = { conceptos: [], fecha: null, sueldoBasico: null, neto: null }
@@ -72,31 +91,40 @@ export function parsearColilla(lineas) {
 }
 
 // ---------- 3. Clasificación ----------
+// Categorías de horas que puede traer una colilla (las de la app + dominical con hora completa).
+export const CATS_HORAS = [...CATEGORIAS.filter(([k]) => k !== 'ord_diu'),
+  ['dom_diu_completo', 'Dominical/Festiva Diurna (hora completa)'], ['dom_noc_completo', 'Dominical/Festiva Nocturna (hora completa)']]
+// Para comparar con las marcaciones, la "hora completa" cuenta como la dominical ordinaria.
+const EQUIV_APP = { dom_diu_completo: 'ord_dom_diu', dom_noc_completo: 'ord_dom_noc' }
+const NO_BASE_APORTES = ['auxilio', 'prima', 'no_salarial']
 export const TIPOS_CONCEPTO = [
   ['salario', 'Salario'], ['auxilio', 'Auxilio de Transporte'],
-  ...CATEGORIAS.filter(([k]) => k !== 'ord_diu'),
-  ['otro', 'Otro Devengado'],
+  ...CATS_HORAS,
+  ['prima', 'Prima de Servicios'], ['no_salarial', 'Bonificación No Salarial'], ['otro', 'Otro Devengado'],
   ['salud', 'Aporte Salud'], ['pension', 'Aporte Pensión'], ['otra_deduccion', 'Otra Deducción'],
 ]
 export const nombreTipo = (k) => (TIPOS_CONCEPTO.find(([x]) => x === k) || [k, k])[1]
-export const ES_HORAS = (k) => CATEGORIAS.some(([c]) => c === k)
+export const ES_HORAS = (k) => CATS_HORAS.some(([c]) => c === k)
 
 // Si la colilla no dice si una hora extra es festiva, se decide por el porcentaje pagado.
 export function clasificar(c, valorHora, fecha) {
   const n = norm(c.nombre)
   if (c.tipo === 'deduccion') return /SALUD|EPS/.test(n) ? 'salud' : /PENSI/.test(n) && !/VOLUNT/.test(n) ? 'pension' : 'otra_deduccion'
   if (/TRANSPORTE|CONECTIVIDAD/.test(n)) return 'auxilio'
-  if (/SALARIO|SUELDO|BASICO/.test(n) && !/EXTRA|RECARGO/.test(n)) return 'salario'
+  if (/PRIMA/.test(n)) return 'prima'
+  if (/SALARIO|SUELDO|BASICO/.test(n) && !/EXTRA|RECAR/.test(n)) return 'salario'
+  if (/BONIF|KPI|BONO|\bAUX\b|AUXILIO/.test(n)) return 'no_salarial'
   const noc = /NOCT/.test(n), fest = /FEST|DOMIN/.test(n)
   const pagado = c.cantidad && valorHora ? (c.valor / (c.cantidad * valorHora)) * 100 : null
   const masCercano = (cands) => (pagado == null ? cands[0] : cands.reduce((a, b) => (Math.abs(porcentaje(b, fecha) - pagado) < Math.abs(porcentaje(a, fecha) - pagado) ? b : a)))
-  if (/EXTRA/.test(n)) {
+  // "Horas ley": horas que superan la jornada legal y se pagan como extra.
+  if (/EXTRA|HORAS? LEY/.test(n)) {
     if (fest) return noc ? 'extra_dom_noc' : 'extra_dom_diu'
     return noc ? masCercano(['extra_noc', 'extra_dom_noc']) : masCercano(['extra_diu', 'extra_dom_diu'])
   }
-  if (/RECARGO|DOMINIC|FESTIV/.test(n)) {
-    if (noc && fest) return 'ord_dom_noc'
-    if (fest) return 'ord_dom_diu'
+  if (/RECAR|DOMIN|FESTIV/.test(n)) {
+    if (noc && fest) return masCercano(['ord_dom_noc', 'dom_noc_completo'])
+    if (fest) return masCercano(['ord_dom_diu', 'dom_diu_completo'])
     if (noc) return masCercano(['ord_noc', 'ord_dom_noc'])
   }
   return 'otro'
@@ -120,6 +148,8 @@ export function compararColilla({ conceptos, salarioMensual, jornadaSemanal, fec
       fila.pctLegal = porcentaje(c.categoria, fecha)
       fila.pctPagado = Math.round((c.valor / (c.cantidad * vh)) * 1000) / 10
       fila.esperado = Math.round(c.cantidad * vh * fila.pctLegal / 100)
+    } else if (c.categoria === 'prima') {
+      fila.nota = 'Prima de servicios: se calcula con el salario promedio del semestre y no entra en la base de salud y pensión.'
     } else if (c.categoria === 'otro' && c.cantidad > 0) {
       fila.pctPagado = Math.round((c.valor / (c.cantidad * vh)) * 1000) / 10 // informativo
     } else if (c.categoria === 'salario' && c.cantidad > 0) {
@@ -144,7 +174,9 @@ export function compararColilla({ conceptos, salarioMensual, jornadaSemanal, fec
   const ded = filas.filter((f) => ['salud', 'pension', 'otra_deduccion'].includes(f.categoria))
   const totalDev = dev.reduce((a, f) => a + f.valor, 0)
   const totalDed = ded.reduce((a, f) => a + f.valor, 0)
-  const baseAportes = dev.filter((f) => f.categoria !== 'auxilio').reduce((a, f) => a + f.valor, 0)
+  const baseAportes = dev.filter((f) => !NO_BASE_APORTES.includes(f.categoria)).reduce((a, f) => a + f.valor, 0)
+  // Hipótesis frecuente: la empresa deja por fuera de la base las "horas ley".
+  const horasLey = dev.filter((f) => /HORAS? LEY/i.test(f.nombre)).reduce((a, f) => a + f.valor, 0)
   const aportes = {}
   for (const [k, pct] of [['salud', APORTE_SALUD], ['pension', APORTE_PENSION]]) {
     const pagado = ded.filter((f) => f.categoria === k).reduce((a, f) => a + f.valor, 0)
@@ -152,7 +184,8 @@ export function compararColilla({ conceptos, salarioMensual, jornadaSemanal, fec
     aportes[k] = { pagado, esperado, baseImplicita: Math.round(pagado * 100 / pct), diferencia: esperado - pagado }
     if (pagado && Math.abs(esperado - pagado) > tol(esperado)) hallazgos.push({
       tipo: 'info', concepto: k === 'salud' ? 'Aporte a salud' : 'Aporte a pensión', diferencia: esperado - pagado,
-      detalle: `Descontaron ${fmt(pagado)}, que es el ${pct} % de ${fmt(aportes[k].baseImplicita)}. Sobre lo devengado sin auxilio (${fmt(baseAportes)}) serían ${fmt(esperado)}. Conviene preguntar qué base usaron, porque una base menor reduce la cotización a pensión.`,
+      detalle: `Descontaron ${fmt(pagado)}, que es el ${pct} % de ${fmt(aportes[k].baseImplicita)}. Sobre lo devengado salarial (${fmt(baseAportes)}, sin auxilio, prima ni bonificaciones) serían ${fmt(esperado)}.`
+        + (horasLey && Math.abs(aportes[k].baseImplicita - (baseAportes - horasLey)) <= 2000 ? ` La base que usaron coincide con lo devengado sin las "horas ley" (${fmt(baseAportes - horasLey)}): pregunte por qué esas horas no cotizan.` : ' Conviene preguntar qué base usaron, porque una base menor reduce la cotización a pensión.'),
     })
   }
   if (salarioMensual && salarioMensual < smmlv) hallazgos.push({ tipo: 'alerta', concepto: 'Salario', diferencia: 0, detalle: `El salario mensual (${fmt(salarioMensual)}) es menor que el mínimo de ${anio} (${fmt(smmlv)}).` })
@@ -164,7 +197,7 @@ export function compararColilla({ conceptos, salarioMensual, jornadaSemanal, fec
   if (horasApp) {
     horas = CATEGORIAS.filter(([k]) => k !== 'ord_diu').map(([k, l]) => ({
       categoria: k, nombre: l,
-      colilla: filas.filter((f) => f.categoria === k).reduce((a, f) => a + (f.cantidad || 0), 0),
+      colilla: filas.filter((f) => (EQUIV_APP[f.categoria] || f.categoria) === k).reduce((a, f) => a + (f.cantidad || 0), 0),
       app: Math.round((horasApp[k] || 0) / 60 * 100) / 100,
     })).filter((h) => h.colilla || h.app)
     for (const h of horas) if (h.app - h.colilla >= 1) hallazgos.push({
@@ -184,9 +217,10 @@ const fmt = (n) => '$' + Math.round(n).toLocaleString('es-CO')
 
 // ---------- 5. Datos para la IA (anonimizados) ----------
 // Solo conceptos genéricos y cifras: nunca nombre, cédula, empresa, NIT, cargo ni centro de costo.
-export function datosParaIA(cmp, pregunta) {
+export function datosParaIA(cmp, pregunta, periodoHoras) {
   return {
     pais: 'Colombia', moneda: 'COP', fecha_nomina: cmp.fecha,
+    ...(periodoHoras ? { periodo_horas: periodoHoras } : {}),
     reglas_aplicadas: {
       salario_minimo: cmp.smmlv, auxilio_transporte: cmp.auxilioLegal, jornada_semanal_h: cmp.jornadaSemanal,
       valor_hora: cmp.valorHora, formula_valor_hora: `salario mensual / (${cmp.jornadaSemanal} h x 5)`,

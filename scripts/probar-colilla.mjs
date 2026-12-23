@@ -37,4 +37,13 @@ const cmp2 = compararColilla({ conceptos: [{ nombre: 'HORA EXTRA', cantidad: 2, 
 ok('horas marcadas > pagadas genera alerta', cmp2.hallazgos.some((x) => x.concepto.startsWith('Horas') && x.tipo === 'alerta'))
 const ia = JSON.stringify(datosParaIA(cmp))
 ok('datos para IA sin nombre, cédula, empresa ni NIT', !/PERSONA DE PRUEBA|12345678|FICTICIA|999\.999/.test(ia))
+// Conceptos con nombre partido en 3 líneas, prima, bonificación y horas ley
+const p2 = parsearColilla(['FECHA NOMINA 15/12/2026', '1105  SALARIO DEVENGADO  15.00  900.000', 'RECARGO DOMIN DIUR', '1125  2.00  32.571', '190%',
+  '1130  RECAR NOCT DOMIN 220%  2.00  37.714', '13125  HORAS LEY NOCT.  3.00  45.000', '1342  AUX KPI  100.000', '1570  PRIMA LEGAL  159.00  800.000'])
+const c2 = Object.fromEntries(p2.conceptos.map((c) => [c.codigo, clasificar(c, vh, p2.fecha)]))
+ok('nombre partido en varias líneas se une', p2.conceptos.find((c) => c.codigo === '1125')?.nombre === 'RECARGO DOMIN DIUR 190%' && p2.conceptos.find((c) => c.codigo === '1125').cantidad === 2)
+ok('dominical con hora completa 190 % y 220 %', c2['1125'] === 'dom_diu_completo' && c2['1130'] === 'dom_noc_completo')
+ok('horas ley = extra nocturna; prima; bonificación no salarial', c2['13125'] === 'extra_noc' && c2['1570'] === 'prima' && c2['1342'] === 'no_salarial')
+const cmp3 = compararColilla({ conceptos: p2.conceptos.map((c) => ({ ...c, categoria: c2[c.codigo] })), salarioMensual: 1800000, jornadaSemanal: 42, fecha: p2.fecha })
+ok('prima y bonificación fuera de la base de aportes', cmp3.baseAportes === 900000 + 32571 + 37714 + 45000)
 process.exit(fallas ? 1 : 0)

@@ -7,7 +7,7 @@ import InputMonto from '../lib/InputMonto'
 import { cap } from '../lib/etiquetas'
 import {
   rangoPeriodo, resumenPeriodo, configPorDefecto, horas, horaLocal, fechaLocal, desdeLocal, diaIso,
-  jornadaMaxima, jornadaSemanal, horasDiarias, valorHora, recargoDominical, inicioNocturno, CATEGORIAS, porcentaje, minimoDe,
+  jornadaMaxima, jornadaSemanal, horasDiarias, valorHora, recargoDominical, inicioNocturno, CATEGORIAS, porcentaje, minimoDe, fechaPago,
 } from '../lib/laboral'
 
 // Jornada laboral: marcar entrada/salida, registrar turnos a mano y ver el historial por quincena o mes
@@ -115,6 +115,7 @@ export default function Jornada() {
           ))}
         </div>
         <small className="tenue">Del {ddmmaaaa(rango.desde)} al {ddmmaaaa(rango.hasta)}</small>
+        <PagoDelPeriodo ym={ym} tipo={tipo} desfase={config.desfase_pago ?? 1} />
         <button className="btn btn-resumen" onClick={() => setVerResumen(true)} disabled={!res}>📋 Resumen {tipo === 'mes' ? 'del Mes' : 'de la Quincena'}</button>
       </section>
 
@@ -192,6 +193,19 @@ export default function Jornada() {
       {form && <FormTurno turno={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); recargar() }} />}
       {verResumen && res && <Resumen res={res} config={config} rango={rango} tipo={tipo} ym={ym} onClose={() => setVerResumen(false)} />}
       {verConfig && <FormConfig config={config} onClose={() => setVerConfig(false)} onSaved={() => { setVerConfig(false); cfg.reload() }} />}
+    </div>
+  )
+}
+
+// Dice en qué colilla se pagan las horas extra y recargos del periodo, con acceso directo para compararla.
+function PagoDelPeriodo({ ym, tipo, desfase }) {
+  const fechas = tipo === 'mes' ? [fechaPago({ ym, tipo: 'q1' }, desfase), fechaPago({ ym, tipo: 'q2' }, desfase)] : [fechaPago({ ym, tipo }, desfase)]
+  return (
+    <div className="pago-periodo">
+      <span>💵 Las horas extra y recargos de este periodo se pagan en {fechas.length > 1 ? 'las colillas' : 'la colilla'} del <b>{fechas.map(ddmmaaaa).join(' y ')}</b>.</span>
+      <div className="fila">
+        {fechas.map((f) => <Link key={f} className="btn-sec btn-chico" to={`/jornada/colilla?fecha=${f}`}>🧾 Comparar con la del {ddmmaaaa(f).slice(0, 5)}</Link>)}
+      </div>
     </div>
   )
 }
@@ -375,6 +389,7 @@ function FormConfig({ config, onClose, onSaved }) {
         salario_base: Number(c.salario_base) || 0,
         jornada_semanal: c.jornada_semanal ? Number(c.jornada_semanal) : null,
         dias_laborales: c.dias_laborales, pausa_min: Number(c.pausa_min) || 0, auxilio_transporte: !!c.auxilio_transporte,
+        desfase_pago: Number(c.desfase_pago ?? 1),
       })
       onSaved()
     } catch (err) { setError(err.message) }
@@ -397,6 +412,14 @@ function FormConfig({ config, onClose, onSaved }) {
           </div>
           <small className="tenue">Horas ordinarias por día: {(jornadaSemanal(c, hoy) / (c.dias_laborales.length || 1)).toFixed(2)} h. Lo que pase de ahí cuenta como hora extra.</small>
         </div>
+        <label>¿Cuándo le pagan las horas extra y recargos?
+          <select value={c.desfase_pago ?? 1} onChange={(e) => setC({ ...c, desfase_pago: Number(e.target.value) })}>
+            <option value={0}>En la colilla de la misma quincena</option>
+            <option value={1}>En la colilla de la quincena siguiente</option>
+            <option value={2}>Dos quincenas después</option>
+          </select>
+        </label>
+        <small className="tenue">Ejemplo con "quincena siguiente": las horas del 16 al 30 de noviembre se pagan en la colilla del 15 de diciembre.</small>
         <div className="grid-config">
           <label>Descanso no pagado por turno (min)<input type="number" min="0" max="240" value={c.pausa_min} onChange={(e) => setC({ ...c, pausa_min: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={!!c.auxilio_transporte} onChange={(e) => setC({ ...c, auxilio_transporte: e.target.checked })} /> Recibo auxilio de transporte</label>
