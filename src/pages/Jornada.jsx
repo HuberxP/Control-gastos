@@ -8,6 +8,7 @@ import { cap } from '../lib/etiquetas'
 import {
   rangoPeriodo, resumenPeriodo, configPorDefecto, horas, horaLocal, fechaLocal, desdeLocal, diaIso,
   jornadaMaxima, jornadaSemanal, horasDiarias, valorHora, recargoDominical, inicioNocturno, CATEGORIAS, porcentaje, minimoDe, fechaPago,
+  reglasDe, porcentajeEmpresa, cambiosDeLey, divisorHora, REGLAS_DEFECTO,
 } from '../lib/laboral'
 
 // Jornada laboral: marcar entrada/salida, registrar turnos a mano y ver el historial por quincena o mes
@@ -37,6 +38,7 @@ export default function Jornada() {
   const [accion, setAccion] = useState(null) // 'entrada' | 'salida'
   const [aviso, setAviso] = useState('')
   const [verResumen, setVerResumen] = useState(false)
+  const [verReglas, setVerReglas] = useState(false)
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 15000); return () => clearInterval(t) }, [])
 
   const config = { ...configPorDefecto, ...(cfg.data || {}) }
@@ -71,6 +73,7 @@ export default function Jornada() {
         <h2>Jornada Laboral</h2>
         <div className="fila">
           <Link className="btn-sec" to="/jornada/colilla">🧾 Comparar Colilla</Link>
+          <button className="btn-sec" onClick={() => setVerReglas(true)}>📐 Reglas de Pago</button>
           <button className="btn-sec" onClick={() => setVerConfig(true)}>⚙️ Configuración</button>
         </div>
       </div>
@@ -131,31 +134,29 @@ export default function Jornada() {
           {res.alertas.map((a) => <p key={a} className="tarjeta aviso">⚠️ {a}</p>)}
 
           <section className="tarjeta">
-            <h3>Pago Estimado del Periodo</h3>
+            <div className="titulo-fila">
+              <h3>Pago Estimado {res.pago.colillas.length > 1 ? 'de las Colillas' : 'de la Colilla'} del {res.pago.colillas.map(ddmmaaaa).join(' y ')}</h3>
+              <button className="btn-chico" onClick={() => setVerReglas(true)}>📐 Ajustar Reglas</button>
+            </div>
             {config.salario_base > 0 ? (
               <dl className="lista-pago">
-                <div><dt>Salario ({tipo === 'mes' ? 'mes' : 'quincena'})</dt><dd>{money(res.pago.salario)}</dd></div>
-                <div><dt>Horas extra y recargos</dt><dd>{money(res.pago.recargos)}</dd></div>
-                {res.pago.auxilio > 0 && <div><dt>Auxilio de transporte</dt><dd>{money(res.pago.auxilio)}</dd></div>}
-                <div className="total"><dt>Total devengado</dt><dd>{money(res.pago.devengado)}</dd></div>
-                <div><dt>Salud (4 %)</dt><dd className="neg">−{money(res.pago.salud)}</dd></div>
-                <div><dt>Pensión (4 %)</dt><dd className="neg">−{money(res.pago.pension)}</dd></div>
-                <div className="total"><dt>Neto estimado</dt><dd>{money(res.pago.neto)}</dd></div>
+                {lineasPago(res.pago, tipo).map(([a, b, cls]) => <div key={a} className={cls || ''}><dt>{a}</dt><dd className={b.startsWith('−') ? 'neg' : ''}>{b}</dd></div>)}
               </dl>
             ) : <p className="tenue">Ingrese su salario base en Configuración para ver el pago estimado.</p>}
+            <small className="tenue">{cambiosDeLey(config) ? `Usa sus reglas de pago (${cambiosDeLey(config)} ajuste${cambiosDeLey(config) > 1 ? 's' : ''} frente a la ley).` : 'Usa los valores de la ley. Si su empresa paga distinto, ajústelo en Reglas de Pago.'}</small>
             <details className="detalle-recargos">
               <summary>Detalle por tipo de hora</summary>
               <table className="tabla-recargos">
                 <thead><tr><th>Tipo</th><th>Horas</th><th>% adicional</th></tr></thead>
                 <tbody>
                   {CATEGORIAS.filter(([k]) => res.tot.min[k] > 0).map(([k, l]) => (
-                    <tr key={k}><td>{l}</td><td>{(res.tot.min[k] / 60).toFixed(2)}</td><td>{k === 'ord_diu' ? 'Incluida en el salario' : porcentaje(k, rango.hasta) + ' %'}</td></tr>
+                    <tr key={k}><td>{l}</td><td>{(res.tot.min[k] / 60).toFixed(2)}</td><td>{k === 'ord_diu' ? 'Incluida en el salario' : porcentajeEmpresa(k, rango.hasta, reglasDe(config)) + ' %'}</td></tr>
                   ))}
                 </tbody>
               </table>
-              {config.salario_base > 0 && <small className="tenue">Valor hora ordinaria: {money(Math.round(valorHora(config, rango.hasta)))} (salario ÷ {jornadaSemanal(config, rango.hasta) * 5} h).</small>}
+              {config.salario_base > 0 && <small className="tenue">Valor hora ordinaria: {money(Math.round(valorHora(config, rango.hasta)))} (salario ÷ {divisorHora(config, rango.hasta)} h).</small>}
             </details>
-            <small className="tenue">Cada turno se redondea hacia abajo a horas completas (12 h 10 min = 12 h). Es una estimación según la ley colombiana vigente en cada fecha. No incluye otros descuentos (casino, préstamos, retención). No reemplaza la asesoría de un abogado laboral.</small>
+            <small className="tenue">Cada turno se redondea hacia abajo a horas completas (12 h 10 min = 12 h). Es una estimación con la ley colombiana vigente en cada fecha y sus reglas de pago. No incluye prima, retención en la fuente ni descuentos que no haya configurado. No reemplaza la asesoría de un abogado laboral.</small>
           </section>
 
           <section className="tarjeta">
@@ -192,6 +193,7 @@ export default function Jornada() {
 
       {form && <FormTurno turno={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); recargar() }} />}
       {verResumen && res && <Resumen res={res} config={config} rango={rango} tipo={tipo} ym={ym} onClose={() => setVerResumen(false)} />}
+      {verReglas && <FormReglas config={config} onClose={() => setVerReglas(false)} onSaved={() => { setVerReglas(false); cfg.reload() }} />}
       {verConfig && <FormConfig config={config} onClose={() => setVerConfig(false)} onSaved={() => { setVerConfig(false); cfg.reload() }} />}
     </div>
   )
@@ -336,19 +338,11 @@ function Resumen({ res, config, rango, tipo, ym, onClose }) {
     ['Horas nocturnas', horas(res.tot.nocturnas)],
     ['Horas en domingos y festivos', horas(res.tot.dominicales)],
   ]
-  const pago = conSalario ? [
-    ['Salario del periodo', money(res.pago.salario)],
-    ['Horas extra y recargos', money(res.pago.recargos)],
-    ...(res.pago.auxilio ? [['Auxilio de transporte', money(res.pago.auxilio)]] : []),
-    ['Total devengado', money(res.pago.devengado)],
-    ['Salud (4 %)', '−' + money(res.pago.salud)],
-    ['Pensión (4 %)', '−' + money(res.pago.pension)],
-    ['Neto estimado', money(res.pago.neto)],
-  ] : []
+  const pago = conSalario ? lineasPago(res.pago, tipo) : []
   const texto = [`ESX · Resumen ${titulo}`, ...filas.map(([a, b]) => `${a}: ${b}`), '',
     'Detalle por tipo de hora:', ...cats.map(([k, l]) => `${l}: ${(res.tot.min[k] / 60).toFixed(2)} h${conSalario && k !== 'ord_diu' ? ' · ' + money(Math.round(res.tot.valorCat[k])) : ''}`),
-    ...(pago.length ? ['', 'Pago estimado:', ...pago.map(([a, b]) => `${a}: ${b}`)] : []),
-    '', 'Estimación según la ley colombiana vigente; horas redondeadas hacia abajo por turno.'].join('\n')
+    ...(pago.length ? ['', `Pago estimado (colilla del ${res.pago.colillas.map(ddmmaaaa).join(' y ')}):`, ...pago.map(([a, b]) => `${a}: ${b}`)] : []),
+    '', 'Estimación con la ley colombiana vigente y sus reglas de pago; horas redondeadas hacia abajo por turno.'].join('\n')
   const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2000) } catch { /* sin permiso */ } }
   return (
     <div className="modal-fondo" onClick={onClose}>
@@ -359,7 +353,7 @@ function Resumen({ res, config, rango, tipo, ym, onClose }) {
           <table className="tabla-recargos">
             <thead><tr><th>Tipo de hora</th><th>Horas</th>{conSalario && <th>Valor</th>}</tr></thead>
             <tbody>{cats.map(([k, l]) => (
-              <tr key={k}><td>{l} <small className="tenue">{k === 'ord_diu' ? '' : `(${porcentaje(k, rango.hasta)} %)`}</small></td><td>{(res.tot.min[k] / 60).toFixed(2)}</td>{conSalario && <td>{k === 'ord_diu' ? 'En el salario' : money(Math.round(res.tot.valorCat[k]))}</td>}</tr>
+              <tr key={k}><td>{l} <small className="tenue">{k === 'ord_diu' ? '' : `(${porcentajeEmpresa(k, rango.hasta, reglasDe(config))} %)`}</small></td><td>{(res.tot.min[k] / 60).toFixed(2)}</td>{conSalario && <td>{k === 'ord_diu' ? 'En el salario' : money(Math.round(res.tot.valorCat[k]))}</td>}</tr>
             ))}</tbody>
           </table>
         )}
@@ -370,6 +364,132 @@ function Resumen({ res, config, rango, tipo, ym, onClose }) {
         <small className="tenue">Útil para comparar con su colilla de pago. Es una estimación, no un cálculo oficial de nómina.</small>
         <div className="fila-fin"><button type="button" className="btn-sec" onClick={copiar}>{copiado ? '✓ Copiado' : 'Copiar Resumen'}</button><button type="button" className="btn" onClick={onClose}>Cerrar</button></div>
       </div>
+    </div>
+  )
+}
+
+// Líneas del pago estimado: [etiqueta, valor, clase]. Las usan la tarjeta y el resumen.
+function lineasPago(p, tipo) {
+  const pct = (n) => String(n).replace('.', ',')
+  return [
+    [`Salario (${tipo === 'mes' ? 'mes' : 'quincena'})`, money(p.salario)],
+    ['Horas extra y recargos', money(p.recargos)],
+    ...(p.auxilio ? [['Auxilio de transporte', money(p.auxilio)]] : []),
+    ...p.conceptos.filter((c) => c.tipo === 'ingreso').map((c) => [cap(c.nombre), money(c.valor)]),
+    ['Total devengado', money(p.devengado), 'total'],
+    [`Salud (${pct(p.pctSalud)} %)`, '−' + money(p.salud)],
+    [`Pensión (${pct(p.pctPension)} %)`, '−' + money(p.pension)],
+    ...p.conceptos.filter((c) => c.tipo === 'descuento').map((c) => [cap(c.nombre), '−' + money(c.valor)]),
+    ['Neto estimado', money(p.neto), 'total'],
+  ]
+}
+
+// Reglas de pago de la empresa: porcentajes por tipo de hora, valor hora, aportes y bonos o descuentos fijos.
+// Lo que se deje vacío usa la ley. Se guarda en jornada_config.reglas_pago.
+function FormReglas({ config, onClose, onSaved }) {
+  const hoy = hoyCO()
+  const actual = reglasDe(config)
+  const [r, setR] = useState({
+    porcentajes: Object.fromEntries(CATEGORIAS.map(([k]) => [k, actual.porcentajes[k] ?? ''])),
+    divisor_hora: actual.divisor_hora ?? '', salud: actual.salud, pension: actual.pension,
+    conceptos: actual.conceptos.map((c) => ({ ...c })),
+  })
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const divisorLey = jornadaSemanal(config, hoy) * 5
+  const setPct = (k, v) => setR((x) => ({ ...x, porcentajes: { ...x.porcentajes, [k]: v } }))
+  const setConcepto = (i, cambio) => setR((x) => ({ ...x, conceptos: x.conceptos.map((c, j) => (j === i ? { ...c, ...cambio } : c)) }))
+  const nuevoConcepto = () => setR((x) => ({ ...x, conceptos: [...x.conceptos, { nombre: '', tipo: 'ingreso', valor: '', cuando: 'cada', salarial: false }] }))
+  const restablecer = () => setR({ porcentajes: Object.fromEntries(CATEGORIAS.map(([k]) => [k, ''])), divisor_hora: '', salud: REGLAS_DEFECTO.salud, pension: REGLAS_DEFECTO.pension, conceptos: r.conceptos })
+  const guardar = async (e) => {
+    e.preventDefault(); setError('')
+    const porcentajes = {}
+    for (const [k, v] of Object.entries(r.porcentajes)) {
+      if (v === '' || v == null) continue
+      const n = Number(String(v).replace(',', '.'))
+      if (!Number.isFinite(n) || n < 0 || n > 500) return setError('Los porcentajes deben estar entre 0 y 500.')
+      porcentajes[k] = n
+    }
+    const divisor = r.divisor_hora === '' ? null : Number(r.divisor_hora)
+    if (divisor != null && (!(divisor > 0) || divisor > 400)) return setError('El divisor del valor hora debe estar entre 1 y 400.')
+    const salud = Number(String(r.salud).replace(',', '.')), pension = Number(String(r.pension).replace(',', '.'))
+    if (!(salud >= 0 && salud <= 30) || !(pension >= 0 && pension <= 30)) return setError('Los aportes deben estar entre 0 % y 30 %.')
+    const conceptos = r.conceptos.filter((c) => Number(c.valor) > 0).map((c) => ({
+      nombre: String(c.nombre || '').trim().slice(0, 40) || (c.tipo === 'descuento' ? 'Descuento' : 'Bonificación'),
+      tipo: c.tipo === 'descuento' ? 'descuento' : 'ingreso', valor: Math.round(Number(c.valor)),
+      cuando: ['cada', 'q1', 'q2'].includes(c.cuando) ? c.cuando : 'cada', salarial: c.tipo !== 'descuento' && !!c.salarial,
+    }))
+    if (conceptos.length > 15) return setError('Máximo 15 bonos o descuentos.')
+    setOcupado(true)
+    try {
+      await guardarConfigLaboral({ reglas_pago: { porcentajes, divisor_hora: divisor, salud, pension, conceptos } })
+      onSaved()
+    } catch (err) { setError(err.message) }
+    setOcupado(false)
+  }
+  return (
+    <div className="modal-fondo" onClick={onClose}>
+      <form className="tarjeta modal form-reglas" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
+        <h3>Reglas de Pago</h3>
+        <p className="tenue">Ajuste cómo le paga su empresa para que el pago estimado se parezca a su colilla. Deje vacío lo que se paga según la ley. La comparación de colilla siempre revisa contra la ley.</p>
+
+        <fieldset>
+          <legend>1. Valor de la Hora</legend>
+          <label>Divisor del salario
+            <input type="number" min="1" max="400" step="0.5" placeholder={`Ley: ${divisorLey}`} value={r.divisor_hora} onChange={(e) => setR({ ...r, divisor_hora: e.target.value })} />
+          </label>
+          <small className="tenue">Valor hora = salario ÷ divisor = {config.salario_base > 0 ? money(Math.round(config.salario_base / (Number(r.divisor_hora) || divisorLey))) : '—'}. Lo ve en su colilla como "valor hora".</small>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. Porcentaje por Tipo de Hora</legend>
+          <table className="tabla-reglas">
+            <thead><tr><th>Tipo de hora</th><th>Ley hoy</th><th>Su empresa</th></tr></thead>
+            <tbody>{CATEGORIAS.filter(([k]) => k !== 'ord_diu').map(([k, l]) => (
+              <tr key={k} className={r.porcentajes[k] !== '' && Number(r.porcentajes[k]) !== porcentaje(k, hoy) ? 'distinto' : ''}>
+                <td>{l}</td><td>{porcentaje(k, hoy)} %</td>
+                <td><input type="number" min="0" max="500" step="0.01" inputMode="decimal" placeholder={String(porcentaje(k, hoy))} value={r.porcentajes[k]} onChange={(e) => setPct(k, e.target.value)} aria-label={`Porcentaje ${l}`} /></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <small className="tenue">Recargos ordinarios: solo el adicional (ej. nocturno 35 %). Horas extra: la hora completa más el recargo (ej. extra diurna 125 %). Un valor fijo no cambia cuando la ley sube.</small>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. Aportes del Trabajador</legend>
+          <div className="grid-config">
+            <label>Salud (%)<input type="number" min="0" max="30" step="0.01" value={r.salud} onChange={(e) => setR({ ...r, salud: e.target.value })} /></label>
+            <label>Pensión (%)<input type="number" min="0" max="30" step="0.01" value={r.pension} onChange={(e) => setR({ ...r, pension: e.target.value })} /></label>
+          </div>
+          <small className="tenue">Por ley: 4 % y 4 %. Si gana más de 4 mínimos, pensión puede llevar 1 % adicional (fondo de solidaridad).</small>
+        </fieldset>
+
+        <fieldset>
+          <legend>4. Bonos y Descuentos Fijos</legend>
+          {r.conceptos.length === 0 && <p className="tenue">Ej.: bono por desempeño, descuento de casino o cuota de préstamo.</p>}
+          <ul className="reglas-conceptos">
+            {r.conceptos.map((c, i) => (
+              <li key={i} className="concepto-fila">
+                <input className="cf-nombre" placeholder="Nombre (ej. Descuento Casino)" maxLength={40} value={c.nombre} onChange={(e) => setConcepto(i, { nombre: e.target.value })} aria-label="Nombre del concepto" />
+                <select className="cf-tipo" value={c.tipo} onChange={(e) => setConcepto(i, { tipo: e.target.value })} aria-label="Tipo"><option value="ingreso">Ingreso</option><option value="descuento">Descuento</option></select>
+                <InputMonto className="cf-valor" min={0} value={c.valor} onChange={(e) => setConcepto(i, { valor: e.target.value })} />
+                <select className="cf-cuando" value={c.cuando} onChange={(e) => setConcepto(i, { cuando: e.target.value })} aria-label="Cuándo"><option value="cada">Cada quincena</option><option value="q1">Colilla del 15</option><option value="q2">Colilla de fin de mes</option></select>
+                {c.tipo === 'ingreso' && <label className="check cf-check"><input type="checkbox" checked={!!c.salarial} onChange={(e) => setConcepto(i, { salarial: e.target.checked })} /> Paga salud y pensión</label>}
+                <button type="button" className="btn-icono cf-quitar" onClick={() => setR((x) => ({ ...x, conceptos: x.conceptos.filter((_, j) => j !== i) }))} aria-label="Quitar">🗑️</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn-sec" onClick={nuevoConcepto}>＋ Agregar Bono o Descuento</button>
+          <small className="tenue">Si el valor cambia cada quincena (como un bono por resultados), ponga un valor aproximado.</small>
+        </fieldset>
+
+        {error && <p className="error">{error}</p>}
+        <div className="fila-fin">
+          <button type="button" className="btn-sec" onClick={restablecer}>Volver a la Ley</button>
+          <button type="button" className="btn-sec" onClick={onClose}>Cancelar</button>
+          <button className="btn" disabled={ocupado}>Guardar</button>
+        </div>
+      </form>
     </div>
   )
 }

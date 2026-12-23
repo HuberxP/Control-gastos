@@ -121,12 +121,48 @@ export function porcentaje(cat, fecha) {
     dom_diu_completo: 100 + D, dom_noc_completo: 100 + D + RECARGO_NOCTURNO }[cat]
 }
 
-export const configPorDefecto = { salario_base: 0, jornada_semanal: null, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: true, desfase_pago: 1 }
+export const configPorDefecto = { salario_base: 0, jornada_semanal: null, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: true, desfase_pago: 1, reglas_pago: {} }
+
+// ---------- Reglas de pago de la empresa ----------
+// Cada empresa puede liquidar distinto a la ley (ej. recargo nocturno dominical al 120 % en vez de 125 %).
+// Lo que el usuario no cambie usa la ley vigente en cada fecha. Solo afecta el PAGO ESTIMADO;
+// la comparación de colilla siempre compara contra la ley.
+export const REGLAS_DEFECTO = { porcentajes: {}, divisor_hora: null, salud: APORTE_SALUD, pension: APORTE_PENSION, conceptos: [] }
+const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
+export function reglasDe(config) {
+  const r = { ...REGLAS_DEFECTO, ...(config?.reglas_pago || {}) }
+  const porcentajes = {}
+  for (const [k, v] of Object.entries(r.porcentajes || {})) if (num(v) != null && CATEGORIAS.some(([c]) => c === k)) porcentajes[k] = num(v)
+  return {
+    porcentajes,
+    divisor_hora: num(r.divisor_hora) > 0 ? num(r.divisor_hora) : null,
+    salud: num(r.salud) ?? APORTE_SALUD,
+    pension: num(r.pension) ?? APORTE_PENSION,
+    conceptos: (Array.isArray(r.conceptos) ? r.conceptos : []).filter((c) => c && num(c.valor) > 0),
+  }
+}
+// Porcentaje con el que la empresa paga la categoría: el configurado o, si no hay, el de ley.
+export const porcentajeEmpresa = (cat, fecha, reglas) => reglas?.porcentajes?.[cat] ?? porcentaje(cat, fecha)
+// Cuántas reglas difieren de la ley (para avisar en pantalla).
+export const cambiosDeLey = (config) => {
+  const r = reglasDe(config)
+  return Object.keys(r.porcentajes).length + (r.divisor_hora ? 1 : 0) + (r.salud !== APORTE_SALUD ? 1 : 0) + (r.pension !== APORTE_PENSION ? 1 : 0) + r.conceptos.length
+}
+// Bonos y descuentos fijos que caen en las colillas indicadas ({ym, tipo}).
+export function conceptosEnColillas(reglas, colillas) {
+  const out = []
+  for (const c of reglas.conceptos) {
+    const veces = colillas.filter((q) => !c.cuando || c.cuando === 'cada' || c.cuando === q.tipo).length
+    if (veces) out.push({ nombre: c.nombre || (c.tipo === 'descuento' ? 'Descuento' : 'Bonificación'), tipo: c.tipo === 'descuento' ? 'descuento' : 'ingreso', salarial: !!c.salarial && c.tipo !== 'descuento', valor: Math.round(num(c.valor) * veces) })
+  }
+  return out
+}
 export const jornadaSemanal = (config, fecha) => Math.min(Number(config.jornada_semanal) || Infinity, jornadaMaxima(fecha))
 // Horas ordinarias por día laboral = jornada semanal / número de días laborales.
 export const horasDiarias = (config, fecha) => jornadaSemanal(config, fecha) / (config.dias_laborales?.length || 6)
 // Valor de la hora ordinaria = salario / (jornada semanal × 5). Ej.: 42 h → divisor 210 (práctica del Ministerio del Trabajo).
-export const valorHora = (config, fecha) => (Number(config.salario_base) || 0) / (jornadaSemanal(config, fecha) * 5)
+export const divisorHora = (config, fecha) => reglasDe(config).divisor_hora || jornadaSemanal(config, fecha) * 5
+export const valorHora = (config, fecha) => (Number(config.salario_base) || 0) / divisorHora(config, fecha)
 
 // Calcula un turno minuto a minuto. Devuelve minutos por categoría, valor adicional y marcas.
 export function calcularTurno(turno, config, ahora = Date.now(), redondear = true) {
@@ -141,6 +177,7 @@ export function calcularTurno(turno, config, ahora = Date.now(), redondear = tru
   const topeOrd = config.dias_laborales?.includes(diaIso(dia)) ? Math.round(horasDiarias(config, dia) * 60) : 0
   const min = Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0]))
   const valorCat = Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0]))
+  const reglas = reglasDe(config)
   let valor = 0, trabajados = 0
   for (let i = 0; i < total; i++) {
     if (i >= inicioPausa && i < inicioPausa + pausa) continue
@@ -151,7 +188,7 @@ export function calcularTurno(turno, config, ahora = Date.now(), redondear = tru
     const dom = esDominicalOFestivo(f)
     const cat = (trabajados >= topeOrd ? 'extra' : 'ord') + (dom ? '_dom' : '') + (noc ? '_noc' : '_diu')
     min[cat]++
-    const v = (valorHora(config, f) / 60) * (porcentaje(cat, f) / 100)
+    const v = (valorHora(config, f) / 60) * (porcentajeEmpresa(cat, f, reglas) / 100)
     valor += v; valorCat[cat] += v
     trabajados++
   }
@@ -181,10 +218,19 @@ export function resumenPeriodo(turnos, config, { desde, hasta, tipo }, ahora = D
   const recargos = Math.round(tot.valor)
   const conAuxilio = config.auxilio_transporte && Number(config.salario_base) > 0 && Number(config.salario_base) <= 2 * smmlv
   const aux = conAuxilio ? Math.round(auxilio * fraccion) : 0
-  const base = salario + recargos // el auxilio no entra en la base de aportes
-  const salud = Math.round(base * APORTE_SALUD / 100), pension = Math.round(base * APORTE_PENSION / 100)
-  const pago = { salario: Math.round(salario), recargos, auxilio: aux, devengado: Math.round(salario) + recargos + aux, salud, pension }
-  pago.neto = pago.devengado - salud - pension
+  // Colillas donde se pagan estas horas (según el desfase) y bonos o descuentos fijos que caen en ellas.
+  const reglas = reglasDe(config)
+  const quincenas = tipo === 'mes' ? [{ ym: desde.slice(0, 7), tipo: 'q1' }, { ym: desde.slice(0, 7), tipo: 'q2' }] : [{ ym: desde.slice(0, 7), tipo }]
+  const colillas = quincenas.map((q) => moverQuincena(q, Number(config.desfase_pago ?? 1)))
+  const conceptos = conceptosEnColillas(reglas, colillas)
+  const ingresos = conceptos.filter((c) => c.tipo === 'ingreso').reduce((a, c) => a + c.valor, 0)
+  const ingresosSalariales = conceptos.filter((c) => c.salarial).reduce((a, c) => a + c.valor, 0)
+  const descuentos = conceptos.filter((c) => c.tipo === 'descuento').reduce((a, c) => a + c.valor, 0)
+  const base = salario + recargos + ingresosSalariales // el auxilio y los bonos no salariales no entran en la base de aportes
+  const salud = Math.round(base * reglas.salud / 100), pension = Math.round(base * reglas.pension / 100)
+  const pago = { salario: Math.round(salario), recargos, auxilio: aux, conceptos, devengado: Math.round(salario) + recargos + aux + ingresos, salud, pension, descuentos,
+    pctSalud: reglas.salud, pctPension: reglas.pension, colillas: colillas.map((q) => fechaPago(q, 0)) }
+  pago.neto = pago.devengado - salud - pension - descuentos
   const alertas = []
   if (config.salario_base > 0 && config.salario_base < smmlv) alertas.push(`El salario base es menor que el mínimo legal de ${anio} ($${smmlv.toLocaleString('es-CO')}). Si su jornada es completa, revíselo.`)
   const maxSem = jornadaMaxima(hasta)
