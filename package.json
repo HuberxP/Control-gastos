@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:laboral": "node scripts/probar-laboral.mjs"
+    "test:laboral": "node scripts/probar-laboral.mjs",
+    "test:colilla": "node scripts/probar-colilla.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",

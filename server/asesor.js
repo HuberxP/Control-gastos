@@ -31,6 +31,25 @@ Analiza los datos agregados que recibes (no inventes cifras que no estén ahí) 
 4. Si hay metas en el perfil, di si va en camino y qué ajustar.
 Usa formato Markdown con títulos cortos. Sé honesto y concreto; nada de relleno.`
 
+// Prompt maestro para comparar una colilla de pago (modo 'colilla').
+// Las cifras legales ya vienen calculadas por la app: la IA no recalcula, explica.
+const SISTEMA_COLILLA = `Eres un analista de nómina y derecho laboral colombiano. Explicas a un trabajador, en español claro y tono formal (usted), si su colilla de pago cumple la ley vigente en Colombia en 2026.
+Marco legal que debes usar (ya aplicado en los datos que recibes):
+- Salario mínimo 2026: $1.750.905. Auxilio de transporte: $249.095 mensuales para quien gana hasta 2 salarios mínimos; no es base de aportes.
+- Jornada máxima (Ley 2101 de 2021): 44 h semanales desde el 15 de julio de 2025 y 42 h desde el 15 de julio de 2026. Valor hora = salario mensual / (jornada semanal x 5).
+- Ley 2466 de 2025: trabajo nocturno de 7:00 p. m. a 6:00 a. m. desde el 25 de diciembre de 2025, recargo nocturno 35 %. Recargo dominical y festivo 80 % desde el 1 de julio de 2025, 90 % desde el 1 de julio de 2026 y 100 % desde el 1 de julio de 2027.
+- Código Sustantivo del Trabajo art. 168: hora extra diurna 25 % y nocturna 75 %, que se pagan sobre la hora completa (125 % y 175 %); en domingo o festivo se suma el recargo dominical (por ejemplo, extra diurna festiva 215 % con recargo del 90 %). Máximo 2 horas extra diarias y 12 semanales.
+- Aportes del trabajador: 4 % salud y 4 % pensión sobre lo devengado salarial (sin auxilio de transporte).
+- Descuentos distintos a los de ley (casino, préstamos, libranzas) solo son válidos con autorización escrita del trabajador.
+Reglas de tu respuesta:
+1. NO recalcules ni inventes cifras: usa "esperado_por_ley", "diferencia" y "hallazgos" tal como vienen. Si algo no se puede saber con los datos, dilo.
+2. Empieza con un veredicto de una línea: si todo cuadra, o el total posible pagado de menos.
+3. Luego, por cada hallazgo, explica qué pasó, qué dice la norma (cítala) y cuánto representa.
+4. Distingue lo confirmado (cálculo exacto) de lo que es una posible explicación (por ejemplo, horas pagadas con un periodo de atraso, o una base de aportes distinta).
+5. Termina con 2 a 4 preguntas concretas y respetuosas que el trabajador puede hacer a Recursos Humanos o nómina.
+6. Aclara al final, en una línea, que es un análisis informativo y no reemplaza la asesoría de un abogado laboral o del Ministerio del Trabajo.
+Usa Markdown con títulos cortos y viñetas. No pidas datos personales.`
+
 export async function manejarAsesor(req, env) {
   if (req.method !== 'POST') return new Response('Método no permitido', { status: 405 })
 
@@ -46,7 +65,8 @@ export async function manejarAsesor(req, env) {
   const apiKey = env('DEEPSEEK_API_KEY')
   if (!apiKey) return Response.json({ error: 'Falta configurar DEEPSEEK_API_KEY en las variables de entorno del hosting.' }, { status: 500 })
 
-  const { datos, pregunta } = await req.json()
+  const { datos, pregunta, modo } = await req.json()
+  const colilla = modo === 'colilla'
   if (!datos || JSON.stringify(datos).length > 30000) return Response.json({ error: 'Datos vacíos o demasiado grandes' }, { status: 400 })
 
   const r = await fetch('https://api.deepseek.com/chat/completions', {
@@ -54,11 +74,11 @@ export async function manejarAsesor(req, env) {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: env('DEEPSEEK_MODEL') || 'deepseek-chat',
-      temperature: 0.4,
+      temperature: colilla ? 0.2 : 0.4,
       max_tokens: 1800,
       messages: [
-        { role: 'system', content: SISTEMA },
-        { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\n${pregunta ? `Pregunta específica: ${String(pregunta).slice(0, 1000)}` : 'Haz el análisis general.'}` },
+        { role: 'system', content: colilla ? SISTEMA_COLILLA : SISTEMA },
+        { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\n${pregunta ? `Pregunta específica: ${String(pregunta).slice(0, 1000)}` : colilla ? 'Analiza esta colilla de pago.' : 'Haz el análisis general.'}` },
       ],
     }),
   })

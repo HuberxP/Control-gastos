@@ -333,3 +333,42 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
   .grid-config { grid-template-columns:1fr; }
   .form-config .input-dinero.input-monto input { font-size:1.2rem; }
 }
+
+/* ---------- Comparar colilla ---------- */
+.subir-colilla { display:flex; flex-direction:column; gap:.8rem; }
+.zona-archivo { display:flex; flex-direction:column; align-items:center; gap:.35rem; padding:1.6rem 1rem; border:2px dashed var(--borde2); border-radius:14px; background:var(--hundido); cursor:pointer; text-align:center; }
+.zona-archivo:hover { border-color:var(--acento); }
+.zona-archivo.leyendo { opacity:.7; cursor:progress; }
+.zona-archivo input { display:none; }
+.zona-icono { font-size:2rem; }
+.lista-conceptos { list-style:none; margin:0 0 .8rem; padding:0; display:flex; flex-direction:column; gap:.6rem; }
+.concepto { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1.6fr) 90px minmax(0, 1.3fr) 38px; gap:.5rem; align-items:end; padding:.6rem; border:1px solid var(--borde); border-left:4px solid #22c55e; border-radius:10px; background:var(--hundido); }
+.concepto.deduccion { border-left-color:var(--neg); }
+.concepto label { font-size:.75rem; color:var(--tenue); min-width:0; }
+.concepto input, .concepto select { min-width:0; }
+.concepto .input-dinero input { min-width:0; width:100%; }
+.veredicto { display:flex; flex-direction:column; gap:.25rem; font-size:1.05rem; }
+.veredicto.ok { border-color:#22c55e88; background:linear-gradient(0deg, #22c55e14, #22c55e14), var(--card); }
+.veredicto.con-alerta { border-color:#f9731688; background:linear-gradient(0deg, #f9731614, #f9731614), var(--card); }
+.veredicto b { font-size:1.2rem; }
+.hallazgos { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.6rem; }
+.hallazgos li { padding:.65rem .8rem; border-radius:10px; border:1px solid var(--borde); border-left:4px solid var(--acento); background:var(--hundido); }
+.hallazgos li.alerta { border-left-color:var(--naranja); }
+.hallazgos p { margin:.3rem 0 0; color:var(--tenue); font-size:.92rem; }
+.hallazgo-cabeza { display:flex; justify-content:space-between; gap:.5rem; }
+.lista-comparacion { list-style:none; margin:0 0 .6rem; padding:0; }
+.comp { display:grid; grid-template-columns:1fr auto; gap:.25rem .5rem; padding:.6rem 0; border-bottom:1px solid var(--borde); }
+.comp-cabeza { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem; }
+.comp-datos { grid-column:1; display:flex; flex-wrap:wrap; gap:.3rem .9rem; color:var(--tenue); font-size:.88rem; }
+.comp-datos b { color:var(--txt); }
+.comp-estado { grid-column:2; grid-row:1 / span 2; align-self:center; font-weight:700; width:28px; height:28px; border-radius:99px; display:grid; place-items:center; background:var(--borde); }
+.comp.ok .comp-estado { background:#22c55e33; color:#4ade80; }
+.comp.menos .comp-estado { background:#f9731633; color:#fb923c; }
+.comp.mas .comp-estado { background:#38bdf833; color:var(--acento); }
+.fila-alerta td { color:#fb923c; }
+.respuesta-ia { border-top:1px solid var(--borde); padding-top:.8rem; margin-top:.4rem; }
+.colilla .titulo-fila .btn-sec, .jornada .titulo-fila .btn-sec { text-decoration:none; }
+@media (max-width:760px) {
+  .concepto { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) 38px; grid-template-areas:'nombre nombre quitar' 'tipo tipo tipo' 'cant valor valor'; }
+  .concepto-nombre { grid-area:nombre; } .concepto select { grid-area:tipo; } .concepto-cant { grid-area:cant; } .concepto-valor { grid-area:valor; } .concepto .btn-icono { grid-area:quitar; }
+}
