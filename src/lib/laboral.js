@@ -127,18 +127,26 @@ export const configPorDefecto = { salario_base: 0, jornada_semanal: null, dias_l
 // Cada empresa puede liquidar distinto a la ley (ej. recargo nocturno dominical al 120 % en vez de 125 %).
 // Lo que el usuario no cambie usa la ley vigente en cada fecha. Solo afecta el PAGO ESTIMADO;
 // la comparación de colilla siempre compara contra la ley.
-export const REGLAS_DEFECTO = { porcentajes: {}, divisor_hora: null, salud: APORTE_SALUD, pension: APORTE_PENSION, conceptos: [] }
+export const REGLAS_DEFECTO = { porcentajes: {}, divisor_hora: null, salud: APORTE_SALUD, pension: APORTE_PENSION, conceptos: [], domingo_completo: false, dia_inicio: false, horas_dia: null }
+// Categorías cuyo porcentaje se puede ajustar: las de la ley más la hora dominical completa (domingo pagado aparte del salario).
+export const CATS_AJUSTABLES = ['ord_noc', 'ord_dom_diu', 'ord_dom_noc', 'extra_diu', 'extra_noc', 'extra_dom_diu', 'extra_dom_noc', 'dom_diu_completo', 'dom_noc_completo']
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
 export function reglasDe(config) {
   const r = { ...REGLAS_DEFECTO, ...(config?.reglas_pago || {}) }
   const porcentajes = {}
-  for (const [k, v] of Object.entries(r.porcentajes || {})) if (num(v) != null && CATEGORIAS.some(([c]) => c === k)) porcentajes[k] = num(v)
+  for (const [k, v] of Object.entries(r.porcentajes || {})) if (num(v) != null && CATS_AJUSTABLES.includes(k)) porcentajes[k] = num(v)
   return {
     porcentajes,
     divisor_hora: num(r.divisor_hora) > 0 ? num(r.divisor_hora) : null,
     salud: num(r.salud) ?? APORTE_SALUD,
     pension: num(r.pension) ?? APORTE_PENSION,
     conceptos: (Array.isArray(r.conceptos) ? r.conceptos : []).filter((c) => c && num(c.valor) > 0),
+    // Domingos (no festivos) con la hora completa: 100 % + recargo (ej. 190 % y 220 %), en vez de solo el recargo.
+    domingo_completo: !!r.domingo_completo,
+    // El turno cuenta como del día en que empieza: un turno de sábado que termina el domingo no lleva recargo dominical.
+    dia_inicio: !!r.dia_inicio,
+    // Horas ordinarias por día según la empresa (ej. turnos de 8 h); vacío = jornada semanal ÷ días laborales.
+    horas_dia: num(r.horas_dia) > 0 && num(r.horas_dia) <= 12 ? num(r.horas_dia) : null,
   }
 }
 // Porcentaje con el que la empresa paga la categoría: el configurado o, si no hay, el de ley.
@@ -146,7 +154,7 @@ export const porcentajeEmpresa = (cat, fecha, reglas) => reglas?.porcentajes?.[c
 // Cuántas reglas difieren de la ley (para avisar en pantalla).
 export const cambiosDeLey = (config) => {
   const r = reglasDe(config)
-  return Object.keys(r.porcentajes).length + (r.divisor_hora ? 1 : 0) + (r.salud !== APORTE_SALUD ? 1 : 0) + (r.pension !== APORTE_PENSION ? 1 : 0) + r.conceptos.length
+  return Object.keys(r.porcentajes).length + (r.divisor_hora ? 1 : 0) + (r.salud !== APORTE_SALUD ? 1 : 0) + (r.pension !== APORTE_PENSION ? 1 : 0) + r.conceptos.length + (r.domingo_completo ? 1 : 0) + (r.dia_inicio ? 1 : 0) + (r.horas_dia ? 1 : 0)
 }
 // Bonos y descuentos fijos que caen en las colillas indicadas ({ym, tipo}).
 export function conceptosEnColillas(reglas, colillas) {
@@ -159,7 +167,7 @@ export function conceptosEnColillas(reglas, colillas) {
 }
 export const jornadaSemanal = (config, fecha) => Math.min(Number(config.jornada_semanal) || Infinity, jornadaMaxima(fecha))
 // Horas ordinarias por día laboral = jornada semanal / número de días laborales.
-export const horasDiarias = (config, fecha) => jornadaSemanal(config, fecha) / (config.dias_laborales?.length || 6)
+export const horasDiarias = (config, fecha) => reglasDe(config).horas_dia || jornadaSemanal(config, fecha) / (config.dias_laborales?.length || 6)
 // Valor de la hora ordinaria = salario / (jornada semanal × 5). Ej.: 42 h → divisor 210 (práctica del Ministerio del Trabajo).
 export const divisorHora = (config, fecha) => reglasDe(config).divisor_hora || jornadaSemanal(config, fecha) * 5
 export const valorHora = (config, fecha) => (Number(config.salario_base) || 0) / divisorHora(config, fecha)
@@ -185,10 +193,13 @@ export function calcularTurno(turno, config, ahora = Date.now(), redondear = tru
     const t = aLocal(ini + i * 60000)
     const f = iso(t), h = t.getUTCHours()
     const noc = h >= inicioNocturno(f) || h < FIN_NOCTURNO
-    const dom = esDominicalOFestivo(f)
+    const fDia = reglas.dia_inicio ? dia : f
+    const dom = esDominicalOFestivo(fDia)
     const cat = (trabajados >= topeOrd ? 'extra' : 'ord') + (dom ? '_dom' : '') + (noc ? '_noc' : '_diu')
     min[cat]++
-    const v = (valorHora(config, f) / 60) * (porcentajeEmpresa(cat, f, reglas) / 100)
+    // Domingo (no festivo) con hora completa: las horas ordinarias dominicales se pagan 100 % + recargo.
+    const catPago = reglas.domingo_completo && cat.startsWith('ord_dom') && diaIso(fDia) === 7 && !esFestivo(fDia) ? (noc ? 'dom_noc_completo' : 'dom_diu_completo') : cat
+    const v = (valorHora(config, f) / 60) * (porcentajeEmpresa(catPago, fDia, reglas) / 100)
     valor += v; valorCat[cat] += v
     trabajados++
   }

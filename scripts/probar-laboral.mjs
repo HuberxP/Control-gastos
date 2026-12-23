@@ -61,4 +61,19 @@ ok('porcentajes de aportes configurables', rp.pago.salud===0&&rp.pago.pension===
 rp=L.resumenPeriodo([],{...cfg,reglas_pago:reglasC},{...L.rangoPeriodo('2026-12','mes'),tipo:'mes'})
 ok('mes: casino dos veces', rp.pago.descuentos===40000)
 ok('cambiosDeLey cuenta reglas', L.cambiosDeLey({reglas_pago:{porcentajes:{ord_noc:30},divisor_hora:240,conceptos:reglasC.conceptos}})===5&&L.cambiosDeLey({})===0)
+// Reglas de turno: día de inicio, domingo con hora completa y horas por día
+const sabDom={entrada:L.desdeLocal('2026-11-21','18:00'),salida:L.desdeLocal('2026-11-22','07:00')}
+const c7={...cfg,dias_laborales:[1,2,3,4,5,6,7]}
+r=L.calcularTurno(sabDom,{...c7,reglas_pago:{dia_inicio:true}})
+ok('día de inicio: turno de sábado sin recargo dominical', r.dominicales===0)
+r=L.calcularTurno(sabDom,c7)
+ok('sin la regla: la parte del domingo es dominical', r.dominicales>0)
+const domNoche={entrada:L.desdeLocal('2026-11-22','18:20'),salida:L.desdeLocal('2026-11-23','07:03')}
+r=L.calcularTurno(domNoche,{...c7,reglas_pago:{dia_inicio:true,domingo_completo:true,horas_dia:8,porcentajes:{dom_noc_completo:220}}})
+const vh7=L.valorHora(c7,'2026-11-22')
+ok('domingo 18:20 con 8 h: 0.67 h diurna + 7.33 h nocturna ordinarias, el resto extra', r.min.ord_dom_diu===40&&r.min.ord_dom_noc===440&&r.min.extra_dom_noc===220)
+ok('domingo completo: 190 % y 220 %', Math.abs(r.valorCat.ord_dom_diu-vh7*(40/60)*1.9)<1&&Math.abs(r.valorCat.ord_dom_noc-vh7*(440/60)*2.2)<1)
+r=L.calcularTurno({entrada:L.desdeLocal('2026-11-16','06:00'),salida:L.desdeLocal('2026-11-16','19:00')},{...c7,reglas_pago:{domingo_completo:true,horas_dia:8}})
+ok('festivo no usa hora completa: 8 h al 90 %', r.min.ord_dom_diu===480&&Math.abs(r.valorCat.ord_dom_diu-vh7*8*0.9)<1)
+ok('horas por día configurables', L.horasDiarias({...c7,reglas_pago:{horas_dia:8}},'2026-12-01')===8&&Math.abs(L.horasDiarias(c7,'2026-12-01')-6)<1e-9)
 process.exit(fallas ? 1 : 0)

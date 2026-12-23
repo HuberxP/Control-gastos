@@ -8,7 +8,7 @@ import { cap } from '../lib/etiquetas'
 import {
   rangoPeriodo, resumenPeriodo, configPorDefecto, horas, horaLocal, fechaLocal, desdeLocal, diaIso,
   jornadaMaxima, jornadaSemanal, horasDiarias, valorHora, recargoDominical, inicioNocturno, CATEGORIAS, porcentaje, minimoDe, fechaPago,
-  reglasDe, porcentajeEmpresa, cambiosDeLey, divisorHora, REGLAS_DEFECTO,
+  reglasDe, porcentajeEmpresa, cambiosDeLey, divisorHora, REGLAS_DEFECTO, CATS_AJUSTABLES,
 } from '../lib/laboral'
 
 // Jornada laboral: marcar entrada/salida, registrar turnos a mano y ver el historial por quincena o mes
@@ -390,8 +390,9 @@ function FormReglas({ config, onClose, onSaved }) {
   const hoy = hoyCO()
   const actual = reglasDe(config)
   const [r, setR] = useState({
-    porcentajes: Object.fromEntries(CATEGORIAS.map(([k]) => [k, actual.porcentajes[k] ?? ''])),
+    porcentajes: Object.fromEntries(CATS_AJUSTABLES.map((k) => [k, actual.porcentajes[k] ?? ''])),
     divisor_hora: actual.divisor_hora ?? '', salud: actual.salud, pension: actual.pension,
+    horas_dia: actual.horas_dia ?? '', dia_inicio: actual.dia_inicio, domingo_completo: actual.domingo_completo,
     conceptos: actual.conceptos.map((c) => ({ ...c })),
   })
   const [error, setError] = useState('')
@@ -400,7 +401,7 @@ function FormReglas({ config, onClose, onSaved }) {
   const setPct = (k, v) => setR((x) => ({ ...x, porcentajes: { ...x.porcentajes, [k]: v } }))
   const setConcepto = (i, cambio) => setR((x) => ({ ...x, conceptos: x.conceptos.map((c, j) => (j === i ? { ...c, ...cambio } : c)) }))
   const nuevoConcepto = () => setR((x) => ({ ...x, conceptos: [...x.conceptos, { nombre: '', tipo: 'ingreso', valor: '', cuando: 'cada', salarial: false }] }))
-  const restablecer = () => setR({ porcentajes: Object.fromEntries(CATEGORIAS.map(([k]) => [k, ''])), divisor_hora: '', salud: REGLAS_DEFECTO.salud, pension: REGLAS_DEFECTO.pension, conceptos: r.conceptos })
+  const restablecer = () => setR({ porcentajes: Object.fromEntries(CATS_AJUSTABLES.map((k) => [k, ''])), divisor_hora: '', salud: REGLAS_DEFECTO.salud, pension: REGLAS_DEFECTO.pension, horas_dia: '', dia_inicio: false, domingo_completo: false, conceptos: r.conceptos })
   const guardar = async (e) => {
     e.preventDefault(); setError('')
     const porcentajes = {}
@@ -420,9 +421,11 @@ function FormReglas({ config, onClose, onSaved }) {
       cuando: ['cada', 'q1', 'q2'].includes(c.cuando) ? c.cuando : 'cada', salarial: c.tipo !== 'descuento' && !!c.salarial,
     }))
     if (conceptos.length > 15) return setError('Máximo 15 bonos o descuentos.')
+    const horasDia = r.horas_dia === '' ? null : Number(String(r.horas_dia).replace(',', '.'))
+    if (horasDia != null && !(horasDia > 0 && horasDia <= 12)) return setError('Las horas ordinarias por día deben estar entre 1 y 12.')
     setOcupado(true)
     try {
-      await guardarConfigLaboral({ reglas_pago: { porcentajes, divisor_hora: divisor, salud, pension, conceptos } })
+      await guardarConfigLaboral({ reglas_pago: { porcentajes, divisor_hora: divisor, salud, pension, conceptos, horas_dia: horasDia, dia_inicio: !!r.dia_inicio, domingo_completo: !!r.domingo_completo } })
       onSaved()
     } catch (err) { setError(err.message) }
     setOcupado(false)
@@ -442,10 +445,22 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>2. Porcentaje por Tipo de Hora</legend>
+          <legend>2. Cómo Cuenta las Horas</legend>
+          <label>Horas ordinarias por día
+            <input type="number" min="1" max="12" step="0.5" placeholder={`Según su jornada: ${horasDiarias({ ...config, reglas_pago: {} }, hoy).toFixed(1)}`} value={r.horas_dia} onChange={(e) => setR({ ...r, horas_dia: e.target.value })} />
+          </label>
+          <small className="tenue">Lo que pase de aquí en un turno cuenta como hora extra. Ej.: turnos de 8 h → 8.</small>
+          <label className="check"><input type="checkbox" checked={!!r.dia_inicio} onChange={(e) => setR({ ...r, dia_inicio: e.target.checked })} /> El turno cuenta como del día en que empieza</label>
+          <small className="tenue">Ej.: un turno de sábado 6 p. m. a domingo 7 a. m. no lleva recargo dominical; uno que empieza el domingo sí, completo.</small>
+          <label className="check"><input type="checkbox" checked={!!r.domingo_completo} onChange={(e) => setR({ ...r, domingo_completo: e.target.checked })} /> Los domingos se pagan con la hora completa</label>
+          <small className="tenue">En la colilla aparece como "Recargo Domin Diur 190 %" o "Recar Noct Domin 220 %". Los festivos siguen pagando solo el recargo.</small>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. Porcentaje por Tipo de Hora</legend>
           <table className="tabla-reglas">
             <thead><tr><th>Tipo de hora</th><th>Ley hoy</th><th>Su empresa</th></tr></thead>
-            <tbody>{CATEGORIAS.filter(([k]) => k !== 'ord_diu').map(([k, l]) => (
+            <tbody>{[...CATEGORIAS.filter(([k]) => k !== 'ord_diu'), ...(r.domingo_completo ? [['dom_diu_completo', 'Domingo Diurno (hora completa)'], ['dom_noc_completo', 'Domingo Nocturno (hora completa)']] : [])].map(([k, l]) => (
               <tr key={k} className={r.porcentajes[k] !== '' && Number(r.porcentajes[k]) !== porcentaje(k, hoy) ? 'distinto' : ''}>
                 <td>{l}</td><td>{porcentaje(k, hoy)} %</td>
                 <td><input type="number" min="0" max="500" step="0.01" inputMode="decimal" placeholder={String(porcentaje(k, hoy))} value={r.porcentajes[k]} onChange={(e) => setPct(k, e.target.value)} aria-label={`Porcentaje ${l}`} /></td>
@@ -456,7 +471,7 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>3. Aportes del Trabajador</legend>
+          <legend>4. Aportes del Trabajador</legend>
           <div className="grid-config">
             <label>Salud (%)<input type="number" min="0" max="30" step="0.01" value={r.salud} onChange={(e) => setR({ ...r, salud: e.target.value })} /></label>
             <label>Pensión (%)<input type="number" min="0" max="30" step="0.01" value={r.pension} onChange={(e) => setR({ ...r, pension: e.target.value })} /></label>
@@ -465,7 +480,7 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>4. Bonos y Descuentos Fijos</legend>
+          <legend>5. Bonos y Descuentos Fijos</legend>
           {r.conceptos.length === 0 && <p className="tenue">Ej.: bono por desempeño, descuento de casino o cuota de préstamo.</p>}
           <ul className="reglas-conceptos">
             {r.conceptos.map((c, i) => (
