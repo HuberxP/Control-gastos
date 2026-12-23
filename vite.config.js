@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Control de Gastos',
-        short_name: 'Gastos',
-        description: 'Controla tus ingresos, gastos y deudas en COP',
+        name: 'ESX',
+        short_name: 'ESX',
+        description: 'ESX: controla tus ingresos, gastos, deudas y jornada laboral en COP',
         lang: 'es-CO',
         start_url: '/',
         scope: '/',
