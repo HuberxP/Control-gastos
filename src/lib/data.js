@@ -133,3 +133,26 @@ export const getDatosAnalisis = async () => {
   ])
   return { movs: check(movs), deudas: check(deudas), cuentas: check(cuentas), pendientes: check(pend) }
 }
+
+// ---------- Jornada laboral ----------
+// Trae los turnos de un rango (fechas de Colombia) con un día de margen para turnos que cruzan la medianoche.
+export const getMarcaciones = async (desde, hasta) =>
+  check(await supabase.from('marcaciones').select('*')
+    .gte('entrada', new Date(new Date(`${desde}T00:00:00-05:00`).getTime() - 864e5).toISOString())
+    .lte('entrada', `${hasta}T23:59:59-05:00`)
+    .order('entrada', { ascending: false }))
+export const getTurnoAbierto = async () => check(await supabase.from('marcaciones').select('*').is('salida', null).maybeSingle())
+export const marcarEntrada = async () => check(await supabase.from('marcaciones').insert({ entrada: new Date().toISOString(), origen: 'boton' }).select().single())
+export const marcarSalida = async (id) => check(await supabase.from('marcaciones').update({ salida: new Date().toISOString() }).eq('id', id).select().single())
+export const guardarMarcacion = async (m) => {
+  const { id, creado, ...resto } = m
+  return id
+    ? check(await supabase.from('marcaciones').update(resto).eq('id', id).select().single())
+    : check(await supabase.from('marcaciones').insert({ ...resto, origen: 'manual' }).select().single())
+}
+export const borrarMarcacion = async (id) => check(await supabase.from('marcaciones').delete().eq('id', id))
+export const getConfigLaboral = async () => check(await supabase.from('jornada_config').select('*').maybeSingle())
+export const guardarConfigLaboral = async (c) => {
+  const { actualizado, ...resto } = c
+  return check(await supabase.from('jornada_config').upsert({ ...resto, id: 1, actualizado: new Date().toISOString() }).select().single())
+}
