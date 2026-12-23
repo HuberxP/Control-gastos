@@ -64,9 +64,9 @@ function General() {
         <h3>Ingresos vs. Egresos por Mes</h3>
         <div className="grafico"><ResponsiveContainer width="99%" height={280}>
           <BarChart data={porMes}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2e35" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
-            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1a1d22', border: 0 }} />
+            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1d2128', border: 0 }} />
             <Legend />
             <Bar dataKey="ingresos" name="Ingresos" fill="#22c55e" radius={[4, 4, 0, 0]} />
             <Bar dataKey="egresos" name="Egresos" fill="#f43f5e" radius={[4, 4, 0, 0]} />
@@ -78,9 +78,9 @@ function General() {
         <h3>Gasto Mensual por Categoría (Top 6)</h3>
         <div className="grafico"><ResponsiveContainer width="99%" height={300}>
           <BarChart data={porCategoria}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2e35" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
-            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1a1d22', border: 0 }} />
+            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1d2128', border: 0 }} />
             <Legend />
             {top6.map((n, i) => <Bar key={n} dataKey={n} stackId="a" fill={COLORES[i]} />)}
           </BarChart>
@@ -91,9 +91,9 @@ function General() {
         <h3>Ahorro Mensual</h3>
         <div className="grafico"><ResponsiveContainer width="99%" height={220}>
           <LineChart data={porMes}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2e35" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
             <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
-            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1a1d22', border: 0 }} />
+            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1d2128', border: 0 }} />
             <Line dataKey="ahorro" name="Ingresos − Egresos" stroke="#38bdf8" strokeWidth={2} />
           </LineChart>
         </ResponsiveContainer></div>

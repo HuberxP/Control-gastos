@@ -29,6 +29,10 @@ ok('cruce a domingo: 2 h noct sábado, luego dominical', r.min.ord_noc===120&&r.
 // pausa
 r=L.calcularTurno({entrada:L.desdeLocal('2026-12-01','07:00'),salida:L.desdeLocal('2026-12-01','15:00')},{...cfg,pausa_min:60})
 ok('pausa 60 min descuenta', r.trabajados===420&&r.extra===0)
+r=L.calcularTurno({entrada:L.desdeLocal('2026-12-01','06:10'),salida:L.desdeLocal('2026-12-01','18:20')},cfg)
+ok('redondeo 6:10 a 18:20 = 12 h (7 ord + 5 extra)', r.trabajados===720&&r.real===730&&r.extra===300)
+r=L.calcularTurno({entrada:L.desdeLocal('2026-12-01','06:00'),salida:L.desdeLocal('2026-12-01','06:50')},cfg)
+ok('menos de 1 h = 0 h', r.trabajados===0)
 const res=L.resumenPeriodo([{entrada:L.desdeLocal('2026-12-01','06:00'),salida:L.desdeLocal('2026-12-01','13:00')}],cfg,{...L.rangoPeriodo('2026-12','q1'),tipo:'q1'})
 ok('quincena: salario 900k + auxilio 124.548', res.pago.salario===900000&&res.pago.auxilio===124548&&res.pago.salud===36000)
 ok('rango q2 nov', JSON.stringify(L.rangoPeriodo('2026-11','q2'))==='{"desde":"2026-11-16","hasta":"2026-11-30"}')

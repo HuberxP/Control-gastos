@@ -1,4 +1,4 @@
-:root { --bg:#0d0f12; --nav:#121418; --card:#1a1d22; --hundido:#121418; --borde:#2a2e35; --borde2:#33383f; --hover:#23272d;
+:root { --bg:#090b0e; --nav:#101317; --card:#1d2128; --hundido:#14171c; --borde:#353c47; --borde2:#424a56; --hover:#262b33;
         --txt:#eef0f3; --tenue:#9198a1; --acento:#38bdf8; --naranja:#f97316; --pos:#22c55e; --neg:#f43f5e; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin:0; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background:var(--bg); color:var(--txt); font-size:15px; line-height:1.45; -webkit-font-smoothing:antialiased; }
@@ -31,7 +31,7 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; color:var(--txt
 .salir-icono { display:none; } .app.nav-plegado .salir-icono { display:inline; } .app.nav-plegado .salir { text-align:center; }
 .contenido { flex:1; padding:1.5rem; max-width:1150px; width:100%; margin:0 auto; }
 .stack { display:flex; flex-direction:column; gap:1rem; }
-.tarjeta { background:var(--card); border:1px solid var(--borde); border-radius:14px; padding:1rem 1.1rem; box-shadow:0 1px 2px #0006; }
+.tarjeta { background:var(--card); border:1px solid var(--borde); border-radius:14px; padding:1rem 1.1rem; box-shadow:0 1px 0 #ffffff08 inset, 0 4px 14px #0008; }
 .sin-padding { padding:0; overflow:auto; }
 .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:1rem; }
 .kpi { display:flex; flex-direction:column; gap:.35rem; position:relative; overflow:hidden; }
@@ -300,3 +300,36 @@ details.opcional summary { cursor:pointer; color:var(--tenue); font-size:.85rem;
 .dia { flex:1; min-width:42px; padding:.5rem .2rem; border-radius:10px; border:1px solid var(--borde2); background:var(--hundido); color:var(--tenue); font:inherit; cursor:pointer; }
 .dia.activo { background:#f9731622; border-color:var(--naranja); color:var(--txt); font-weight:600; }
 label.check { flex-direction:row; align-items:center; gap:.5rem; }
+
+/* ---------- Jornada: ajustes 23 dic ---------- */
+.marcar-opciones { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; width:min(320px, 100%); }
+.marcar-opcion { padding:.7rem; border-radius:12px; border:1px solid var(--borde2); background:var(--hundido); color:var(--tenue); font:inherit; font-weight:600; cursor:pointer; }
+.marcar-opcion.entrada.activo { border-color:#22c55e; background:#22c55e22; color:#4ade80; box-shadow:0 0 0 1px #22c55e inset; }
+.marcar-opcion.salida.activo { border-color:var(--naranja); background:#f9731622; color:#fb923c; box-shadow:0 0 0 1px var(--naranja) inset; }
+.marcar-bloqueo { color:#fbbf24; font-size:.88rem; margin:0; max-width:320px; }
+.marcar-ok { color:#4ade80; font-size:.9rem; margin:0; }
+.segmentado.azul .activo { background:var(--acento); color:#04121c; font-weight:700; }
+.btn-resumen { width:100%; }
+.turno-total { display:flex; flex-direction:column; align-items:flex-end; }
+.turno-real { font-size:.72rem; }
+.bloque-marca { border:1px solid var(--borde2); border-radius:12px; padding:.6rem .8rem .8rem; margin:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:.6rem; }
+.bloque-marca legend { padding:0 .35rem; font-weight:700; font-size:.9rem; }
+.bloque-marca.entrada legend { color:#4ade80; } .bloque-marca.salida legend { color:#fb923c; }
+.campo-fecha { min-width:0; }
+.hora-fila { display:flex; align-items:center; gap:.3rem; }
+.hora-fila select { width:auto; flex:1; min-width:0; padding:.55rem .3rem; }
+.hora-sep { color:var(--tenue); }
+.ampm { display:flex; border:1px solid var(--borde2); border-radius:8px; overflow:hidden; flex-shrink:0; }
+.ampm button { border:0; background:var(--hundido); color:var(--tenue); padding:.55rem .55rem; font:inherit; font-weight:600; cursor:pointer; }
+.ampm button.activo { background:#16a34a; color:#fff; }
+.grid-config { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.75rem; }
+.grid-config > * { min-width:0; }
+.form-config .input-dinero.input-monto input { font-size:1.3rem; min-width:0; width:100%; }
+.form-config .input-dinero.input-monto span { font-size:1.15rem; }
+.input-dinero { min-width:0; }
+.resumen-periodo .tabla-recargos td:last-child, .resumen-periodo .tabla-recargos th:last-child { text-align:right; }
+@media (max-width:760px) {
+  .bloque-marca { grid-template-columns:1fr; }
+  .grid-config { grid-template-columns:1fr; }
+  .form-config .input-dinero.input-monto input { font-size:1.2rem; }
+}

@@ -107,31 +107,36 @@ export const horasDiarias = (config, fecha) => jornadaSemanal(config, fecha) / (
 export const valorHora = (config, fecha) => (Number(config.salario_base) || 0) / (jornadaSemanal(config, fecha) * 5)
 
 // Calcula un turno minuto a minuto. Devuelve minutos por categoría, valor adicional y marcas.
-export function calcularTurno(turno, config, ahora = Date.now()) {
+export function calcularTurno(turno, config, ahora = Date.now(), redondear = true) {
   const ini = new Date(turno.entrada).getTime()
   const finReal = turno.salida ? new Date(turno.salida).getTime() : ahora
   const total = Math.max(0, Math.round((finReal - ini) / 60000))
   const dia = fechaLocal(turno.entrada)
   const pausa = total >= 240 ? Math.min(config.pausa_min || 0, total) : 0
   const inicioPausa = Math.floor((total - pausa) / 2) // la pausa se descuenta a mitad del turno
+  // Redondeo a horas completas hacia abajo: 12 h 10 min cuenta como 12 h (los minutos sobrantes no se cuentan).
+  const limite = redondear ? Math.floor((total - pausa) / 60) * 60 : total - pausa
   const topeOrd = config.dias_laborales?.includes(diaIso(dia)) ? Math.round(horasDiarias(config, dia) * 60) : 0
   const min = Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0]))
+  const valorCat = Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0]))
   let valor = 0, trabajados = 0
   for (let i = 0; i < total; i++) {
     if (i >= inicioPausa && i < inicioPausa + pausa) continue
+    if (trabajados >= limite) break
     const t = aLocal(ini + i * 60000)
     const f = iso(t), h = t.getUTCHours()
     const noc = h >= inicioNocturno(f) || h < FIN_NOCTURNO
     const dom = esDominicalOFestivo(f)
     const cat = (trabajados >= topeOrd ? 'extra' : 'ord') + (dom ? '_dom' : '') + (noc ? '_noc' : '_diu')
     min[cat]++
-    valor += (valorHora(config, f) / 60) * (porcentaje(cat, f) / 100)
+    const v = (valorHora(config, f) / 60) * (porcentaje(cat, f) / 100)
+    valor += v; valorCat[cat] += v
     trabajados++
   }
   const extra = min.extra_diu + min.extra_noc + min.extra_dom_diu + min.extra_dom_noc
   const nocturnas = min.ord_noc + min.ord_dom_noc + min.extra_noc + min.extra_dom_noc
   const dominicales = min.ord_dom_diu + min.ord_dom_noc + min.extra_dom_diu + min.extra_dom_noc
-  return { dia, trabajados, pausa, extra, nocturnas, dominicales, min, valor, abierto: !turno.salida, festivo: esFestivo(dia), domingo: diaIso(dia) === 7 }
+  return { dia, trabajados, real: total - pausa, pausa, extra, nocturnas, dominicales, min, valorCat, valor, abierto: !turno.salida, festivo: esFestivo(dia), domingo: diaIso(dia) === 7 }
 }
 
 // Resumen de un periodo: totales, horas por semana y pago estimado.
@@ -139,11 +144,11 @@ export function resumenPeriodo(turnos, config, { desde, hasta, tipo }, ahora = D
   const filas = turnos
     .filter((t) => { const f = fechaLocal(t.entrada); return f >= desde && f <= hasta })
     .map((t) => ({ turno: t, ...calcularTurno(t, config, ahora) }))
-  const tot = { trabajados: 0, extra: 0, nocturnas: 0, dominicales: 0, valor: 0, min: Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0])) }
+  const tot = { trabajados: 0, extra: 0, nocturnas: 0, dominicales: 0, valor: 0, min: Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0])), valorCat: Object.fromEntries(CATEGORIAS.map(([k]) => [k, 0])) }
   const semanas = {}
   for (const r of filas) {
     for (const k of ['trabajados', 'extra', 'nocturnas', 'dominicales', 'valor']) tot[k] += r[k]
-    for (const [k] of CATEGORIAS) tot.min[k] += r.min[k]
+    for (const [k] of CATEGORIAS) { tot.min[k] += r.min[k]; tot.valorCat[k] += r.valorCat[k] }
     const lunes = sumarDias(r.dia, 1 - diaIso(r.dia))
     semanas[lunes] = (semanas[lunes] || 0) + r.trabajados
   }
@@ -162,7 +167,8 @@ export function resumenPeriodo(turnos, config, { desde, hasta, tipo }, ahora = D
   if (config.salario_base > 0 && config.salario_base < smmlv) alertas.push(`El salario base es menor que el mínimo legal de ${anio} ($${smmlv.toLocaleString('es-CO')}). Si su jornada es completa, revíselo.`)
   const maxSem = jornadaMaxima(hasta)
   for (const [lunes, m] of Object.entries(semanas)) if (m / 60 > maxSem + 12) alertas.push(`La semana del ${lunes} suma ${(m / 60).toFixed(1)} h: supera la jornada máxima más 12 h extra permitidas.`)
-  return { filas: filas.sort((a, b) => (a.turno.entrada < b.turno.entrada ? 1 : -1)), tot, semanas, pago, alertas, smmlv, auxilioLegal: auxilio }
+  const dias = new Set(filas.filter((r) => r.trabajados > 0).map((r) => r.dia)).size
+  return { dias, filas: filas.sort((a, b) => (a.turno.entrada < b.turno.entrada ? 1 : -1)), tot, semanas, pago, alertas, smmlv, auxilioLegal: auxilio }
 }
 
 export const horas = (min) => {
