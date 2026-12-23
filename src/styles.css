@@ -216,13 +216,13 @@ input.input-monto { font-size:1.6rem !important; font-weight:700; }
   .nav-mas { display:flex; }
   .nav-link, .app.nav-plegado .nav-link { flex:1; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; padding:.4rem 0; font-size:.66rem; border-radius:10px; }
   .app.nav-plegado .nav .nav-label { display:inline; }
-  .nav { gap:.3rem; padding-left:.4rem; padding-right:.4rem; }
+  .nav, .app.nav-plegado .nav { gap:.5rem; padding:.5rem .6rem calc(.5rem + env(safe-area-inset-bottom)); }
   a.kpi { padding:.75rem; border-radius:12px; }
   .nav-link, .app.nav-plegado .nav-link { border:1px solid var(--borde2); background:var(--card); margin:0; }
   .nav-link.active { background:color-mix(in srgb, var(--naranja) 14%, var(--card)); color:var(--naranja); border-color:var(--naranja); box-shadow:none; }
   .nav-icon { font-size:1.25rem; }
-  .contenido { padding:1rem .85rem calc(9rem + env(safe-area-inset-bottom)); }
-  .fab { display:grid; place-items:center; position:fixed; right:1rem; bottom:calc(5rem + env(safe-area-inset-bottom)); width:58px; height:58px; border-radius:50%;
+  .contenido { padding:1rem .85rem calc(9.5rem + env(safe-area-inset-bottom)); }
+  .fab { display:grid; place-items:center; position:fixed; right:1rem; bottom:calc(5.6rem + env(safe-area-inset-bottom)); width:58px; height:58px; border-radius:50%;
          background:var(--naranja); color:#fff; font-size:2rem; font-weight:400; line-height:1; text-decoration:none; box-shadow:0 8px 22px rgba(249,115,22,.35), 0 2px 6px #0008; z-index:6; }
 }
 @keyframes subir { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
