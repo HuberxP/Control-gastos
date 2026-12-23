@@ -42,4 +42,23 @@ ok('dic q1 se paga el 31/12', L.fechaPago({ ym: '2026-12', tipo: 'q1' }, 1) === 
 ok('colilla 15/12 paga nov q2', JSON.stringify(L.quincenaPagada('2026-12-15', 1)) === '{"ym":"2026-11","tipo":"q2"}')
 ok('colilla 15/01 paga dic q2', JSON.stringify(L.quincenaPagada('2027-01-15', 1)) === '{"ym":"2026-12","tipo":"q2"}')
 ok('desfase 0 = misma quincena', JSON.stringify(L.quincenaPagada('2026-11-30', 0)) === '{"ym":"2026-11","tipo":"q2"}')
+// Reglas de pago de la empresa
+const turnoFest={entrada:L.desdeLocal('2026-12-08','06:00'),salida:L.desdeLocal('2026-12-08','14:00')}
+r=L.calcularTurno(turnoFest,{...cfg,reglas_pago:{porcentajes:{ord_dom_diu:80}}})
+ok('regla empresa: festivo diurno al 80 % en vez de 90 %', Math.abs(r.valor-vh*(7*0.8+2.15))<1)
+r=L.calcularTurno(turnoFest,{...cfg,reglas_pago:{porcentajes:{ord_dom_diu:''}}})
+ok('porcentaje vacío usa la ley', Math.abs(r.valor-vh*(7*0.9+2.15))<1)
+ok('divisor 240 cambia valor hora', Math.abs(L.valorHora({...cfg,reglas_pago:{divisor_hora:240}},'2026-12-01')-1800000/240)<0.01)
+const reglasC={conceptos:[{nombre:'Bono KPI',tipo:'ingreso',valor:100000,cuando:'q1'},{nombre:'Casino',tipo:'descuento',valor:20000,cuando:'cada'},{nombre:'Bono salarial',tipo:'ingreso',valor:50000,cuando:'q2',salarial:true}]}
+// nov q2 con desfase 1 se paga en dic q1: entra Bono KPI y Casino, no el bono de q2
+let rp=L.resumenPeriodo([],{...cfg,desfase_pago:1,reglas_pago:reglasC},{...L.rangoPeriodo('2026-11','q2'),tipo:'q2'})
+ok('nov q2 (paga 15/12): bono q1 + casino', rp.pago.conceptos.length===2&&rp.pago.descuentos===20000&&rp.pago.devengado===900000+124548+100000)
+ok('bono no salarial fuera de la base de aportes', rp.pago.salud===36000&&rp.pago.neto===rp.pago.devengado-36000-36000-20000)
+rp=L.resumenPeriodo([],{...cfg,desfase_pago:1,reglas_pago:reglasC},{...L.rangoPeriodo('2026-12','q1'),tipo:'q1'})
+ok('dic q1 (paga 31/12): bono salarial entra en la base', rp.pago.salud===Math.round(950000*0.04)&&rp.pago.colillas[0]==='2026-12-31')
+rp=L.resumenPeriodo([],{...cfg,reglas_pago:{salud:0,pension:16}},{...L.rangoPeriodo('2026-12','q1'),tipo:'q1'})
+ok('porcentajes de aportes configurables', rp.pago.salud===0&&rp.pago.pension===144000)
+rp=L.resumenPeriodo([],{...cfg,reglas_pago:reglasC},{...L.rangoPeriodo('2026-12','mes'),tipo:'mes'})
+ok('mes: casino dos veces', rp.pago.descuentos===40000)
+ok('cambiosDeLey cuenta reglas', L.cambiosDeLey({reglas_pago:{porcentajes:{ord_noc:30},divisor_hora:240,conceptos:reglasC.conceptos}})===5&&L.cambiosDeLey({})===0)
 process.exit(fallas ? 1 : 0)

@@ -23,7 +23,8 @@ const deDdmm = (t) => { const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return
 
 export default function Colilla() {
   const cfg = useAsync(getConfigLaboral)
-  const config = { ...configPorDefecto, ...(cfg.data || {}) }
+  // La comparación siempre es contra la ley: las reglas de pago de la empresa no se aplican aquí.
+  const config = { ...configPorDefecto, ...(cfg.data || {}), reglas_pago: {} }
   const [params] = useSearchParams()
   const fechaInicial = /^\d{4}-\d{2}-\d{2}$/.test(params.get('fecha') || '') ? params.get('fecha') : hoyCO()
   const [paso, setPaso] = useState('subir') // subir | revisar | resultado
@@ -220,23 +221,81 @@ function Resultado({ cmp, infoQ, onVolver }) {
     setEstado('')
   }
 
+  const ESTADOS = { ok: ['✓', 'Cuadra'], menos: ['▼', 'Pagado de menos'], mas: ['▲', 'Pagado de más'], info: ['i', 'Informativo'] }
+  const devengados = cmp.filas.filter((f) => !DEDUCCIONES.includes(f.categoria))
+  const deducciones = cmp.filas.filter((f) => DEDUCCIONES.includes(f.categoria))
+  const cuenta = (e) => cmp.filas.filter((f) => f.estado === e).length
+  const netoCuadra = cmp.neto != null && Math.abs(cmp.neto - cmp.netoCalc) <= 2
+  const maxHoras = Math.max(1, ...(cmp.horas || []).flatMap((h) => [h.colilla, h.app]))
+  const conAlerta = cmp.resumen.pagadoDeMenos > 0
+  const alertasHoras = alertas.filter((h) => h.concepto.startsWith('Horas')).length
+  const Fila = ({ f }) => {
+    const [ic, txt] = ESTADOS[f.estado] || ESTADOS.info
+    return (
+      <li className={'comp2 ' + f.estado}>
+        <div className="comp2-info">
+          <b className="comp2-nombre">{f.nombre}</b>
+          <div className="comp2-meta">
+            <span className="chip">{nombreTipo(f.categoria)}</span>
+            {f.cantidad != null && <span>{f.cantidad} {ES_HORAS(f.categoria) || f.categoria === 'otro' ? 'h' : 'días'}</span>}
+            {f.pctPagado != null && <span className={'pct' + (f.pctLegal != null && f.pctPagado < f.pctLegal ? ' bajo' : '')}>{f.pctPagado} %{f.pctLegal != null ? ` · ley ${f.pctLegal} %` : ''}</span>}
+          </div>
+          {f.nota && <small className="tenue comp-nota">{f.nota}</small>}
+        </div>
+        <div className="comp2-valores">
+          <b>{money(f.valor)}</b>
+          {f.esperado != null && <small>Ley {money(f.esperado)}</small>}
+          <span className={'estado-pill ' + f.estado}><span aria-hidden="true">{ic}</span> {txt}</span>
+        </div>
+      </li>
+    )
+  }
+
   return (
     <>
-      {infoQ && <p className="aviso-suave">Colilla del <b>{ddmmaaaa(infoQ.fecha)}</b> · horas de la <b>{nombreQuincena(infoQ.q)}</b> ({ddmmaaaa(infoQ.rango.desde)} al {ddmmaaaa(infoQ.rango.hasta)})</p>}
-      <section className={'tarjeta veredicto ' + (cmp.resumen.pagadoDeMenos > 0 ? 'con-alerta' : 'ok')}>
-        {cmp.resumen.pagadoDeMenos > 0
-          ? <><b>Posible pago de menos: {money(cmp.resumen.pagadoDeMenos)}</b><span>Hay {alertas.length} {alertas.length === 1 ? 'concepto' : 'conceptos'} por revisar.</span></>
-          : <><b>✓ Los conceptos cuadran con la ley</b><span>{cmp.hallazgos.length ? 'Hay observaciones informativas abajo.' : 'No se encontraron diferencias.'}</span></>}
+      {infoQ && (
+        <div className="res-periodo">
+          <div><small>Colilla del</small><b>{ddmmaaaa(infoQ.fecha)}</b></div>
+          <span aria-hidden="true">→</span>
+          <div><small>Paga horas de la {nombreQuincena(infoQ.q)}</small><b>{ddmmaaaa(infoQ.rango.desde)} al {ddmmaaaa(infoQ.rango.hasta)}</b></div>
+        </div>
+      )}
+
+      <section className={'tarjeta veredicto2 ' + (conAlerta ? 'con-alerta' : 'ok')}>
+        <div className="veredicto2-icono" aria-hidden="true">{conAlerta ? '⚠️' : '✅'}</div>
+        <div className="veredicto2-texto">
+          <span className="tenue">{conAlerta ? 'Posible pago de menos' : 'Resultado'}</span>
+          <b>{conAlerta ? money(cmp.resumen.pagadoDeMenos) : 'Los conceptos cuadran con la ley'}</b>
+          <small>{conAlerta ? `En los conceptos pagados${alertasHoras ? `. Además, ${alertasHoras} ${alertasHoras === 1 ? 'tipo de hora no coincide' : 'tipos de hora no coinciden'} con sus marcaciones (por confirmar)` : ''}.` : alertasHoras ? `Pero ${alertasHoras} ${alertasHoras === 1 ? 'tipo de hora no coincide' : 'tipos de hora no coinciden'} con sus marcaciones (por confirmar).` : cmp.hallazgos.length ? 'Hay observaciones informativas abajo.' : 'No se encontraron diferencias.'}</small>
+        </div>
+        <div className="veredicto2-conteo">
+          <span className="estado-pill ok">✓ {cuenta('ok')}</span>
+          {cuenta('menos') > 0 && <span className="estado-pill menos">▼ {cuenta('menos')}</span>}
+          {cuenta('mas') > 0 && <span className="estado-pill mas">▲ {cuenta('mas')}</span>}
+        </div>
       </section>
+
+      <div className="res-totales">
+        <div className="tarjeta"><small className="tenue">Devengado</small><b>{money(cmp.totalDev)}</b></div>
+        <div className="tarjeta"><small className="tenue">Deducciones</small><b className="neg">−{money(cmp.totalDed)}</b></div>
+        <div className={'tarjeta' + (cmp.neto != null ? (netoCuadra ? ' borde-ok' : ' borde-alerta') : '')}>
+          <small className="tenue">Neto {cmp.neto != null ? 'en la colilla' : 'calculado'}</small>
+          <b>{money(cmp.neto ?? cmp.netoCalc)}</b>
+          {cmp.neto != null && <small className={netoCuadra ? 'txt-ok' : 'txt-alerta'}>{netoCuadra ? '✓ Coincide con la suma' : `Suma: ${money(cmp.netoCalc)}`}</small>}
+        </div>
+      </div>
 
       {cmp.hallazgos.length > 0 && (
         <section className="tarjeta">
-          <h3>Hallazgos</h3>
-          <ul className="hallazgos">
+          <h3>Qué Revisar</h3>
+          <ul className="hallazgos2">
             {cmp.hallazgos.map((h, i) => (
               <li key={i} className={h.tipo}>
-                <div className="hallazgo-cabeza"><b>{h.concepto}</b>{h.diferencia !== 0 && <span className={h.diferencia < 0 ? 'neg' : ''}>{h.diferencia < 0 ? '−' : '+'}{money(Math.abs(h.diferencia))}</span>}</div>
-                <p>{h.detalle}</p>
+                <span className="hallazgo2-icono" aria-hidden="true">{h.tipo === 'alerta' ? '!' : 'i'}</span>
+                <div>
+                  <div className="hallazgo-cabeza"><b>{h.concepto}</b>{h.diferencia !== 0 && <span className={'monto-pill ' + (h.diferencia < 0 ? 'neg' : 'pos')}>{h.diferencia < 0 ? '−' : '+'}{money(Math.abs(h.diferencia))}</span>}</div>
+                  <p>{h.detalle}</p>
+                </div>
               </li>
             ))}
           </ul>
@@ -245,41 +304,32 @@ function Resultado({ cmp, infoQ, onVolver }) {
 
       <section className="tarjeta">
         <h3>Concepto por Concepto</h3>
-        <ul className="lista-comparacion">
-          {cmp.filas.map((f, i) => (
-            <li key={i} className={'comp ' + f.estado}>
-              <div className="comp-cabeza"><b>{f.nombre}</b><span className="chip">{nombreTipo(f.categoria)}</span></div>
-              <div className="comp-datos">
-                {f.cantidad != null && <span>{f.cantidad} {ES_HORAS(f.categoria) || f.categoria === 'otro' ? 'h' : 'días'}</span>}
-                <span>Pagado <b>{money(f.valor)}</b></span>
-                {f.esperado != null && <span>Ley <b>{money(f.esperado)}</b></span>}
-                {f.pctPagado != null && <span>{f.pctPagado} %{f.pctLegal != null ? ` (ley ${f.pctLegal} %)` : ''}</span>}
-              </div>
-              {f.nota && <small className="tenue comp-nota">{f.nota}</small>}
-              <span className="comp-estado">{f.estado === 'ok' ? '✓' : f.estado === 'menos' ? '▼' : f.estado === 'mas' ? '▲' : '·'}</span>
-            </li>
-          ))}
-        </ul>
-        <dl className="lista-pago">
-          <div><dt>Total devengado</dt><dd>{money(cmp.totalDev)}</dd></div>
-          <div><dt>Total deducciones</dt><dd className="neg">−{money(cmp.totalDed)}</dd></div>
-          <div className="total"><dt>Neto calculado</dt><dd>{money(cmp.netoCalc)}</dd></div>
-          {cmp.neto != null && <div><dt>Neto en la colilla</dt><dd>{money(cmp.neto)}</dd></div>}
-        </dl>
+        <div className="leyenda">{Object.entries(ESTADOS).map(([k, [ic, t]]) => <span key={k} className={'estado-pill ' + k}>{ic} {t}</span>)}</div>
+        {devengados.length > 0 && <><h4 className="grupo-titulo">Devengados <span>{money(cmp.totalDev)}</span></h4><ul className="lista-comp2">{devengados.map((f, i) => <Fila key={i} f={f} />)}</ul></>}
+        {deducciones.length > 0 && <><h4 className="grupo-titulo">Deducciones <span className="neg">−{money(cmp.totalDed)}</span></h4><ul className="lista-comp2">{deducciones.map((f, i) => <Fila key={i} f={f} />)}</ul></>}
       </section>
 
       {cmp.horas?.length > 0 && (
         <section className="tarjeta">
           <h3>Horas Pagadas vs. Marcaciones</h3>
-          <p className="tenue">Horas que paga la colilla frente a las que suman sus marcaciones de {infoQ ? `la ${nombreQuincena(infoQ.q)}` : 'ese periodo'}. Si sus marcaciones suman más, puede faltar pago o la empresa puede usar otras fechas de corte.</p>
-          <table className="tabla-recargos">
-            <thead><tr><th>Tipo</th><th>Colilla</th><th>Marcaciones</th></tr></thead>
-            <tbody>{cmp.horas.map((h) => <tr key={h.categoria} className={h.app - h.colilla >= 1 ? 'fila-alerta' : ''}><td>{h.nombre}</td><td>{h.colilla} h</td><td>{h.app} h</td></tr>)}</tbody>
-          </table>
+          <p className="tenue">Horas que paga la colilla frente a las de sus marcaciones de {infoQ ? `la ${nombreQuincena(infoQ.q)}` : 'ese periodo'}. Si marcó más, puede faltar pago o la empresa puede usar otras fechas de corte.</p>
+          <div className="leyenda"><span className="barra-ley b-colilla" /> Colilla <span className="barra-ley b-marc" /> Sus marcaciones</div>
+          <ul className="horas-barras">
+            {cmp.horas.map((h) => {
+              const dif = Math.round((h.app - h.colilla) * 100) / 100
+              return (
+                <li key={h.categoria}>
+                  <div className="horas-cabeza"><span>{h.nombre}</span>{Math.abs(dif) >= 1 && <span className={'monto-pill ' + (dif > 0 ? 'neg' : 'pos')}>{dif > 0 ? `Faltan ${dif} h` : `${-dif} h de más`}</span>}</div>
+                  <div className="barra"><i className="b-colilla" style={{ width: `${(h.colilla / maxHoras) * 100}%` }} /><em>{h.colilla} h</em></div>
+                  <div className="barra"><i className="b-marc" style={{ width: `${(h.app / maxHoras) * 100}%` }} /><em>{h.app} h</em></div>
+                </li>
+              )
+            })}
+          </ul>
         </section>
       )}
 
-      <section className="tarjeta">
+      <section className="tarjeta tarjeta-ia">
         <h3>Explicación con IA ✨</h3>
         <p className="tenue">La IA explica los hallazgos, cita la norma y sugiere preguntas para nómina. Solo se envían los conceptos y las cifras: nunca su nombre, cédula, empresa, NIT ni cargo.</p>
         <label>Pregunta adicional (opcional)<input value={pregunta} maxLength={500} onChange={(e) => setPregunta(e.target.value)} placeholder="Ej. ¿Me deben pagar la hora de almuerzo?" /></label>
