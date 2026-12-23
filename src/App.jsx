@@ -10,6 +10,7 @@ const Deudas = lazy(() => import('./pages/Deudas'))
 const Asesor = lazy(() => import('./pages/Asesor'))
 const Ajustes = lazy(() => import('./pages/Ajustes'))
 const Planificacion = lazy(() => import('./pages/Planificacion'))
+const Jornada = lazy(() => import('./pages/Jornada'))
 
 // [ruta, etiqueta, ícono, visible en la barra inferior del celular]
 const NAV = [
@@ -17,6 +18,7 @@ const NAV = [
   ['/movimientos', 'Movimientos', '📒', true],
   ['/deudas', 'Deudas', '🤝', true],
   ['/planificacion', 'Planificación', '🎯', true],
+  ['/jornada', 'Jornada Laboral', '⏱️', false],
   ['/analisis', 'Análisis', '📊', false],
   ['/asesor', 'Asesor IA', '✨', false],
   ['/ajustes', 'Ajustes', '⚙️', false],
@@ -46,12 +48,12 @@ export default function App() {
   return (
     <div className={'app' + (plegado ? ' nav-plegado' : '')}>
       <header className="barra-superior">
-        <div className="marca">💸 Control de Gastos</div>
+        <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
       </header>
       <nav className="nav">
         <div className="nav-cabecera">
           <button className="nav-toggle" onClick={alternarNav} aria-label="Menú" title={plegado ? 'Expandir Menú' : 'Contraer Menú'}>☰</button>
-          <div className="marca">💸 Control de Gastos</div>
+          <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
         </div>
         {NAV.map(([to, label, icon, movil]) => (
           <NavLink key={to} to={to} end={to === '/'} className={'nav-link' + (movil ? '' : ' solo-escritorio-nav')} title={label}>
@@ -89,6 +91,7 @@ export default function App() {
           <Route path="/asesor" element={<Asesor />} />
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="/planificacion" element={<Planificacion />} />
+          <Route path="/jornada" element={<Jornada />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         </Suspense>

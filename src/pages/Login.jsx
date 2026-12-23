@@ -27,7 +27,7 @@ export default function Login() {
   return (
     <div className="centro">
       <form className="tarjeta login" onSubmit={entrar}>
-        <h1>💸 Control de Gastos</h1>
+        <h1><img src="/esx-logo.png" alt="ESX" className="login-logo" /></h1>
         <label>Correo Electrónico<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         {modo === 'password' && (
           <label>Contraseña<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
