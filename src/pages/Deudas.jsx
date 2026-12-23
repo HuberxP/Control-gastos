@@ -98,6 +98,10 @@ function FormDeuda({ inicial, terceros, onClose, onSaved }) {
   const [d, setD] = useState(inicial)
   const [error, setError] = useState('')
   const set = (k) => (e) => setD({ ...d, [k]: e.target.value })
+  // Si la deuda ya tiene movimientos ligados, cambiar Por Pagar / Por Cobrar invertiría sus abonos.
+  const conMovimientos = !!d.id && !!d.ultimo_movimiento
+  // El monto base no puede quedar por debajo de lo ya abonado menos lo prestado por movimientos.
+  const minBase = d.id ? Math.max(0, Number(d.abonado || 0) - (Number(d.total || 0) - Number(inicial.monto_base || 0))) : 0
   const guardar = async (e) => {
     e.preventDefault()
     try {
@@ -113,9 +117,10 @@ function FormDeuda({ inicial, terceros, onClose, onSaved }) {
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
         <h3>{d.id ? 'Editar Deuda' : 'Nueva Deuda'}</h3>
         <div className="segmentado">
-          <button type="button" className={d.direccion === 'debo' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'debo' })}>Por Pagar</button>
-          <button type="button" className={d.direccion === 'me_deben' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'me_deben' })}>Por Cobrar</button>
+          <button type="button" disabled={conMovimientos} className={d.direccion === 'debo' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'debo' })}>Por Pagar</button>
+          <button type="button" disabled={conMovimientos} className={d.direccion === 'me_deben' ? 'activo' : ''} onClick={() => setD({ ...d, direccion: 'me_deben' })}>Por Cobrar</button>
         </div>
+        {conMovimientos && <small className="tenue">La dirección no se puede cambiar porque esta deuda ya tiene préstamos o abonos registrados.</small>}
         <div className="grid-2">
           <label>Persona o Entidad
             <select value={d.tercero_id || ''} onChange={set('tercero_id')} required>
@@ -123,7 +128,7 @@ function FormDeuda({ inicial, terceros, onClose, onSaved }) {
             </select>
           </label>
           {d.tercero_id === 'nuevo' && <label>Nombre<input value={d.nuevo_tercero || ''} onChange={set('nuevo_tercero')} required /></label>}
-          <label>Monto (COP)<InputMonto min={0} value={d.monto_base} onChange={set('monto_base')} required /></label>
+          <label>Monto (COP)<InputMonto min={minBase} value={d.monto_base} onChange={set('monto_base')} required /></label>
           <label>Fecha<input type="date" value={d.fecha} onChange={set('fecha')} /></label>
           <label>Fecha Límite (Opcional)<input type="date" value={d.fecha_limite || ''} onChange={set('fecha_limite')} /></label>
           <label>Estado

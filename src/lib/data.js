@@ -26,7 +26,11 @@ export const getMovimientos = async ({ desde, hasta, tipo, categoria_id, cuenta_
   if (tipo) q = q.eq('tipo', tipo)
   if (categoria_id) q = q.eq('categoria_id', categoria_id)
   if (cuenta_id) q = q.or(`cuenta_id.eq.${cuenta_id},cuenta_destino_id.eq.${cuenta_id}`)
-  if (texto) q = q.or(`descripcion.ilike.%${texto}%,lugar.ilike.%${texto}%,tercero.ilike.%${texto}%`)
+  if (texto) {
+    // Entre comillas y escapado: así comas, puntos o paréntesis no rompen el filtro de Supabase.
+    const t = `"%${String(texto).replace(/[\\"]/g, (c) => '\\' + c)}%"`
+    q = q.or(`descripcion.ilike.${t},lugar.ilike.${t},tercero.ilike.${t}`)
+  }
   return check(await q.limit(1000))
 }
 

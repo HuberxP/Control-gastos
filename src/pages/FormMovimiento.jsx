@@ -66,6 +66,10 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
   const deudasCandidatas = useMemo(() => deudas.filter((d) => d.direccion === direccion && d.estado !== 'saldada' &&
     (!m.tercero_id || String(d.tercero_id) === String(m.tercero_id))), [deudas, direccion, m.tercero_id])
 
+  // Un abono nuevo no puede superar lo pendiente (la base de datos también lo valida).
+  const deudaAbonada = motivo !== 'prestamo' && !esDeudaExistente ? deudas.find((d) => String(d.id) === String(deudaElegida)) : null
+  const maxAbono = deudaAbonada ? Number(deudaAbonada.pendiente) : undefined
+
   const cambiarTipo = (tipo) => { setM({ ...m, tipo, categoria_id: '' }); setMotivo('propio'); setDeudaElegida('nueva') }
   const cambiarMotivo = (id) => {
     setMotivo(id)
@@ -151,7 +155,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
         </div>
 
         <label>Monto (COP)
-          <InputMonto className="input-monto" min={1} value={m.monto} onChange={set('monto')} onBlur={() => usaCategoria && chequearTope(m.categoria_id, m.monto)} autoFocus />
+          <InputMonto className="input-monto" min={1} max={maxAbono} value={m.monto} onChange={set('monto')} onBlur={() => usaCategoria && chequearTope(m.categoria_id, m.monto)} autoFocus />
         </label>
 
         {m.tipo !== 'transferencia' && (
