@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getMarcaciones, getTurnoAbierto, marcarEntrada, marcarSalida, guardarMarcacion, borrarMarcacion, getConfigLaboral, guardarConfigLaboral } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, hoyCO } from '../lib/format'
@@ -68,7 +69,10 @@ export default function Jornada() {
     <div className="pagina jornada">
       <div className="titulo-fila">
         <h2>Jornada Laboral</h2>
-        <button className="btn-sec" onClick={() => setVerConfig(true)}>⚙️ Configuración</button>
+        <div className="fila">
+          <Link className="btn-sec" to="/jornada/colilla">🧾 Comparar Colilla</Link>
+          <button className="btn-sec" onClick={() => setVerConfig(true)}>⚙️ Configuración</button>
+        </div>
       </div>
 
       <section className={'tarjeta marcador' + (turno ? ' en-turno' : '')}>

@@ -31,6 +31,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg}'],
+        // El lector de PDF (pesado) se descarga solo cuando se usa "Comparar Colilla".
+        globIgnores: ['**/pdf-*.js', '**/pdf.worker*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
       },
