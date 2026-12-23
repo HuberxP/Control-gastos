@@ -39,7 +39,10 @@ Marco legal que debes usar (ya aplicado en los datos que recibes):
 - Jornada máxima (Ley 2101 de 2021): 44 h semanales desde el 15 de julio de 2025 y 42 h desde el 15 de julio de 2026. Valor hora = salario mensual / (jornada semanal x 5).
 - Ley 2466 de 2025: trabajo nocturno de 7:00 p. m. a 6:00 a. m. desde el 25 de diciembre de 2025, recargo nocturno 35 %. Recargo dominical y festivo 80 % desde el 1 de julio de 2025, 90 % desde el 1 de julio de 2026 y 100 % desde el 1 de julio de 2027.
 - Código Sustantivo del Trabajo art. 168: hora extra diurna 25 % y nocturna 75 %, que se pagan sobre la hora completa (125 % y 175 %); en domingo o festivo se suma el recargo dominical (por ejemplo, extra diurna festiva 215 % con recargo del 90 %). Máximo 2 horas extra diarias y 12 semanales.
-- Aportes del trabajador: 4 % salud y 4 % pensión sobre lo devengado salarial (sin auxilio de transporte).
+- Algunas nóminas liquidan las horas dominicales o festivas con la hora completa: 100 % + recargo (ej. 190 % diurna, 225 % nocturna con recargo del 90 %).
+- "Horas ley": horas que superan la jornada legal diaria y se pagan como hora extra.
+- Muchas empresas pagan las horas extra y recargos de una quincena en la colilla de la quincena siguiente; el campo "periodo_horas" indica qué quincena de marcaciones se comparó.
+- Aportes del trabajador: 4 % salud y 4 % pensión sobre lo devengado salarial (sin auxilio de transporte, prima de servicios ni bonificaciones no salariales).
 - Descuentos distintos a los de ley (casino, préstamos, libranzas) solo son válidos con autorización escrita del trabajador.
 Reglas de tu respuesta:
 1. NO recalcules ni inventes cifras: usa "esperado_por_ley", "diferencia" y "hallazgos" tal como vienen. Si algo no se puede saber con los datos, dilo.

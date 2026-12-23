@@ -82,6 +82,26 @@ export function rangoPeriodo(ym, tipo) {
   return { desde: `${ym}-01`, hasta: fin }
 }
 
+// ---------- Desfase de pago ----------
+// Muchas empresas pagan las horas extra y recargos de una quincena en la colilla de la quincena siguiente.
+// desfase = cuántas quincenas después se pagan (0 = en la misma quincena).
+const quincenaDe = (fecha) => ({ ym: fecha.slice(0, 7), tipo: Number(fecha.slice(8)) <= 15 ? 'q1' : 'q2' })
+export function moverQuincena({ ym, tipo }, n) {
+  let [a, m] = ym.split('-').map(Number), q = tipo === 'q1' ? 0 : 1
+  let idx = (a * 12 + (m - 1)) * 2 + q + n
+  q = ((idx % 2) + 2) % 2; idx = (idx - q) / 2
+  a = Math.floor(idx / 12); m = idx - a * 12 + 1
+  return { ym: `${a}-${pad(m)}`, tipo: q ? 'q2' : 'q1' }
+}
+// Fecha de la colilla en que se pagan las horas de una quincena (fin de la quincena de pago).
+export const fechaPago = (quincena, desfase = 1) => rangoPeriodo(moverQuincena(quincena, desfase).ym, moverQuincena(quincena, desfase).tipo).hasta
+// Quincena cuyas horas paga una colilla con esa fecha.
+export const quincenaPagada = (fechaColilla, desfase = 1) => moverQuincena(quincenaDe(fechaColilla), -desfase)
+export const nombreQuincena = ({ ym, tipo }) => {
+  const mes = new Date(`${ym}-15T12:00:00Z`).toLocaleDateString('es-CO', { month: 'long', timeZone: 'UTC' })
+  return `${tipo === 'q1' ? '1ª' : '2ª'} quincena de ${mes}`
+}
+
 // ---------- Cálculo ----------
 export const CATEGORIAS = [
   ['ord_diu', 'Ordinaria Diurna'], ['ord_noc', 'Recargo Nocturno'],
@@ -96,10 +116,12 @@ export const CATEGORIAS = [
 export function porcentaje(cat, fecha) {
   const D = recargoDominical(fecha)
   return { ord_diu: 0, ord_noc: RECARGO_NOCTURNO, ord_dom_diu: D, ord_dom_noc: D + RECARGO_NOCTURNO,
-    extra_diu: 100 + EXTRA_DIURNA, extra_noc: 100 + EXTRA_NOCTURNA, extra_dom_diu: 100 + EXTRA_DIURNA + D, extra_dom_noc: 100 + EXTRA_NOCTURNA + D }[cat]
+    extra_diu: 100 + EXTRA_DIURNA, extra_noc: 100 + EXTRA_NOCTURNA, extra_dom_diu: 100 + EXTRA_DIURNA + D, extra_dom_noc: 100 + EXTRA_NOCTURNA + D,
+    // Dominical/festiva con la hora completa (algunas nóminas la liquidan así, ej. "190 %" y "220 %").
+    dom_diu_completo: 100 + D, dom_noc_completo: 100 + D + RECARGO_NOCTURNO }[cat]
 }
 
-export const configPorDefecto = { salario_base: 0, jornada_semanal: null, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: true }
+export const configPorDefecto = { salario_base: 0, jornada_semanal: null, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: true, desfase_pago: 1 }
 export const jornadaSemanal = (config, fecha) => Math.min(Number(config.jornada_semanal) || Infinity, jornadaMaxima(fecha))
 // Horas ordinarias por día laboral = jornada semanal / número de días laborales.
 export const horasDiarias = (config, fecha) => jornadaSemanal(config, fecha) / (config.dias_laborales?.length || 6)
@@ -166,7 +188,7 @@ export function resumenPeriodo(turnos, config, { desde, hasta, tipo }, ahora = D
   const alertas = []
   if (config.salario_base > 0 && config.salario_base < smmlv) alertas.push(`El salario base es menor que el mínimo legal de ${anio} ($${smmlv.toLocaleString('es-CO')}). Si su jornada es completa, revíselo.`)
   const maxSem = jornadaMaxima(hasta)
-  for (const [lunes, m] of Object.entries(semanas)) if (m / 60 > maxSem + 12) alertas.push(`La semana del ${lunes} suma ${(m / 60).toFixed(1)} h: supera la jornada máxima más 12 h extra permitidas.`)
+  for (const [lunes, m] of Object.entries(semanas)) if (m / 60 > maxSem + 12) alertas.push(`La semana del ${lunes.slice(8)}/${lunes.slice(5, 7)}/${lunes.slice(0, 4)} suma ${(m / 60).toFixed(1)} h: supera la jornada máxima más 12 h extra permitidas.`)
   const dias = new Set(filas.filter((r) => r.trabajados > 0).map((r) => r.dia)).size
   return { dias, filas: filas.sort((a, b) => (a.turno.entrada < b.turno.entrada ? 1 : -1)), tot, semanas, pago, alertas, smmlv, auxilioLegal: auxilio }
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { getConfigLaboral, getMarcaciones } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, hoyCO } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
 import Markdown from '../lib/Markdown'
-import { configPorDefecto, jornadaSemanal, rangoPeriodo, resumenPeriodo } from '../lib/laboral'
+import { cap } from '../lib/etiquetas'
+import { configPorDefecto, jornadaSemanal, rangoPeriodo, resumenPeriodo, quincenaPagada, moverQuincena, nombreQuincena } from '../lib/laboral'
 import { extraerTextoPDF, parsearColilla, clasificar, compararColilla, datosParaIA, TIPOS_CONCEPTO, ES_HORAS, nombreTipo } from '../lib/colilla'
 
 // Comparar colilla de pago:
@@ -16,23 +17,33 @@ import { extraerTextoPDF, parsearColilla, clasificar, compararColilla, datosPara
 // 4) opcionalmente, con consentimiento, la IA explica los resultados con datos anonimizados.
 const DEDUCCIONES = ['salud', 'pension', 'otra_deduccion']
 const ddmmaaaa = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '')
+const claveQ = (q) => `${q.ym}|${q.tipo}`
+const deClave = (k) => { const [ym, tipo] = k.split('|'); return { ym, tipo } }
 const deDdmm = (t) => { const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : '' }
 
 export default function Colilla() {
   const cfg = useAsync(getConfigLaboral)
   const config = { ...configPorDefecto, ...(cfg.data || {}) }
+  const [params] = useSearchParams()
+  const fechaInicial = /^\d{4}-\d{2}-\d{2}$/.test(params.get('fecha') || '') ? params.get('fecha') : hoyCO()
   const [paso, setPaso] = useState('subir') // subir | revisar | resultado
   const [leyendo, setLeyendo] = useState(false)
   const [error, setError] = useState('')
   const [conceptos, setConceptos] = useState([])
-  const [fechaTxt, setFechaTxt] = useState(ddmmaaaa(hoyCO()))
-  const [periodo, setPeriodo] = useState('q2')
+  const [fechaTxt, setFechaTxt] = useState(ddmmaaaa(fechaInicial))
+  const [qElegida, setQElegida] = useState(null) // quincena de las horas, si el usuario la cambia
   const [salario, setSalario] = useState('')
   const [neto, setNeto] = useState('')
   const [cmp, setCmp] = useState(null)
   const [avisoSalario, setAvisoSalario] = useState('')
+  const [infoQ, setInfoQ] = useState(null)
 
   const fecha = deDdmm(fechaTxt)
+  const desfase = config.desfase_pago ?? 1
+  // Quincena cuyas horas paga esta colilla (según el desfase de la Configuración), salvo que el usuario elija otra.
+  const qHoras = qElegida ? deClave(qElegida) : fecha ? quincenaPagada(fecha, desfase) : null
+  const opcionesQ = fecha ? [0, 1, 2].map((n) => quincenaPagada(fecha, n)).concat([moverQuincena(quincenaPagada(fecha, 2), -1)]) : []
+  const rangoHoras = qHoras ? rangoPeriodo(qHoras.ym, qHoras.tipo) : null
   const salarioMensual = Number(salario) || Number(config.salario_base) || 0
   const vh = salarioMensual && fecha ? salarioMensual / (jornadaSemanal(config, fecha) * 5) : 0
 
@@ -49,7 +60,7 @@ export default function Colilla() {
       if (!p.conceptos.length) throw new Error('No se encontraron conceptos en el PDF. Puede ser un PDF escaneado (imagen). Use "Ingresar a Mano".')
       const f = p.fecha || hoyCO()
       setFechaTxt(ddmmaaaa(f))
-      setPeriodo(Number(f.slice(8)) <= 15 ? 'q1' : 'q2')
+      setQElegida(null)
       const sal = p.conceptos.find((c) => /SALARIO|SUELDO/.test(c.nombre) && c.cantidad)
       // El salario de la colilla manda (es lo que la empresa liquida); si difiere de Configuración, se avisa.
       const mensualColilla = sal ? Math.round(sal.valor * 30 / sal.cantidad) : 0
@@ -86,9 +97,8 @@ export default function Colilla() {
     if (!salarioMensual) return setError('Escriba el salario mensual.')
     let horasApp = null
     try {
-      const rango = rangoPeriodo(fecha.slice(0, 7), periodo)
-      const turnos = await getMarcaciones(rango.desde, rango.hasta)
-      const r = resumenPeriodo(turnos, config, { ...rango, tipo: periodo })
+      const turnos = await getMarcaciones(rangoHoras.desde, rangoHoras.hasta)
+      const r = resumenPeriodo(turnos, config, { ...rangoHoras, tipo: qHoras.tipo })
       if (r.filas.length) horasApp = r.tot.min
     } catch { /* sin marcaciones: se compara solo contra la ley */ }
     setCmp(compararColilla({
@@ -96,6 +106,7 @@ export default function Colilla() {
       salarioMensual, jornadaSemanal: jornadaSemanal(config, fecha), fecha, neto: neto === '' ? null : Number(neto), horasApp,
       auxilioActivo: config.auxilio_transporte,
     }))
+    setInfoQ({ fecha, q: qHoras, rango: rangoHoras })
     setPaso('resultado')
     window.scrollTo(0, 0)
   }
@@ -106,6 +117,12 @@ export default function Colilla() {
         <h2>Comparar Colilla de Pago</h2>
         <Link className="btn-sec" to="/jornada">‹ Jornada</Link>
       </div>
+
+      <ol className="pasos">
+        {[['subir', 'Subir'], ['revisar', 'Revisar'], ['resultado', 'Resultado']].map(([k, l], i) => (
+          <li key={k} className={paso === k ? 'activo' : ['subir', 'revisar', 'resultado'].indexOf(paso) > i ? 'hecho' : ''}><span>{i + 1}</span>{l}</li>
+        ))}
+      </ol>
 
       {paso === 'subir' && (
         <section className="tarjeta subir-colilla">
@@ -131,10 +148,15 @@ export default function Colilla() {
                 const d = e.target.value.replace(/\D/g, '').slice(0, 8)
                 setFechaTxt(d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d)
               }} /></label>
-              <label>Periodo Liquidado<select value={periodo} onChange={(e) => setPeriodo(e.target.value)}><option value="q1">1ª Quincena</option><option value="q2">2ª Quincena</option><option value="mes">Mes</option></select></label>
+              <label>Horas que paga esta colilla
+                <select value={qHoras ? claveQ(qHoras) : ''} onChange={(e) => setQElegida(e.target.value)} disabled={!fecha}>
+                  {opcionesQ.map((q) => { const r = rangoPeriodo(q.ym, q.tipo); return <option key={claveQ(q)} value={claveQ(q)}>{cap(nombreQuincena(q))} ({ddmmaaaa(r.desde).slice(0, 5)} al {ddmmaaaa(r.hasta).slice(0, 5)})</option> })}
+                </select>
+              </label>
               <label>Salario Mensual<InputMonto className="input-monto" value={salario} onChange={(e) => setSalario(e.target.value)} /></label>
               <label>Neto Pagado (según colilla)<InputMonto className="input-monto" value={neto} onChange={(e) => setNeto(e.target.value)} /></label>
             </div>
+            {qHoras && <p className="aviso-suave">📅 La colilla del <b>{fechaTxt}</b> paga las horas extra y recargos de la <b>{nombreQuincena(qHoras)}</b> ({ddmmaaaa(rangoHoras.desde)} al {ddmmaaaa(rangoHoras.hasta)}). Con esas marcaciones se comparan las horas.</p>}
             {avisoSalario && <p className="aviso">{avisoSalario}</p>}
             {vh > 0 && <small className="tenue">Valor hora ordinaria: {money(Math.round(vh))} (salario ÷ {jornadaSemanal(config, fecha) * 5} h).</small>}
           </section>
@@ -166,20 +188,20 @@ export default function Colilla() {
         </>
       )}
 
-      {paso === 'resultado' && cmp && <Resultado cmp={cmp} onVolver={() => setPaso('revisar')} />}
+      {paso === 'resultado' && cmp && <Resultado cmp={cmp} infoQ={infoQ} onVolver={() => setPaso('revisar')} />}
       {paso === 'subir' && error && <p className="error">{error}</p>}
     </div>
   )
 }
 
-function Resultado({ cmp, onVolver }) {
+function Resultado({ cmp, infoQ, onVolver }) {
   const [pregunta, setPregunta] = useState('')
   const [verDatos, setVerDatos] = useState(false)
   const [acepto, setAcepto] = useState(false)
   const [estado, setEstado] = useState('')
   const [respuesta, setRespuesta] = useState(null)
   const [error, setError] = useState('')
-  const datos = datosParaIA(cmp, pregunta)
+  const datos = datosParaIA(cmp, pregunta, infoQ ? `${nombreQuincena(infoQ.q)} (${ddmmaaaa(infoQ.rango.desde)} al ${ddmmaaaa(infoQ.rango.hasta)})` : null)
   const alertas = cmp.hallazgos.filter((h) => h.tipo === 'alerta')
 
   const pedirIA = async () => {
@@ -200,6 +222,7 @@ function Resultado({ cmp, onVolver }) {
 
   return (
     <>
+      {infoQ && <p className="aviso-suave">Colilla del <b>{ddmmaaaa(infoQ.fecha)}</b> · horas de la <b>{nombreQuincena(infoQ.q)}</b> ({ddmmaaaa(infoQ.rango.desde)} al {ddmmaaaa(infoQ.rango.hasta)})</p>}
       <section className={'tarjeta veredicto ' + (cmp.resumen.pagadoDeMenos > 0 ? 'con-alerta' : 'ok')}>
         {cmp.resumen.pagadoDeMenos > 0
           ? <><b>Posible pago de menos: {money(cmp.resumen.pagadoDeMenos)}</b><span>Hay {alertas.length} {alertas.length === 1 ? 'concepto' : 'conceptos'} por revisar.</span></>
@@ -232,6 +255,7 @@ function Resultado({ cmp, onVolver }) {
                 {f.esperado != null && <span>Ley <b>{money(f.esperado)}</b></span>}
                 {f.pctPagado != null && <span>{f.pctPagado} %{f.pctLegal != null ? ` (ley ${f.pctLegal} %)` : ''}</span>}
               </div>
+              {f.nota && <small className="tenue comp-nota">{f.nota}</small>}
               <span className="comp-estado">{f.estado === 'ok' ? '✓' : f.estado === 'menos' ? '▼' : f.estado === 'mas' ? '▲' : '·'}</span>
             </li>
           ))}
@@ -247,6 +271,7 @@ function Resultado({ cmp, onVolver }) {
       {cmp.horas?.length > 0 && (
         <section className="tarjeta">
           <h3>Horas Pagadas vs. Marcaciones</h3>
+          <p className="tenue">Horas que paga la colilla frente a las que suman sus marcaciones de {infoQ ? `la ${nombreQuincena(infoQ.q)}` : 'ese periodo'}. Si sus marcaciones suman más, puede faltar pago o la empresa puede usar otras fechas de corte.</p>
           <table className="tabla-recargos">
             <thead><tr><th>Tipo</th><th>Colilla</th><th>Marcaciones</th></tr></thead>
             <tbody>{cmp.horas.map((h) => <tr key={h.categoria} className={h.app - h.colilla >= 1 ? 'fila-alerta' : ''}><td>{h.nombre}</td><td>{h.colilla} h</td><td>{h.app} h</td></tr>)}</tbody>
