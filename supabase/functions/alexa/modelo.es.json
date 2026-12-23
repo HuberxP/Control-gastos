@@ -1,0 +1,21 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "mis finanzas",
+      "intents": [
+        { "name": "SaldoIntent", "slots": [], "samples": ["mi saldo", "cuál es mi saldo", "dime mi saldo", "cuánto dinero tengo", "cuánta plata tengo", "cómo está mi saldo", "el saldo total", "cuánto tengo disponible"] },
+        { "name": "CuentasIntent", "slots": [], "samples": ["el saldo por cuenta", "saldo de mis cuentas", "cuánto tengo en cada cuenta", "dime el saldo de cada cuenta", "cómo están mis cuentas", "el detalle de mis cuentas"] },
+        { "name": "AnalisisIntent", "slots": [], "samples": ["un análisis", "analiza mis finanzas", "haz un análisis", "un análisis nuevo", "un nuevo análisis", "pide un análisis a deepseek", "dame un resumen de mis finanzas", "quiero un análisis", "envía mis datos a deepseek"] },
+        { "name": "UltimoAnalisisIntent", "slots": [], "samples": ["mi último análisis", "el último análisis", "lee mi último análisis", "léeme el último análisis", "repite el análisis", "ya está listo el análisis"] },
+        { "name": "AMAZON.YesIntent", "samples": ["autorizo", "sí autorizo", "lo autorizo"] },
+        { "name": "AMAZON.NoIntent", "samples": ["no autorizo"] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] }
+      ],
+      "types": []
+    }
+  }
+}

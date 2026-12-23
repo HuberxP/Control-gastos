@@ -56,3 +56,21 @@ npx netlify dev              # frontend + función del asesor
 - La carpeta `functions/` tiene la función `/api/asesor` para Cloudflare; `netlify/functions/` la de Netlify. Ambas usan `server/asesor.js`.
 - Sin `404.html`, Cloudflare Pages sirve `index.html` en cualquier ruta (modo SPA).
 - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y, como secreto, `DEEPSEEK_API_KEY` (opcional `DEEPSEEK_MODEL`).
+
+## Alexa (skill privada, solo para el propietario)
+
+`supabase/functions/alexa/` responde por voz el saldo, el saldo por cuenta y un análisis de DeepSeek.
+
+- **Permiso:** cada análisis nuevo pregunta «¿Autoriza este envío?». Solo un «sí» envía datos, y lo enviado queda en `analisis_ia.datos_enviados`.
+- **Acceso:** exige la firma de Amazon, una solicitud reciente, el Skill ID y el usuario de Amazon del propietario. Sin los secretos configurados rechaza todo.
+- **Tiempo:** Alexa espera unos 8 segundos. Si DeepSeek tarda más, el análisis se guarda y se lee después.
+
+Para activarla:
+1. Aplicar `supabase/migrations/20261223_analisis_ia.sql`.
+2. Desplegar la función `alexa` con `verify_jwt = false` (Alexa no envía un token de Supabase).
+3. Definir los secretos en Supabase: `ALEXA_SKILL_ID`, `ALEXA_USER_ID` y `DEEPSEEK_API_KEY` (opcional `DEEPSEEK_MODEL`, por defecto `deepseek-flash`).
+   `ALEXA_USER_ID` aparece en los registros de la función la primera vez que se usa la skill.
+4. En la consola de Alexa: pegar `modelo.es.json` en *JSON Editor*, poner la URL `https://<proyecto>.supabase.co/functions/v1/alexa` como *Endpoint* HTTPS
+   (certificado: subdominio con certificado comodín), compilar y activar las pruebas en *Development*.
+
+Pruebas: `npm run test:alexa` y `supabase/pruebas/escenarios_analisis_ia.sql`.

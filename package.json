@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:laboral": "node scripts/probar-laboral.mjs",
-    "test:colilla": "node scripts/probar-colilla.mjs"
+    "test:colilla": "node scripts/probar-colilla.mjs",
+    "test:alexa": "node scripts/probar-alexa.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
