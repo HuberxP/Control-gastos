@@ -527,3 +527,14 @@ p.aviso.icono-texto { margin:0; display:flex; }
 .fila-presupuesto .barra { width:100%; height:10px; margin:0; } .fila-presupuesto .barra i { min-width:0; }
 input[type=range] { padding:0; border:0; background:none; min-height:36px; accent-color:var(--acento); }
 @media (max-width:760px) { .cifras-plan { gap:.4rem; } .cifras-plan > div { padding:.6rem .45rem; } }
+
+/* ---------- Cierre de Quincena ---------- */
+.cierre-nav { display:flex; align-items:center; justify-content:space-between; gap:.75rem; text-align:center; } .cierre-nav .btn-sec { width:42px; padding:0; flex:none; }
+.cifras-plan small { font-size:clamp(.66rem, 2.7vw, .8rem); }
+.tabla-cierre { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.tabla-cierre th, .tabla-cierre td { padding:.45rem 0; border-bottom:1px solid var(--borde); text-align:right; font-weight:400; white-space:nowrap; }
+.tabla-cierre th { color:var(--tenue); } .tabla-cierre th:first-child { text-align:left; white-space:normal; } .tabla-cierre thead th { font-size:.8rem; }
+.tabla-cierre td + td, .tabla-cierre thead th + th + th { padding-left:.75rem; }
+.tabla-cierre .total > * { font-weight:700; } .tabla-cierre .total th { color:var(--txt); }
+.cierre-cat .barra { margin-top:.25rem; } .cierre-cat .barra + .barra { height:5px; } .cierre-cat .fila-entre + .barra { margin-top:.3rem; }
+.solo-lector { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

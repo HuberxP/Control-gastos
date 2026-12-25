@@ -85,6 +85,7 @@ export const revisarTope = async (categoria_id, monto) =>
 
 // ---------- Plan de dinero (ahorro, comidas y libre hasta el próximo pago) ----------
 export const getPlan = async () => check(await supabase.rpc('plan_dinero'))
+export const getCierre = async (atras = null) => check(await supabase.rpc('cierre_quincena', { p_atras: atras }))
 export const getConfigPlan = async () => check(await supabase.from('ajustes').select('cuenta_ahorro_id,categoria_comida_id,ahorro_pct,colchon').eq('id', 1).single())
 export const guardarConfigPlan = async (c) => check(await supabase.from('ajustes').update(limpiar(c)).eq('id', 1).select('id').single())
 
