@@ -652,6 +652,71 @@
               "name": {
                 "value": "quiero agregar un ingreso"
               }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario para esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario de la próxima semana"
+              }
+            },
+            {
+              "name": {
+                "value": "a qué hora entro mañana"
+              }
+            },
+            {
+              "name": {
+                "value": "a qué hora salgo hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "a qué hora entro"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo entro a trabajar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo salgo del trabajo"
+              }
+            },
+            {
+              "name": {
+                "value": "qué turno tengo el lunes"
+              }
+            },
+            {
+              "name": {
+                "value": "trabajo el domingo"
+              }
+            },
+            {
+              "name": {
+                "value": "qué días descanso esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo descanso"
+              }
+            },
+            {
+              "name": {
+                "value": "qué horario tengo mañana"
+              }
             }
           ]
         },

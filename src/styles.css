@@ -466,3 +466,16 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
   .res-totales .tarjeta:last-child { grid-column:1 / -1; }
   .res-periodo { flex-wrap:wrap; gap:.4rem .8rem; }
 }
+
+/* Mi Horario */
+.proximo-turno { display:flex; flex-direction:column; gap:.2rem; } .proximo-turno > b { font-size:1.25rem; }
+.semana-titulo { display:flex; flex-direction:column; align-items:center; }
+.lista-horario { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.45rem; }
+.dia-horario { width:100%; min-height:56px; display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.6rem .8rem; background:var(--hundido); color:var(--txt); border:1px solid var(--borde); border-left:4px solid var(--borde2); border-radius:12px; font:inherit; text-align:left; cursor:pointer; }
+.dia-horario:hover { background:var(--hover); }
+.dia-horario.trabajo { border-left-color:var(--acento); } .dia-horario.libre { border-left-color:var(--pos); }
+.dia-horario.hoy { border-color:var(--acento); }
+.dia-nombre, .dia-hora { display:flex; flex-direction:column; gap:.1rem; } .dia-hora { align-items:flex-end; text-align:right; font-variant-numeric:tabular-nums; }
+.dias-aplicar { display:grid; grid-template-columns:repeat(7, 1fr); gap:.3rem; }
+.dias-aplicar button { min-height:44px; padding:0; border:1px solid var(--borde); border-radius:10px; background:var(--hundido); color:var(--tenue); font:inherit; font-size:.85rem; cursor:pointer; }
+.dias-aplicar .activo { border-color:var(--acento); background:#0c2a3d; color:var(--txt); font-weight:600; }

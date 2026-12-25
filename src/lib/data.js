@@ -162,3 +162,9 @@ export const guardarConfigLaboral = async (c) => {
   const { actualizado, ...resto } = c
   return check(await supabase.from('jornada_config').upsert({ ...resto, id: 1, actualizado: new Date().toISOString() }).select().single())
 }
+
+// ---------- Horario planeado (un registro por día) ----------
+export const getHorario = async (desde, hasta) =>
+  check(await supabase.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
+export const guardarHorario = async (dias) => check(await supabase.from('horario').upsert(dias, { onConflict: 'fecha' }).select('fecha'))
+export const borrarHorario = async (fechas) => check(await supabase.from('horario').delete().in('fecha', fechas))

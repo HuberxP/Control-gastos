@@ -74,6 +74,9 @@ export function interpretar(texto) {
   const hecho = !pregunta && numero(t) != null && es(/\b(gaste|pague|compre|me gaste|recibi|me pagaron|me entraron|me entro|me llegaron|me consignaron|gane)\b/)
   if (orden || hecho) return { tema: 'registrar', tipo: es(/\b(gasto|gaste|pague|pago|compr\w*)\b/) ? 'egreso' : 'ingreso' }
 
+  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|laboro|descanso|descansar|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
+    return { tema: 'horario', dato: es(/\b(entro|entrar)\b/) ? 'entrada' : es(/\b(salgo|salir)\b/) ? 'salida' : es(/\bdescans/) ? 'descanso' : null }
+
   if (es(/\b(ultimo|anterior|repite)\b.*\banalisis\b/)) return { tema: 'ultimo_analisis' }
   if (es(/\b(analisis|analiz\w*|consejos?|aconsej\w*|recomend\w*|recomiend\w*|deepseek|diagnostico)\b/)) return { tema: 'analisis' }
 
@@ -119,6 +122,68 @@ const GENERICAS = new Set(['del', 'las', 'los', 'para', 'con', 'por', 'cuenta', 
 const lista = (partes, max = 6) => (partes.length > max ? [...partes.slice(0, max), `y ${partes.length - max} más`] : partes).join('. ')
 const suma = (xs, f) => xs.reduce((s, x) => s + Number(f(x)), 0)
 const fechaVoz = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} de ${MESES_NOMBRE[m - 1]}` }
+
+// ---- Horario ----
+const DIAS_NOMBRE = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+const DIAS_VOZ = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+const mover = (f, n) => iso(new Date(Date.parse(`${f}T12:00:00Z`) + n * 864e5))
+const diaSemana = (f) => (new Date(`${f}T12:00:00Z`).getUTCDay() + 6) % 7 // 0 = lunes
+
+// null = no dijo cuándo.
+export function rangoHorario(texto, hoy) {
+  const t = normalizar(texto)
+  const uno = (f, nombre) => ({ desde: f, hasta: f, nombre })
+  const semana = (n, nombre) => { const l = mover(hoy, 7 * n - diaSemana(hoy)); return { desde: l, hasta: mover(l, 6), nombre } }
+  if (/pasado manana/.test(t)) return uno(mover(hoy, 2), 'pasado mañana')
+  if (/\bmanana\b/.test(t)) return uno(mover(hoy, 1), 'mañana')
+  if (/\bhoy\b/.test(t)) return uno(hoy, 'hoy')
+  if (/(proxima|siguiente|otra) semana|semana (que viene|entrante|siguiente|proxima)/.test(t)) return semana(1, 'la próxima semana')
+  if (/semana pasada/.test(t)) return semana(-1, 'la semana pasada')
+  const i = DIAS_NOMBRE.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t))
+  if (i >= 0) return uno(mover(hoy, (i - diaSemana(hoy) + 7) % 7), `el ${DIAS_VOZ[i]}`)
+  return /semana|horario/.test(t) ? semana(0, 'esta semana') : null
+}
+
+export function horaVoz(h) {
+  const [a, m] = h.split(':').map(Number)
+  const parte = a < 6 ? 'de la madrugada' : a < 12 ? 'de la mañana' : a === 12 ? 'del mediodía' : a < 19 ? 'de la tarde' : 'de la noche'
+  return `${((a + 11) % 12) + 1}${m ? ` y ${m}` : ''} ${parte}`
+}
+const conArticulo = (h) => `${/^1( |$)/.test(horaVoz(h)) ? 'la' : 'las'} ${horaVoz(h)}`
+const turnoVoz = (d) => (d.libre ? 'descanso' : `de ${horaVoz(d.entrada)} a ${horaVoz(d.salida)}`)
+
+async function responderHorario(q, texto, deps, v) {
+  const hoy = deps.hoy()
+  const r = rangoHorario(texto, hoy)
+  // "¿A qué hora entro?" sin decir el día: el próximo turno que todavía sirve para esa pregunta.
+  if (!r && q.dato !== 'descanso') {
+    const ahora = `${hoy} ${deps.hora()}`
+    const fin = (d) => `${d.salida <= d.entrada ? mover(d.fecha, 1) : d.fecha} ${d.salida}`
+    const d = (await deps.horario(mover(hoy, -1), mover(hoy, 14))).find((x) => !x.libre && (q.dato === 'entrada' ? `${x.fecha} ${x.entrada}` : fin(x)) > ahora)
+    if (!d) return `No ${v.tienes} turnos programados en los próximos días.`
+    const dia = d.fecha === hoy ? 'Hoy' : d.fecha === mover(hoy, 1) ? 'Mañana' : d.fecha < hoy ? 'En el turno de anoche' : `El ${DIAS_VOZ[diaSemana(d.fecha)]}`
+    return `${dia} ${v.entras} a ${conArticulo(d.entrada)} y ${v.sales} a ${conArticulo(d.salida)}.`
+  }
+  const { desde, hasta, nombre } = r ?? rangoHorario('semana', hoy)
+  const dias = await deps.horario(desde, hasta)
+  if (!dias.length) return `No ${v.tienes} horario guardado para ${nombre}.`
+  if (desde === hasta) {
+    const [d] = dias
+    return d.libre ? `${mayuscula(nombre)} ${v.tienes} descanso.` : `${mayuscula(nombre)} ${v.entras} a ${conArticulo(d.entrada)} y ${v.sales} a ${conArticulo(d.salida)}.`
+  }
+  if (q.dato === 'descanso') {
+    const libres = dias.filter((d) => d.libre).map((d) => DIAS_VOZ[diaSemana(d.fecha)])
+    return libres.length ? `${mayuscula(nombre)} ${v.descansas} ${libres.join(' y ')}.` : `${mayuscula(nombre)} no ${v.tienes} días de descanso guardados.`
+  }
+  // Junta días seguidos con el mismo turno: "de lunes a viernes, de 6 de la mañana a 2 de la tarde".
+  const grupos = []
+  for (const d of dias) {
+    const g = grupos.at(-1)
+    if (g && g.voz === turnoVoz(d) && mover(g.fin, 1) === d.fecha) { g.fin = d.fecha; g.n++ } else grupos.push({ voz: turnoVoz(d), ini: d.fecha, fin: d.fecha, n: 1 })
+  }
+  const nom = (f) => DIAS_VOZ[diaSemana(f)]
+  return `${mayuscula(nombre)}: ${grupos.map((g) => `${g.n === 1 ? nom(g.ini) : g.n === 2 ? `${nom(g.ini)} y ${nom(g.fin)}` : `de ${nom(g.ini)} a ${nom(g.fin)}`}, ${g.voz}`).join('. ')}.`
+}
 
 // Devuelve el texto de la respuesta. `v` trae las palabras del tono (te/le, tienes/tiene…).
 export async function responder(q, texto, deps, v, pesos) {
@@ -211,6 +276,8 @@ export async function responder(q, texto, deps, v, pesos) {
       const grupos = [...Map.groupBy(xs, (m) => nombres[m.categoria_id] ?? 'Sin categoría')].map(([n, ms]) => [n, suma(ms, (m) => m.monto)]).sort((a, b) => b[1] - a[1])
       return `${base} ${q.detalle ? 'Lo que más pesa' : 'Lo principal'}: ${grupos.slice(0, q.detalle ? 5 : 3).map(([n, x]) => `${n}, ${pesos(x)}`).join('. ')}.`
     }
+    case 'horario':
+      return responderHorario(q, texto, deps, v)
     case 'resumen': {
       const r = await deps.resumen()
       return `${v.saldo(pesos(r.saldo_total))} Este mes ${v.has} recibido ${pesos(r.mes.ingresos)} y gastado ${pesos(r.mes.egresos)}. ` +

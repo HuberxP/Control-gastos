@@ -1,6 +1,7 @@
 // Pruebas de la skill de Alexa con datos simulados: npm run test:alexa
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe } from '../src/lib/horario.js'
 import { interpretar, numero, periodo } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
@@ -11,6 +12,9 @@ const RESUMEN = {
   dias_saldo: 37, mes: { ingresos: 2000000, egresos: 700000 }, deudas: { me_deben: 80000, debo: 200000 },
   recurrentes: [{ nombre: 'Internet', tipo: 'egreso', monto: 300000 }, { nombre: 'Beca', tipo: 'ingreso', monto: 1 }],
 }
+
+const turno = (fecha, entrada, salida) => ({ fecha, libre: !entrada, entrada, salida })
+const HORARIO = [turno('2026-12-21', '06:00', '14:00'), turno('2026-12-22', '06:00', '14:00'), turno('2026-12-23', '06:00', '14:00'), turno('2026-12-24', '13:30', '21:00'), turno('2026-12-25'), turno('2026-12-26', '22:00', '06:00'), turno('2026-12-27')]
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
 function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false } = {}) {
@@ -26,7 +30,9 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
       cuentas: [{ id: 1, nombre: 'Banco A' }, { id: 2, nombre: 'Nu' }],
       categorias: [{ id: 10, nombre: 'Comidas', tipo: 'egreso' }, { id: 11, nombre: 'Ropa', tipo: 'egreso' }, { id: 20, nombre: 'Nómina', tipo: 'ingreso' }],
     }),
-    hoy: () => '2026-12-23',
+    hoy: () => '2026-12-23', // miércoles
+    hora: () => s.hora ?? '10:00',
+    horario: async (desde, hasta) => HORARIO.filter((d) => d.fecha >= desde && d.fecha <= hasta),
     deudas: async () => [
       { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '50000', estado: 'activa', fecha_limite: '2026-12-01' },
       { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '20000', estado: 'activa', fecha_limite: null },
@@ -266,6 +272,7 @@ const casos = {
       fijos: ['qué me falta por pagar', 'qué gastos fijos tengo', 'qué tengo que pagar este mes'],
       ultimos: ['mis últimos movimientos', 'cuál fue mi último gasto', 'qué fue lo último que compré'],
       resumen: ['dame un resumen', 'cómo voy', 'cómo están mis finanzas'],
+      horario: ['cuál es mi horario para esta semana', 'a qué hora entro mañana', 'cuándo salgo', 'qué turno tengo el lunes', 'trabajo el domingo', 'qué días descanso', 'a qué hora me toca mañana'],
       analisis: ['dame un consejo', 'analiza mis gastos'], ultimo_analisis: ['léeme el último análisis'],
       registrar: ['gasté veinte mil en comida', 'anótame un gasto de diez mil', 'me pagaron 500 mil', 'quiero agregar un ingreso'],
     }
@@ -302,6 +309,31 @@ const casos = {
     assert.match(await di('cuánto puedo gastar'), /1200000 pesos disponibles/)
     assert.match(await di('para cuántos días me alcanza'), /unos 37 días/)
     assert.equal(s.envios, 0)
+  },
+  'responde el horario': async () => {
+    const s = simular({ tono: 'cercano' })
+    const di = async (t) => voz(await s.preguntar(t))
+    assert.equal(await di('cuál es mi horario para esta semana'), 'Esta semana: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. viernes, descanso. sábado, de 10 de la noche a 6 de la mañana. domingo, descanso.')
+    assert.equal(await di('a qué hora entro mañana'), 'Mañana entras a la 1 y 30 de la tarde y sales a las 9 de la noche.')
+    assert.equal(await di('trabajo el domingo'), 'El domingo tienes descanso.')
+    assert.equal(await di('qué días descanso'), 'Esta semana descansas viernes y domingo.')
+    assert.match(await di('cuál es mi horario de la próxima semana'), /No tienes horario guardado para la próxima semana/)
+    assert.match(await di('a qué hora salgo'), /^Hoy entras a las 6 .* sales a las 2 de la tarde/)
+    assert.match(await di('a qué hora entro'), /^Mañana entras/) // el de hoy ya empezó
+    s.hora = '15:00'
+    assert.match(await di('cuándo salgo'), /^Mañana/)
+  },
+  'cálculos del horario en la app': () => {
+    assert.equal(lunesDe('2026-12-27'), '2026-12-21')
+    assert.deepEqual([semanaDe('2026-12-30')[0], semanaDe('2026-12-30')[6]], ['2026-12-28', '2027-01-03'])
+    assert.equal(minutosTurno(HORARIO[0]), 480)
+    assert.equal(minutosTurno(HORARIO[5]), 480)
+    assert.equal(cruzaMedianoche(HORARIO[5]), true)
+    assert.equal(minutosTurno(HORARIO[4]), 0)
+    assert.equal(moverHorario(HORARIO, 7)[6].fecha, '2027-01-03')
+    assert.equal(proximoTurno(HORARIO, '2026-12-23', '15:00').fecha, '2026-12-24')
+    assert.equal(proximoTurno(HORARIO, '2026-12-27', '05:00').fecha, '2026-12-26') // sigue en el turno de la noche
+    assert.equal(proximoTurno(HORARIO, '2026-12-27', '07:00'), null)
   },
   'pregunta libre: pedir consejo exige permiso y una frase suelta no lo da': async () => {
     const s = simular()

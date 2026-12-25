@@ -63,13 +63,13 @@ npx netlify dev              # frontend + función del asesor
 
 - **Permiso:** cada análisis nuevo pregunta «¿Autoriza este envío?». Solo un «sí» envía datos, y lo enviado queda en `analisis_ia.datos_enviados`.
 - **Acceso:** exige la firma de Amazon, una solicitud reciente, el Skill ID y el usuario de Amazon del propietario. Sin los secretos configurados rechaza todo.
-- **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos). No envía nada a ninguna IA.
+- **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos, horario). No envía nada a ninguna IA.
 - **Registrar:** «registra un gasto de 20 mil pesos en comidas con Nequi». Pregunta lo que falte, repite el movimiento y solo lo guarda (con fecha de hoy y `origen = 'alexa'`) si se confirma. No pide clave: cualquiera que use el Echo podría registrar.
 - **Tono:** usa el que se elige en la app (Ajustes → Perfil IA, `ajustes.tono_ia`): formal o cercano.
 - **Tiempo:** Alexa espera unos 8 segundos. Si DeepSeek tarda más, el análisis se guarda y se lee después.
 
 Para activarla:
-1. Aplicar `supabase/migrations/20261223_analisis_ia.sql`, `20261224_tono_ia.sql` y `20261224_origen_alexa.sql`.
+1. Aplicar `supabase/migrations/20261223_analisis_ia.sql`, `20261224_tono_ia.sql`, `20261224_origen_alexa.sql` y `20261224_horario.sql`.
 2. Desplegar la función `alexa` con `verify_jwt = false` (Alexa no envía un token de Supabase).
 3. Definir los secretos en Supabase: `ALEXA_SKILL_ID`, `ALEXA_USER_ID` y `DEEPSEEK_API_KEY` (opcional `DEEPSEEK_MODEL`, por defecto `deepseek-flash`).
    `ALEXA_USER_ID` aparece en los registros de la función la primera vez que se usa la skill.

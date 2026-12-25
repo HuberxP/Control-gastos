@@ -112,6 +112,10 @@ const deps = {
     return { cuentas: ok(cuentas), categorias: ok(categorias) }
   },
   hoy: () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }),
+  hora: () => new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' }),
+  horario: async (desde: string, hasta: string) =>
+    ok(await db.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
+      .map((d: Record<string, string>) => ({ ...d, entrada: d.entrada?.slice(0, 5), salida: d.salida?.slice(0, 5) })),
   deudas: async () => ok(await db.from('v_deudas').select('tercero,direccion,pendiente,estado,fecha_limite')),
   terceros: async () => ok(await db.from('terceros').select('nombre')),
   metas: async () => ok(await db.from('metas').select('nombre,objetivo,ahorrado,activa')),

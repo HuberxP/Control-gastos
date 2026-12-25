@@ -8,7 +8,8 @@
 //   tono(): 'formal' o 'cercano' (Ajustes → Perfil IA)
 //   catalogos(): { cuentas, categorias } activas
 //   deudas(), terceros(), metas(), movimientos(desde, hasta), ultimosMovimientos(tipo): lecturas para las preguntas libres
-//   hoy(): fecha de hoy en Colombia
+//   hoy(), hora(): fecha y hora ('HH:MM') en Colombia
+//   horario(desde, hasta): días planeados, por fecha
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
 //   esperar(ms), ahora()
@@ -29,10 +30,10 @@ const DATOS_ENVIADOS = (tus) =>
 const TEXTOS = {
   formal: {
     saludo: 'Hola.',
-    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos o metas. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
+    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas u horario de trabajo. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
     sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
-    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva',
+    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa',
     permiso: `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus')}. ¿Autoriza este envío?`,
     repetirPermiso: '¿Autoriza el envío a DeepSeek? Diga sí o no.',
     saldo: (total) => `Su saldo total es ${total}.`,
@@ -59,10 +60,10 @@ const TEXTOS = {
   },
   cercano: {
     saludo: '¡Quiubo!',
-    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata o cómo van tus metas. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
+    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata cómo van tus metas o tu horario de trabajo. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
-    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas',
+    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas',
     permiso: `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus')}. ¿Me autorizas a enviarlos?`,
     repetirPermiso: '¿Me autorizas a enviar los datos a DeepSeek? Dime sí o no.',
     saldo: (total) => `Mira, en total tienes ${total}.`,
