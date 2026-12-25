@@ -173,3 +173,8 @@ export const getHorario = async (desde, hasta) =>
   check(await supabase.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
 export const guardarHorario = async (dias) => check(await supabase.from('horario').upsert(dias, { onConflict: 'fecha' }).select('fecha'))
 export const borrarHorario = async (fechas) => check(await supabase.from('horario').delete().in('fecha', fechas))
+
+// ---------- PIN de Alexa ----------
+// La app solo sabe si hay un PIN: la base guarda su hash y no lo devuelve.
+export const tienePinAlexa = async () => check(await supabase.rpc('tiene_pin_alexa'))
+export const guardarPinAlexa = async (pin) => check(await supabase.rpc('guardar_pin_alexa', { p_pin: pin }))

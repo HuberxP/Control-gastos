@@ -116,6 +116,20 @@ const deps = {
   horario: async (desde: string, hasta: string) =>
     ok(await db.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
       .map((d: Record<string, string>) => ({ ...d, entrada: d.entrada?.slice(0, 5), salida: d.salida?.slice(0, 5) })),
+  // PGRST202: la función todavía no existe en la base (migración sin aplicar).
+  plan: async () => {
+    const { data, error } = await db.rpc('plan_dinero')
+    if (error?.code === 'PGRST202') return null
+    return ok({ data, error })
+  },
+  configLaboral: async () => ok(await db.from('jornada_config').select('*').maybeSingle()),
+  // Un día de margen antes, como la app, para los turnos que cruzan la medianoche.
+  marcaciones: async (desde: string, hasta: string) =>
+    ok(await db.from('marcaciones').select('entrada,salida')
+      .gte('entrada', new Date(Date.parse(`${desde}T00:00:00-05:00`) - 864e5).toISOString()).lte('entrada', `${hasta}T23:59:59-05:00`)),
+  // Si no se puede comprobar el PIN, la solicitud falla: nunca se responde sin él.
+  estadoPin: async () => ok(await db.rpc('estado_pin_alexa')),
+  verificarPin: async (pin: string) => ok(await db.rpc('verificar_pin_alexa', { p_pin: pin })),
   deudas: async () => ok(await db.from('v_deudas').select('tercero,direccion,pendiente,estado,fecha_limite')),
   terceros: async () => ok(await db.from('terceros').select('nombre')),
   metas: async () => ok(await db.from('metas').select('nombre,objetivo,ahorrado,activa')),

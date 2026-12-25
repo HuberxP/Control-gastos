@@ -10,12 +10,15 @@
 //   deudas(), terceros(), metas(), movimientos(desde, hasta), ultimosMovimientos(tipo): lecturas para las preguntas libres
 //   hoy(), hora(): fecha y hora ('HH:MM') en Colombia
 //   horario(desde, hasta): días planeados, por fecha
+//   plan(): resultado de plan_dinero(), o null si esa función no existe todavía
+//   configLaboral(), marcaciones(desde, hasta): para estimar la quincena
+//   estadoPin(): 'sin_pin', 'activo' o 'bloqueado'; verificarPin(pin): 'ok', 'mal' o 'bloqueado'
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
 //   esperar(ms), ahora()
 // }
 
-import { interpretar, mencionadas, numero, palabras, responder } from './preguntas.js'
+import { interpretar, mencionadas, numero, palabras, pinDictado, responder } from './preguntas.js'
 
 export const MESES = 3
 export const MAX_ENVIOS_DIA = 10
@@ -30,10 +33,10 @@ const DATOS_ENVIADOS = (tus) =>
 const TEXTOS = {
   formal: {
     saludo: 'Hola.',
-    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas u horario de trabajo. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
+    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
     sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
-    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa',
+    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa', trabajas: 'trabaja', Puedes: 'Puede',
     permiso: `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus')}. ¿Autoriza este envío?`,
     repetirPermiso: '¿Autoriza el envío a DeepSeek? Diga sí o no.',
     saldo: (total) => `Su saldo total es ${total}.`,
@@ -56,14 +59,18 @@ const TEXTOS = {
     confirmar: (mov) => `Voy a registrar ${mov}, con fecha de hoy. ¿Lo confirma?`,
     registrado: (mov) => `Listo, registré ${mov}.`,
     noRegistrado: 'De acuerdo, no registré nada.',
+    pedirPin: 'Para eso necesito su PIN de 4 dígitos. ¿Cuál es?',
+    pinNoEntendido: 'No le entendí el PIN. Dígalo número por número, por ejemplo: uno, dos, tres, cuatro.',
+    pinMal: 'Ese PIN no es correcto. Dígalo otra vez.',
+    pinBloqueado: 'El PIN está bloqueado por varios intentos fallidos. Espere 15 minutos o cámbielo en la aplicación.',
     falloRegistro: 'No pude guardar el movimiento. Revise en la aplicación antes de intentarlo de nuevo.',
   },
   cercano: {
     saludo: '¡Quiubo!',
-    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas o tu horario de trabajo. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
+    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
-    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas',
+    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas', trabajas: 'trabajas', Puedes: 'Puedes',
     permiso: `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus')}. ¿Me autorizas a enviarlos?`,
     repetirPermiso: '¿Me autorizas a enviar los datos a DeepSeek? Dime sí o no.',
     saldo: (total) => `Mira, en total tienes ${total}.`,
@@ -86,6 +93,10 @@ const TEXTOS = {
     confirmar: (mov) => `Voy a anotar ${mov}, con fecha de hoy. ¿Lo guardo?`,
     registrado: (mov) => `¡Listo! Ya quedó anotado ${mov}.`,
     noRegistrado: 'Dale, no anoté nada.',
+    pedirPin: 'Dale, pero primero dime tu PIN de 4 dígitos.',
+    pinNoEntendido: 'Uy, no te entendí el PIN. Dímelo número por número, por ejemplo: uno, dos, tres, cuatro.',
+    pinMal: 'Ese PIN no es. Dímelo otra vez.',
+    pinBloqueado: 'El PIN quedó bloqueado por varios intentos fallidos. Espera 15 minutos o cámbialo en la aplicación.',
     falloRegistro: 'Uy, qué pena, no pude guardarlo. Mira en la aplicación antes de intentarlo otra vez.',
   },
 }
@@ -284,14 +295,64 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   const q = interpretar(texto)
   if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
   if (q?.tema === 'analisis' || q?.tema === 'ultimo_analisis')
-    return atender({ ...cuerpo, request: { ...cuerpo.request, intent: { name: q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent' } } }, deps, inicio)
+    return conversar({ ...cuerpo, request: { ...cuerpo.request, intent: { name: q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent' } } }, deps, inicio)
   const dicho = q?.tema && (await responder(q, texto, deps, t, pesos))
   if (dicho) return contestar(dicho)
   if (atributos.paso === 'permiso') return preguntarPermiso(t)
   return respuesta(`${t.noEntendi} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
 }
 
+// ---- PIN ----
+// Lo que se puede hacer sin PIN: no dice cifras de dinero ni guarda nada.
+const SIN_PIN = ['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.HelpIntent', 'AMAZON.NoIntent', 'AMAZON.FallbackIntent']
+const textoDe = (intent) => intent.slots?.texto?.value ?? ''
+function esLibre(intent, atributos) {
+  if (atributos.paso) return false
+  if (SIN_PIN.includes(intent.name)) return true
+  return intent.name === 'PreguntaIntent' && ['horario', null, undefined].includes(interpretar(textoDe(intent))?.tema)
+}
+
+const pedirPin = (texto, pedido) => {
+  const r = respuesta(texto, { seguir: true, atributos: { paso: 'pin', pedido } })
+  r.response.directives = [{ type: 'Dialog.ElicitSlot', slotToElicit: 'pin', updatedIntent: { name: 'PinIntent', confirmationStatus: 'NONE', slots: { pin: { name: 'pin', confirmationStatus: 'NONE' } } } }]
+  return r
+}
+
+// Pide el PIN una vez por conversación y después atiende lo que se había preguntado.
 export async function atender(cuerpo, deps, inicio = deps.ahora()) {
+  const { request, session } = cuerpo
+  if (request.type !== 'IntentRequest') return conversar(cuerpo, deps, inicio)
+  const { pinOk, ...atributos } = session?.attributes ?? {}
+  const seguir = async (intent, attributes, verificado) => {
+    const r = await conversar({ ...cuerpo, request: { ...request, intent }, session: { ...session, attributes } }, deps, inicio)
+    return verificado && !r.response.shouldEndSession ? { ...r, sessionAttributes: { ...r.sessionAttributes, pinOk: true } } : r
+  }
+  // Fuera del paso del PIN, cuatro cifras sueltas son una respuesta cualquiera (por ejemplo, el monto de un gasto).
+  const intent = request.intent.name === 'PinIntent' && atributos.paso !== 'pin'
+    ? { name: 'PreguntaIntent', slots: { texto: { name: 'texto', value: request.intent.slots?.pin?.value } } } : request.intent
+  if (pinOk) return seguir(intent, atributos, true)
+
+  if (atributos.paso === 'pin') {
+    if (['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.NoIntent'].includes(intent.name)) return seguir(intent, {}, false)
+    const t = textos(await deps.tono())
+    const dicho = Object.values(intent.slots ?? {}).map((s) => s?.value).filter(Boolean).join(' ')
+    const pin = pinDictado(dicho)
+    if (!pin) return esLibre(intent, {}) && interpretar(dicho)?.tema ? seguir(intent, {}, false) : pedirPin(t.pinNoEntendido, atributos.pedido)
+    const estado = await deps.verificarPin(pin)
+    if (estado === 'ok') return seguir(atributos.pedido.intent, atributos.pedido.atributos, true)
+    return estado === 'bloqueado' ? respuesta(t.pinBloqueado) : pedirPin(t.pinMal, atributos.pedido)
+  }
+
+  if (esLibre(intent, atributos)) return seguir(intent, atributos, false)
+  const estado = await deps.estadoPin()
+  if (estado === 'sin_pin') return seguir(intent, atributos, false)
+  const t = textos(await deps.tono())
+  if (estado === 'bloqueado') return respuesta(t.pinBloqueado)
+  const slots = Object.fromEntries(Object.entries(intent.slots ?? {}).map(([k, { name, value, resolutions }]) => [k, { name, value, resolutions }]))
+  return pedirPin(t.pedirPin, { intent: { name: intent.name, slots }, atributos })
+}
+
+async function conversar(cuerpo, deps, inicio) {
   const { request, session } = cuerpo
   const atributos = session?.attributes ?? {}
   const hoy = new Date(deps.ahora()).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })

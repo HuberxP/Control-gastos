@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getCatalogos, guardarCuenta, guardarCategoria, getTonoIA, guardarTonoIA } from '../lib/data'
+import { getCatalogos, guardarCuenta, guardarCategoria, getTonoIA, guardarTonoIA, tienePinAlexa, guardarPinAlexa } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
@@ -8,7 +8,7 @@ import { useInstalar } from '../lib/instalar'
 import { supabase } from '../lib/supabase'
 import { BANCOS, BancoLogo, bancoPorId } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
-import { KeyRound, Landmark, Plus, Settings, Smartphone, Sparkles, Tags } from 'lucide-react'
+import { KeyRound, Landmark, Mic, Plus, Settings, Smartphone, Sparkles, Tags } from 'lucide-react'
 
 const SECCIONES = [
   ['cuentas', Landmark, 'Cuentas'],
@@ -36,7 +36,7 @@ export default function Ajustes() {
         {seccion === 'categorias' && <Categorias categorias={cat.data.categorias} recargar={cat.reload} />}
       </>}
       {seccion === 'perfil' && <><Tono /><Perfil /></>}
-      {seccion === 'app' && <><Instalar /><CambiarClave /></>}
+      {seccion === 'app' && <><PinAlexa /><Instalar /><CambiarClave /></>}
     </div>
   )
 }
@@ -235,6 +235,43 @@ function Instalar() {
         : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar Aplicación</button>
         : app.ios ? <p className="tenue">En iPhone: abra esta página en Safari, toque Compartir ⬆️ y luego "Agregar a Inicio".</p>
         : <p className="tenue">En Android: abra el menú ⋮ de Chrome y toque "Instalar Aplicación" o "Agregar a Pantalla Principal".</p>}
+    </section>
+  )
+}
+
+function PinAlexa() {
+  const activo = useAsync(tienePinAlexa)
+  const [pin, setPin] = useState('')
+  const [pin2, setPin2] = useState('')
+  const [msg, setMsg] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const aplicar = async (valor, ok) => {
+    setOcupado(true); setMsg(null)
+    try { await guardarPinAlexa(valor); setPin(''); setPin2(''); setMsg({ ok }); activo.reload() } catch (e) { setMsg({ error: e.message }) }
+    setOcupado(false)
+  }
+  const guardar = (e) => {
+    e.preventDefault()
+    if (pin !== pin2) return setMsg({ error: 'Los PIN no coinciden.' })
+    aplicar(pin, 'PIN guardado ✓')
+  }
+  const campo = (valor, cambiar, texto) => (
+    <input type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} title="4 dígitos" placeholder={texto} aria-label={texto} value={valor} onChange={(e) => cambiar(e.target.value.replace(/\D/g, ''))} required autoComplete="off" />
+  )
+  return (
+    <section className="tarjeta">
+      <h3 className="icono-texto"><Mic size={18} aria-hidden="true" /> PIN de Alexa</h3>
+      <p className="tenue">Alexa lo pide una vez por conversación antes de decir cifras de dinero o registrar movimientos. El horario de trabajo se consulta sin PIN. Tres intentos fallidos lo bloquean 15 minutos.</p>
+      {!activo.loading && !activo.error && <p>{activo.data ? <span className="pos">PIN activo ✓</span> : 'Sin PIN: cualquiera que use su Echo puede consultar.'}</p>}
+      <form className="sub-form" onSubmit={guardar} style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}>
+        {campo(pin, setPin, activo.data ? 'Nuevo PIN de 4 dígitos' : 'PIN de 4 dígitos')}
+        {campo(pin2, setPin2, 'Confirmar PIN')}
+        <button className="btn" disabled={ocupado}>Guardar PIN</button>
+        {activo.data && <button type="button" className="btn-sec" disabled={ocupado} onClick={() => aplicar(null, 'PIN eliminado. Alexa ya no lo pedirá.')}>Quitar PIN</button>}
+      </form>
+      <small className="tenue">Se dice en voz alta, así que no use el mismo PIN de su banco.</small>
+      {(msg?.error || activo.error) && <p className="error">{msg?.error || activo.error}</p>}
+      {msg?.ok && <p className="pos">{msg.ok}</p>}
     </section>
   )
 }
