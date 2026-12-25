@@ -169,6 +169,11 @@ const lista = (partes, max = 6) => (partes.length > max ? [...partes.slice(0, ma
 const suma = (xs, f) => xs.reduce((s, x) => s + Number(f(x)), 0)
 export const fechaVoz = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} de ${MESES_NOMBRE[m - 1]}` }
 
+// "en Juegos, desde Nequi", "con Ana, a Nu" (deudas) o "de Nequi a Nu" (transferencias).
+const detalleMov = (m) => m.tipo === 'transferencia'
+  ? ` de ${m.cuenta} a ${m.cuenta_destino}`
+  : `${m.categoria ? ` en ${m.categoria}` : ''}${m.tercero ? ` con ${m.tercero}` : ''}${m.cuenta ? `, ${m.tipo === 'egreso' ? 'desde' : 'a'} ${m.cuenta}` : ''}`
+
 // ---- Horario ----
 const DIAS_NOMBRE = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
 const DIAS_VOZ = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
@@ -407,9 +412,14 @@ export async function responder(q, texto, deps, v, pesos) {
       return `${v.Te} faltan ${pesos(fijos_pendientes)} en gastos fijos este mes. ${lista(xs.map((r) => `${r.nombre}: ${pesos(r.monto)}`))}.`
     }
     case 'ultimos': {
-      const xs = (await deps.ultimosMovimientos(q.tipo)).slice(0, 5)
-      if (!xs.length) return 'No hay movimientos registrados.'
-      return `${lista(xs.map((m) => `${fechaVoz(m.fecha)}, ${{ egreso: 'gasto', ingreso: 'ingreso', transferencia: 'transferencia' }[m.tipo]} de ${pesos(m.monto)}${m.categoria ? ` en ${m.categoria}` : ''}`))}.`
+      const t = normalizar(texto)
+      // "Los de ayer", "los de esta semana" o "los de diciembre": solo ese periodo.
+      const p = /\b(hoy|ayer|semana|mes|ano)\b/.test(t) || MESES_NOMBRE.some((n) => t.includes(n)) ? periodo(texto, deps.hoy()) : null
+      const pedidos = numero(t.replace(/\b(hoy|ayer)\b.*/, ''))
+      const cuantos = pedidos ? Math.min(pedidos, 10) : /\bultim[oa] (movimiento|gasto|ingreso|compra|pago|transaccion|que)\b/.test(t) ? 1 : 5
+      const xs = await deps.ultimosMovimientos(q.tipo, cuantos, p)
+      if (!xs.length) return p ? `No hay movimientos registrados ${/^(hoy|ayer|en )/.test(p.nombre) ? p.nombre : `en ${p.nombre}`}.` : 'No hay movimientos registrados.'
+      return `${lista(xs.map((m) => `${fechaVoz(m.fecha)}, ${{ egreso: 'gasto', ingreso: 'ingreso', transferencia: 'transferencia' }[m.tipo]} de ${pesos(m.monto)}${detalleMov(m)}`), 10)}.`
     }
     case 'totales':
     case 'balance': {

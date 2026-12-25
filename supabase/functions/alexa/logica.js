@@ -7,7 +7,7 @@
 //   pendiente(), ultimo(), leer(id), enviadosHoy(): consultas a la tabla analisis_ia
 //   tono(): 'formal' o 'cercano' (Ajustes → Perfil IA)
 //   catalogos(): { cuentas, categorias } activas
-//   deudas(), terceros(), metas(), movimientos(desde, hasta), ultimosMovimientos(tipo): lecturas para las preguntas libres
+//   deudas(), terceros(), metas(), movimientos(desde, hasta), ultimosMovimientos(tipo, cuantos, rango): lecturas para las preguntas libres
 //   hoy(), hora(): fecha y hora ('HH:MM') en Colombia
 //   horario(desde, hasta): días planeados, por fecha
 //   plan(): resultado de plan_dinero(), o null si esa función no existe todavía
@@ -22,6 +22,7 @@
 // }
 
 import { conDeuda, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, montoNuevo, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
+import { separarRegano } from './regano.js'
 
 export const MESES = 3
 export const MAX_ENVIOS_DIA = 10
@@ -228,7 +229,8 @@ function leerAnalisis(a, hoy) {
   const [, mes, dia] = fecha.split('-').map(Number)
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
   const cuando = fecha === hoy ? 'Análisis de hoy.' : `Análisis del ${dia} de ${MES[mes - 1]}.`
-  return respuesta(`${cuando} ${paraVoz(a.resumen)}`)
+  // Los análisis hechos en la app son más largos: se acorta el análisis, nunca el regaño del final.
+  return respuesta([cuando, ...separarRegano(a.resumen).map((x) => paraVoz(x))].filter(Boolean).join(' '))
 }
 
 // Espera el resultado sin pasarse del tiempo de Alexa. Si no alcanza, ofrece volver a intentar.

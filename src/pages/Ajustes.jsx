@@ -175,7 +175,7 @@ function FormCategoria({ inicial, onClose, onSaved }) {
 // ---------------- Perfil IA ----------------
 const TONOS = [
   ['formal', 'Formal', 'Su saldo va bien. Le recomiendo reducir los gastos en restaurantes.'],
-  ['cercano', 'Cercano', 'Quiubo, vas bien de plata. Pero ojo con los restaurantes, por ahí se te está yendo.'],
+  ['cercano', 'Cercano', 'Quiubo, vas bien de plata. Pero ojo con los restaurantes, por ahí se te está yendo. Regaño: deja la sinvergüencería con los domicilios.'],
 ]
 
 function Tono() {
@@ -193,7 +193,7 @@ function Tono() {
     <section className="tarjeta stack">
       <div>
         <h3>Tono de la IA</h3>
-        <p className="tenue">Cómo le hablan el Asesor IA, el análisis de la colilla y Alexa. Se guarda en su cuenta y aplica en todos sus dispositivos.</p>
+        <p className="tenue">Cómo le hablan el Asesor IA, el análisis de la colilla y Alexa. En tono cercano, el análisis termina con un regaño que incluye insultos moderados. Se guarda en su cuenta y aplica en todos sus dispositivos.</p>
       </div>
       {actual.loading ? <p>Cargando…</p> : (
         <div className="segmentado" role="group" aria-label="Tono de la IA">

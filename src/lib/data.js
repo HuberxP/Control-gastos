@@ -80,6 +80,13 @@ export const getTonoIA = async () => check(await supabase.from('ajustes').select
 export const guardarTonoIA = async (tono_ia) =>
   check(await supabase.from('ajustes').update({ tono_ia }).eq('id', 1).select('tono_ia').single()).tono_ia
 
+// Análisis de DeepSeek guardados (de la app y de Alexa). Leerlos no envía datos a nadie.
+export const getUltimoAnalisis = async () =>
+  check(await supabase.from('analisis_ia').select('id,creado,origen,resumen').eq('estado', 'listo').order('creado', { ascending: false }).limit(1).maybeSingle())
+
+export const guardarAnalisis = async ({ datos, resumen, modelo }) =>
+  check(await supabase.rpc('guardar_analisis_web', { p_datos: datos, p_resumen: resumen, p_modelo: modelo ?? null }))
+
 export const revisarTope = async (categoria_id, monto) =>
   check(await supabase.rpc('revisar_tope', { p_categoria_id: categoria_id, p_monto: monto }))
 

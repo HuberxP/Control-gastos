@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe } from '../src/lib/horario.js'
 import { diceTotal, interpretar, montoNuevo, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
+import { separarRegano } from '../supabase/functions/alexa/regano.js'
 
 const RESUMEN = {
   hoy: '2026-12-23', saldo_total: 1500000, fijos_pendientes: 300000, saldo_libre: 1200000, gasto_diario: 40000,
@@ -65,7 +66,9 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
     metas: async () => [{ nombre: 'Viaje', objetivo: 1000000, ahorrado: 400000, activa: true }, { nombre: 'Vieja', objetivo: 1, ahorrado: 0, activa: false }],
     movimientos: async (desde, hasta) => { s.rango = [desde, hasta]; return [
       { tipo: 'egreso', monto: 30000, categoria_id: 10 }, { tipo: 'egreso', monto: 50000, categoria_id: 11 }, { tipo: 'egreso', monto: 5000, categoria_id: null }, { tipo: 'ingreso', monto: 900000, categoria_id: 20 }] },
-    ultimosMovimientos: async (tipo) => [{ fecha: '2026-12-22', tipo: 'egreso', monto: 30000, categoria: 'Comidas' }].filter((m) => !tipo || m.tipo === tipo),
+    ultimosMovimientos: async (tipo, cuantos, rango) => { s.ultimos = [tipo, cuantos, rango && [rango.desde, rango.hasta]]; return [
+      { fecha: '2026-12-22', tipo: 'egreso', monto: 30000, categoria: 'Comidas', cuenta: 'Nu' }, { fecha: '2026-12-21', tipo: 'ingreso', monto: 5000, tercero: 'Ana', cuenta: 'Nu' },
+      { fecha: '2026-12-20', tipo: 'transferencia', monto: 100, cuenta: 'Nu', cuenta_destino: 'Banco A' }].filter((m) => !tipo || m.tipo === tipo).slice(0, cuantos) },
     registrar: async (m) => { if (fallaRegistro) throw new Error('simulado'); s.guardados.push(m) },
     resumen: async () => RESUMEN,
     datosIA: async () => ({ saldo_total: 1 }),
@@ -146,6 +149,26 @@ const casos = {
   'último análisis con fecha, en hora de Colombia': async () => {
     const s = simular({ filas: [{ id: 1, creado: '2026-12-21T03:00:00Z', estado: 'listo', resumen: 'Todo bien.' }] })
     assert.equal(voz(await s.pedir('UltimoAnalisisIntent')), 'Análisis del 20 de diciembre. Todo bien.')
+  },
+  'el análisis largo se acorta sin perder el regaño': async () => {
+    const s = simular({ filas: [{ id: 1, creado: '2026-12-21T03:00:00Z', estado: 'listo', resumen: `## Diagnóstico\n${'Una frase corta. '.repeat(200)}\n\n**Regaño:** deja esa pendejada.` }] })
+    const t = voz(await s.pedir('UltimoAnalisisIntent'))
+    assert.match(t, /^Análisis del 20 de diciembre\. Diagnóstico\. Una frase/)
+    assert.match(t, /corta\. Regaño: deja esa pendejada\.$/)
+    assert.ok(t.length < 1400)
+    assert.deepEqual(separarRegano('Todo bien.'), ['Todo bien.', ''])
+  },
+  'últimos movimientos: cuántos, de qué tipo y de cuándo': async () => {
+    const s = simular()
+    assert.match(voz(await s.preguntar('dime los últimos movimientos')), /^22 de diciembre, gasto de 30000 pesos en Comidas, desde Nu\. 21 de diciembre, ingreso de 5000 pesos con Ana, a Nu\. 20 de diciembre, transferencia de 100 pesos de Nu a Banco A\.$/)
+    for (const [t, esperado] of [
+      ['mis últimos movimientos', [null, 5, null]], ['los últimos tres movimientos', [null, 3, null]], ['los últimos cincuenta gastos', ['egreso', 10, null]],
+      ['cuál fue mi último gasto', ['egreso', 1, null]], ['mis últimos gastos', ['egreso', 5, null]], ['los últimos ingresos', ['ingreso', 5, null]],
+      ['qué movimientos hubo hoy', [null, 5, ['2026-12-23', '2026-12-23']]], ['los movimientos de ayer', [null, 5, ['2026-12-22', '2026-12-22']]],
+      ['movimientos de esta semana', [null, 5, ['2026-12-21', '2026-12-23']]],
+    ]) { await s.preguntar(t); assert.deepEqual(s.ultimos, esperado, t) }
+    s.deps.ultimosMovimientos = async () => []
+    assert.equal(voz(await s.preguntar('los movimientos de ayer')), 'No hay movimientos registrados ayer.')
   },
   'sin análisis guardados': async () => assert.match(voz(await simular().pedir('UltimoAnalisisIntent')), /Todavía no tiene/),
   'autorización: solo skill, usuario y hora correctos': () => {

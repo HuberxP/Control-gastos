@@ -1147,6 +1147,41 @@
               "name": {
                 "value": "cuánto debo en total"
               }
+            },
+            {
+              "name": {
+                "value": "los últimos movimientos"
+              }
+            },
+            {
+              "name": {
+                "value": "dime los últimos movimientos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles fueron los últimos tres movimientos"
+              }
+            },
+            {
+              "name": {
+                "value": "qué movimientos hubo hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "los movimientos de ayer"
+              }
+            },
+            {
+              "name": {
+                "value": "mis últimos gastos"
+              }
+            },
+            {
+              "name": {
+                "value": "los últimos ingresos"
+              }
             }
           ]
         },

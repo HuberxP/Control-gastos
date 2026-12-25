@@ -73,6 +73,8 @@ npx netlify dev              # frontend + función del asesor
 - **Acceso:** exige la firma de Amazon, una solicitud reciente, el Skill ID y el usuario de Amazon del propietario. Sin los secretos configurados rechaza todo.
 - **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos, horario). No envía nada a ninguna IA.
 - **Deudas:** si nombra a la persona («¿cuánto le debo a Juan?») responde directo; con «¿cuánto debo?» o «¿cuánto me deben?» pregunta si quiere el total o una sola persona y dice los nombres. Esos nombres se le pasan a Alexa durante la conversación (`Dialog.UpdateDynamicEntities`) para que los reconozca.
+- **Últimos movimientos:** «los últimos tres movimientos», «mis últimos gastos», «los movimientos de ayer». Dice fecha, monto, categoría y cuenta; 5 si no se pide otra cantidad y máximo 10.
+- **Análisis guardado:** queda en `analisis_ia`, venga de Alexa o de la app. Alexa lo relee con «mi último análisis» y la app lo muestra en Asesor IA, sin enviar datos otra vez. En tono cercano termina con un regaño (`regano.js`).
 - **Registrar:** «registra un gasto de 20 mil pesos en comidas con Nequi». Pregunta lo que falte, repite el movimiento y solo lo guarda (con fecha de hoy y `origen = 'alexa'`) si se confirma. Sin PIN configurado, cualquiera que use el Echo podría registrar.
 - **Ahorro:** «¿cuánto puedo ahorrar?», «¿cuánto puedo gastar en comidas?», «¿cuánto me queda libre?». Lee `plan_dinero()`, igual que la app; solo recomienda. Si esa función no está en la base, lo dice y «libre» usa el cálculo anterior.
 - **Conversación:** el nombre de invocación es «kaede». Saluda corto; enumera las consultas solo con «no recuerdo» o «ayuda». Si se pide el horario sin decir la semana, pregunta cuál. «No», «ya» o «gracias» cierran.
@@ -84,7 +86,7 @@ npx netlify dev              # frontend + función del asesor
 - **Tiempo:** Alexa espera unos 8 segundos. Si DeepSeek tarda más, el análisis se guarda y se lee después.
 
 Para activarla:
-1. Aplicar `supabase/migrations/20261223_analisis_ia.sql`, `20261224_tono_ia.sql`, `20261224_origen_alexa.sql`, `20261224_horario.sql` y `20261225_pin_alexa.sql`.
+1. Aplicar `supabase/migrations/20261223_analisis_ia.sql`, `20261224_tono_ia.sql`, `20261224_origen_alexa.sql`, `20261224_horario.sql` `20261225_pin_alexa.sql` y `20261225_guardar_analisis_web.sql`.
 2. Desplegar la función `alexa` con `verify_jwt = false` (Alexa no envía un token de Supabase).
 3. Definir los secretos en Supabase: `ALEXA_SKILL_ID`, `ALEXA_USER_ID` y `DEEPSEEK_API_KEY` (opcional `DEEPSEEK_MODEL`, por defecto `deepseek-flash`).
    `ALEXA_USER_ID` aparece en los registros de la función la primera vez que se usa la skill.
