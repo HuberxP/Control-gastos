@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, Navigate, Link, useLocation } from 'react-router-dom'
 import { useInstalar } from './lib/instalar'
 import { supabase } from './lib/supabase'
+import { CalendarDays, ChartColumn, Clock, Download, Handshake, House, LogOut, Menu, Plus, ReceiptText, Settings, Sparkles, Target, X } from 'lucide-react'
 import Login from './pages/Login'
 const Resumen = lazy(() => import('./pages/Resumen'))
 const Movimientos = lazy(() => import('./pages/Movimientos'))
@@ -14,16 +15,21 @@ const Jornada = lazy(() => import('./pages/Jornada'))
 const Colilla = lazy(() => import('./pages/Colilla'))
 const Horario = lazy(() => import('./pages/Horario'))
 
-// [ruta, etiqueta, ícono, visible en la barra inferior del celular]
+// Menú por grupos: [título, [ruta, etiqueta, ícono][]]
 const NAV = [
-  ['/', 'Inicio', '🏠', true],
-  ['/movimientos', 'Movimientos', '📒', true],
-  ['/deudas', 'Deudas', '🤝', true],
-  ['/planificacion', 'Planificación', '🎯', true],
-  ['/jornada', 'Jornada Laboral', '⏱️', false],
-  ['/analisis', 'Análisis', '📊', false],
-  ['/asesor', 'Asesor IA', '✨', false],
-  ['/ajustes', 'Ajustes', '⚙️', false],
+  ['Finanzas', [
+    ['/', 'Inicio', House],
+    ['/movimientos', 'Movimientos', ReceiptText],
+    ['/deudas', 'Deudas', Handshake],
+    ['/planificacion', 'Planificación', Target],
+    ['/analisis', 'Análisis', ChartColumn],
+    ['/asesor', 'Asesor IA', Sparkles],
+  ]],
+  ['Trabajo', [
+    ['/jornada', 'Jornada Laboral', Clock],
+    ['/horario', 'Mi Horario', CalendarDays],
+  ]],
+  ['General', [['/ajustes', 'Ajustes', Settings]]],
 ]
 
 export default function App() {
@@ -34,8 +40,16 @@ export default function App() {
     const g = localStorage.getItem('cg_nav_plegado')
     return g === null ? window.innerWidth < 1000 : g === '1'
   })
-  const [mas, setMas] = useState(false)
-  useEffect(() => setMas(false), [pathname])
+  // En el celular el menú es un panel que se abre desde la izquierda.
+  const [abierto, setAbierto] = useState(false)
+  useEffect(() => setAbierto(false), [pathname])
+  useEffect(() => {
+    if (!abierto) return
+    const tecla = (e) => e.key === 'Escape' && setAbierto(false)
+    document.addEventListener('keydown', tecla)
+    document.body.classList.add('sin-scroll')
+    return () => { document.removeEventListener('keydown', tecla); document.body.classList.remove('sin-scroll') }
+  }, [abierto])
   const alternarNav = () => setPlegado((p) => { localStorage.setItem('cg_nav_plegado', p ? '0' : '1'); return !p })
 
   useEffect(() => {
@@ -50,38 +64,34 @@ export default function App() {
   return (
     <div className={'app' + (plegado ? ' nav-plegado' : '')}>
       <header className="barra-superior">
+        <button className="nav-toggle" onClick={() => setAbierto(true)} aria-label="Abrir Menú" aria-expanded={abierto} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
         <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
       </header>
-      <nav className="nav">
+      {abierto && <div className="nav-fondo" onClick={() => setAbierto(false)} />}
+      <nav id="menu" className={'nav' + (abierto ? ' abierto' : '')} aria-label="Menú principal">
         <div className="nav-cabecera">
-          <button className="nav-toggle" onClick={alternarNav} aria-label="Menú" title={plegado ? 'Expandir Menú' : 'Contraer Menú'}>☰</button>
+          <button className="nav-toggle solo-escritorio" onClick={alternarNav} aria-label="Menú" title={plegado ? 'Expandir Menú' : 'Contraer Menú'}><Menu size={20} aria-hidden="true" /></button>
           <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
+          <button className="nav-toggle solo-movil nav-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar Menú"><X size={20} aria-hidden="true" /></button>
         </div>
-        {NAV.map(([to, label, icon, movil]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={'nav-link' + (movil ? '' : ' solo-escritorio-nav')} title={label}>
-            <span className="nav-icon">{icon}</span>
-            <span className="nav-label">{label}</span>
-          </NavLink>
-        ))}
-        <button className={'nav-link nav-mas' + (NAV.some(([to, , , m]) => !m && pathname === to) ? ' active' : '')} onClick={() => setMas(!mas)}>
-          <span className="nav-icon">☰</span><span className="nav-label">Más</span>
-        </button>
-        {disponible && <button className="btn-sec instalar-nav" onClick={instalar}>📲 Instalar App</button>}
-        <button className="btn-link salir" title="Cerrar Sesión" onClick={() => supabase.auth.signOut()}><span className="salir-icono">🚪</span><span className="salir-texto">Cerrar Sesión</span></button>
-      </nav>
-      {mas && (
-        <div className="modal-fondo" onClick={() => setMas(false)}>
-          <div className="tarjeta modal menu-mas" onClick={(e) => e.stopPropagation()}>
-            {NAV.filter(([, , , m]) => !m).map(([to, label, icon]) => (
-              <NavLink key={to} to={to} className="menu-item"><span>{icon}</span>{label}</NavLink>
+        {NAV.map(([grupo, enlaces]) => (
+          <div key={grupo} className="nav-grupo">
+            <span className="nav-titulo">{grupo}</span>
+            {enlaces.map(([to, label, Icono]) => (
+              <NavLink key={to} to={to} end={to === '/'} className="nav-link" title={label} onClick={() => setAbierto(false)}>
+                <Icono size={20} aria-hidden="true" />
+                <span className="nav-label">{label}</span>
+              </NavLink>
             ))}
-            {disponible && <button className="menu-item" onClick={instalar}><span>📲</span>Instalar App</button>}
-            <button className="menu-item neg" onClick={() => supabase.auth.signOut()}><span>🚪</span>Cerrar Sesión</button>
           </div>
+        ))}
+        <div className="nav-pie">
+          {disponible && <button className="nav-link" title="Instalar App" onClick={instalar}><Download size={20} aria-hidden="true" /><span className="nav-label">Instalar App</span></button>}
+          <button className="nav-link salir" title="Cerrar Sesión" onClick={() => supabase.auth.signOut()}><LogOut size={20} aria-hidden="true" /><span className="nav-label">Cerrar Sesión</span></button>
         </div>
-      )}
+      </nav>
       {['/', '/movimientos', '/deudas'].includes(pathname) && (
-        <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento">+</Link>
+        <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento"><Plus size={28} aria-hidden="true" /></Link>
       )}
       <main className="contenido">
         <Suspense fallback={<p>Cargando…</p>}>
@@ -95,7 +105,8 @@ export default function App() {
           <Route path="/planificacion" element={<Planificacion />} />
           <Route path="/jornada" element={<Jornada />} />
           <Route path="/jornada/colilla" element={<Colilla />} />
-          <Route path="/jornada/horario" element={<Horario />} />
+          <Route path="/horario" element={<Horario />} />
+          <Route path="/jornada/horario" element={<Navigate to="/horario" replace />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         </Suspense>

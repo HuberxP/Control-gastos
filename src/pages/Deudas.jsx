@@ -4,6 +4,7 @@ import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { ESTADO_DEUDA, cap } from '../lib/etiquetas'
 import InputMonto from '../lib/InputMonto'
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, Plus } from 'lucide-react'
 
 // Deudas y préstamos. Una deuda "pausada" es la que pagas cuando puedas:
 // no cuenta en los totales activos ni genera alertas de vencimiento.
@@ -42,7 +43,7 @@ export default function Deudas() {
               </div>
               <div className="deuda-monto">
                 <b>{money(d.pendiente)}</b>
-                <span className="deuda-flecha" aria-hidden="true">▾</span>
+                <ChevronDown size={18} className="deuda-flecha" aria-hidden="true" />
               </div>
             </button>
             <div className="barra"><div style={{ width: pct + '%', background: '#22c55e' }} /></div>
@@ -76,15 +77,15 @@ export default function Deudas() {
         <h2>Deudas y Préstamos</h2>
         <div className="fila">
           <label className="check"><input type="checkbox" checked={verSaldadas} onChange={(e) => setVerSaldadas(e.target.checked)} /> Mostrar Saldadas</label>
-          <button className="btn" onClick={() => setForm({ direccion: pestana, estado: 'activa', fecha: hoyCO(), monto_base: '' })}>+ Nueva Deuda</button>
+          <button className="btn" onClick={() => setForm({ direccion: pestana, estado: 'activa', fecha: hoyCO(), monto_base: '' })}><Plus size={18} aria-hidden="true" /> Nueva Deuda</button>
         </div>
       </header>
       <div className="pestanas">
         <button className={pestana === 'me_deben' ? 'activo' : ''} onClick={() => setPestana('me_deben')}>
-          <span>💚 Por Cobrar</span><b className="pos">{money(grupo('me_deben').filter((x) => x.estado !== 'saldada').reduce((s, x) => s + Number(x.pendiente), 0))}</b>
+          <span className="icono-texto"><ArrowDownLeft size={18} aria-hidden="true" /> Por Cobrar</span><b className="pos">{money(grupo('me_deben').filter((x) => x.estado !== 'saldada').reduce((s, x) => s + Number(x.pendiente), 0))}</b>
         </button>
         <button className={pestana === 'debo' ? 'activo' : ''} onClick={() => setPestana('debo')}>
-          <span>🧾 Por Pagar</span><b className="neg">{money(grupo('debo').filter((x) => x.estado !== 'saldada').reduce((s, x) => s + Number(x.pendiente), 0))}</b>
+          <span className="icono-texto"><ArrowUpRight size={18} aria-hidden="true" /> Por Pagar</span><b className="neg">{money(grupo('debo').filter((x) => x.estado !== 'saldada').reduce((s, x) => s + Number(x.pendiente), 0))}</b>
         </button>
       </div>
       {pestana === 'me_deben' ? <Bloque items={grupo('me_deben')} /> : <Bloque items={grupo('debo')} />}

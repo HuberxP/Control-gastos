@@ -6,6 +6,7 @@ import FormMovimiento from './FormMovimiento'
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO, rangoMes } from '../lib/format'
 import { TIPO_MOV, cap } from '../lib/etiquetas'
+import { Download, Plus, SlidersHorizontal } from 'lucide-react'
 
 const vacio = () => ({ tipo: 'egreso', fecha: hoyCO(), monto: '', cuenta_id: '', cuenta_destino_id: '', categoria_id: '', tercero_id: '', lugar: '', descripcion: '' })
 
@@ -40,8 +41,8 @@ export default function Movimientos() {
       <header className="fila-entre">
         <h2>Movimientos</h2>
         <div className="fila">
-          <button className="btn-sec solo-movil" onClick={() => setVerFiltros(!verFiltros)}>Filtros</button>
-          <button className="btn solo-escritorio" onClick={() => setEditando(vacio())}>+ Nuevo Movimiento</button>
+          <button className="btn-sec solo-movil" onClick={() => setVerFiltros(!verFiltros)}><SlidersHorizontal size={18} aria-hidden="true" /> Filtros</button>
+          <button className="btn solo-escritorio" onClick={() => setEditando(vacio())}><Plus size={18} aria-hidden="true" /> Nuevo Movimiento</button>
         </div>
       </header>
 
@@ -75,7 +76,7 @@ export default function Movimientos() {
         <label className="filtro-buscar">Buscar<input placeholder="Descripción o persona" value={filtros.texto} onChange={(e) => setFiltros({ ...filtros, texto: e.target.value })} /></label>
         <div className="fila filtro-acciones">
           {hayFiltros && <button className="btn-sec" onClick={() => setFiltros({ tipo: '', categoria_id: '', cuenta_id: '', texto: '' })}>Limpiar Filtros</button>}
-          <button className="btn-sec" disabled={!movs.data?.length} onClick={() => exportarCSV(movs.data, `movimientos-${periodo === 'mes' ? mes : periodo === 'anio' ? anio : 'todo'}.csv`)}>⬇️ Exportar a Excel (CSV)</button>
+          <button className="btn-sec" disabled={!movs.data?.length} onClick={() => exportarCSV(movs.data, `movimientos-${periodo === 'mes' ? mes : periodo === 'anio' ? anio : 'todo'}.csv`)}><Download size={18} aria-hidden="true" /> Exportar a Excel (CSV)</button>
         </div>
       </div>
 

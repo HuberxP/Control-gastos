@@ -5,6 +5,7 @@ import { useAsync } from '../lib/useAsync'
 import { money, COLORES, fechaLarga } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
 import { BancoLogo } from '../lib/bancos'
+import { Plus } from 'lucide-react'
 
 // Panel principal: usa la función SQL resumen() que ya existe en Supabase,
 // así el cálculo pesado vive en la base de datos (una sola consulta).
@@ -20,7 +21,7 @@ export default function Resumen() {
     <div className="stack">
       <header className="fila-entre">
         <h2>Resumen General · {fechaLarga(r.hoy)}</h2>
-        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1">+ Nuevo Movimiento</Link>
+        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1"><Plus size={18} aria-hidden="true" /> Nuevo Movimiento</Link>
       </header>
 
       <div className="kpis">

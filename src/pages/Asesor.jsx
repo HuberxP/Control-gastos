@@ -70,7 +70,7 @@ export default function Asesor() {
 
   return (
     <div className="stack">
-      <h2>Asesor Financiero IA ✨ <small className="tenue">DeepSeek</small></h2>
+      <h2>Asesor Financiero IA <small className="tenue">DeepSeek</small></h2>
       <section className="tarjeta">
         <p className="tenue">No se envía ninguna información sin su aprobación previa. Solo se comparten totales por mes y categoría, saldos y deudas anonimizadas; nunca descripciones ni nombres de personas.</p>
         <div className="grid-2">

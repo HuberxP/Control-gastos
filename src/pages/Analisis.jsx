@@ -4,6 +4,7 @@ import { getHistorialMensual, getCatalogos, getDatosAnalisis } from '../lib/data
 import { Patrimonio, Proyeccion, Calendario, Hormiga } from './analisis/Avanzado'
 import { useAsync } from '../lib/useAsync'
 import { money, nombreMes, COLORES } from '../lib/format'
+import { Bug, CalendarDays, ChartColumn, Landmark, TrendingUp } from 'lucide-react'
 
 const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v)
 
@@ -114,11 +115,11 @@ function General() {
 }
 
 const PESTANAS = [
-  ['general', '📊', 'General'],
-  ['patrimonio', '🏛️', 'Patrimonio'],
-  ['proyeccion', '🔮', 'Proyección'],
-  ['calendario', '📅', 'Calendario'],
-  ['hormiga', '🐜', 'Hormiga'],
+  ['general', ChartColumn, 'General'],
+  ['patrimonio', Landmark, 'Patrimonio'],
+  ['proyeccion', TrendingUp, 'Proyección'],
+  ['calendario', CalendarDays, 'Calendario'],
+  ['hormiga', Bug, 'Hormiga'],
 ]
 
 export default function Analisis() {
@@ -130,8 +131,8 @@ export default function Analisis() {
     <div className="stack">
       <h2>Análisis Financiero</h2>
       <div className="pestanas pestanas-ajustes">
-        {PESTANAS.map(([id, icono, nombre]) => (
-          <button key={id} className={pestana === id ? 'activo' : ''} onClick={() => setPestana(id)}><span>{icono}</span>{nombre}</button>
+        {PESTANAS.map(([id, Icono, nombre]) => (
+          <button key={id} className={pestana === id ? 'activo' : ''} onClick={() => setPestana(id)}><Icono size={18} aria-hidden="true" />{nombre}</button>
         ))}
       </div>
       {datos.error && <p className="error">{datos.error}</p>}
