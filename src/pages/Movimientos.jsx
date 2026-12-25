@@ -19,7 +19,12 @@ export default function Movimientos() {
   const [filtros, setFiltros] = useState({ tipo: '', categoria_id: '', cuenta_id: '', texto: '' })
   const [editando, setEditando] = useState(null)
   const [verFiltros, setVerFiltros] = useState(false)
-  useEffect(() => { if (params.get('nuevo')) setEditando(vacio()) }, [params])
+  // El plan de ahorro abre una transferencia ya llena: ?nuevo=1&tipo=transferencia&monto=…&cuenta_id=…&cuenta_destino_id=…
+  useEffect(() => {
+    if (!params.get('nuevo')) return
+    const dados = ['tipo', 'monto', 'cuenta_id', 'cuenta_destino_id'].filter((k) => params.get(k)).map((k) => [k, params.get(k)])
+    setEditando({ ...vacio(), ...Object.fromEntries(dados) })
+  }, [params])
 
   const cat = useAsync(getCatalogos)
   const [desde, hasta] =

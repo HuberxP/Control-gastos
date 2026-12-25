@@ -1,22 +1,37 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getMetas, guardarMeta, borrarMeta, getRecurrentes, getRecurrentesPendientes, guardarRecurrente, borrarRecurrente, registrarRecurrente, getCatalogos } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { BancoLogo } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
-import { CalendarCheck, Minus, Plus, Target } from 'lucide-react'
+import { CalendarCheck, Minus, PiggyBank, Plus, Target, Wallet } from 'lucide-react'
+import Plan from './planificacion/Plan'
+import Presupuesto from './planificacion/Presupuesto'
 
-// Planificación: metas de ahorro + gastos/ingresos fijos del mes.
+const PESTANAS = [
+  ['plan', PiggyBank, 'Mi Plan'],
+  ['presupuesto', Wallet, 'Presupuesto'],
+  ['metas', Target, 'Metas'],
+  ['fijos', CalendarCheck, 'Pagos Fijos'],
+]
+
+// Planificación: qué hacer con el dinero hasta el próximo pago, presupuesto por categoría, metas y pagos fijos.
 export default function Planificacion() {
-  const [pestana, setPestana] = useState(() => new URLSearchParams(location.search).get('vista') === 'fijos' ? 'fijos' : 'metas')
+  const [params, setParams] = useSearchParams()
+  const pestana = PESTANAS.find(([id]) => id === params.get('vista'))?.[0] || 'plan'
   return (
     <div className="stack">
       <h2>Planificación</h2>
-      <div className="pestanas">
-        <button className={pestana === 'metas' ? 'activo' : ''} onClick={() => setPestana('metas')}><span className="icono-texto"><Target size={18} aria-hidden="true" /> Metas de Ahorro</span></button>
-        <button className={pestana === 'fijos' ? 'activo' : ''} onClick={() => setPestana('fijos')}><span className="icono-texto"><CalendarCheck size={18} aria-hidden="true" /> Pagos Fijos</span></button>
+      <div className="pestanas pestanas-ajustes">
+        {PESTANAS.map(([id, Icono, nombre]) => (
+          <button key={id} className={pestana === id ? 'activo' : ''} aria-pressed={pestana === id} onClick={() => setParams({ vista: id }, { replace: true })}><Icono size={18} aria-hidden="true" />{nombre}</button>
+        ))}
       </div>
-      {pestana === 'metas' ? <Metas /> : <Fijos />}
+      {pestana === 'plan' && <Plan />}
+      {pestana === 'presupuesto' && <Presupuesto />}
+      {pestana === 'metas' && <Metas />}
+      {pestana === 'fijos' && <Fijos />}
     </div>
   )
 }

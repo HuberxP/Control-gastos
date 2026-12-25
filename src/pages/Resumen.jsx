@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
-import { getResumen } from '../lib/data'
+import { getPlan, getResumen } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, COLORES, fechaLarga } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
 import { BancoLogo } from '../lib/bancos'
+import { CifrasPlan } from './planificacion/Plan'
 import { Plus } from 'lucide-react'
 
 // Panel principal: usa la función SQL resumen() que ya existe en Supabase,
@@ -30,6 +31,8 @@ export default function Resumen() {
         <Kpi a="/analisis?vista=calendario" ayuda="Ver el calendario de gasto" titulo="Gasto Diario Promedio (30 Días)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Cobertura estimada: ${r.dias_saldo} días` : ''} />
         <Kpi a="/movimientos" ayuda="Ver los movimientos del mes" titulo="Balance del Mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`+${money(r.mes.ingresos)} / −${money(r.mes.egresos)}`} />
       </div>
+
+      <TarjetaPlan />
 
       <div className="grid-2">
         <section className="tarjeta">
@@ -72,7 +75,7 @@ export default function Resumen() {
 
       {r.topes.length > 0 && (
         <section className="tarjeta">
-          <h3>Topes Mensuales</h3>
+          <div className="fila-entre"><h3>Presupuesto del Mes</h3><Link to="/planificacion?vista=presupuesto" className="btn-link">Ver Todo</Link></div>
           {r.topes.map((t) => {
             const pct = Math.min(100, (t.gastado / t.tope) * 100)
             return (
@@ -96,6 +99,20 @@ export default function Resumen() {
         </section>
       )}
     </div>
+  )
+}
+
+// Las tres cifras del plan. Si el plan no se puede calcular, el resumen sigue funcionando sin esta tarjeta.
+function TarjetaPlan() {
+  const { data: p } = useAsync(getPlan)
+  if (!p) return null
+  return (
+    <Link to="/planificacion?vista=plan" className="kpi plan-inicio" aria-label="Ver Mi Plan">
+      <span className="tenue">Mi Plan hasta el {fechaLarga(p.proximo_pago)}</span>
+      <CifrasPlan p={p} />
+      {Number(p.faltante) > 0 && <small className="neg">Le faltan {money(p.faltante)} para cubrir lo planeado.</small>}
+      <span className="kpi-ir" aria-hidden="true">›</span>
+    </Link>
   )
 }
 

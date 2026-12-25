@@ -57,6 +57,14 @@ npx netlify dev              # frontend + función del asesor
 - Sin `404.html`, Cloudflare Pages sirve `index.html` en cualquier ruta (modo SPA).
 - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y, como secreto, `DEEPSEEK_API_KEY` (opcional `DEEPSEEK_MODEL`).
 
+## Plan y presupuesto
+
+- **Presupuesto:** Planificación → Presupuesto define `categorias.tope_mensual`.
+- **Mi Plan:** la función SQL `plan_dinero()` calcula, hasta el próximo pago (el 15 o el último día del mes), cuánto pasar a la cuenta de ahorro, cuánto gastar en comidas y cuánto queda libre. La app no mueve dinero.
+- **Cálculo:** dinero en cuentas sin la de ahorro − pagos fijos y deudas que vencen antes del pago − parte del presupuesto que corresponde a esos días − reserva mínima. De lo que sobra, `ajustes.ahorro_pct` (50 % por defecto) va al ahorro, contando lo ya transferido en la quincena.
+- **Nómina anticipada:** si hay un ingreso con categoría «Nómina» en los 5 días previos al pago, el plan pasa a la quincena siguiente.
+- Requiere `supabase/migrations/20261225_plan_dinero.sql`. Pruebas: `supabase/pruebas/escenarios_plan_dinero.sql`.
+
 ## Alexa (skill privada, solo para el propietario)
 
 `supabase/functions/alexa/` responde por voz el saldo, el saldo por cuenta y un análisis de DeepSeek.
