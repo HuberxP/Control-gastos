@@ -8,12 +8,12 @@
 //   DEEPSEEK_API_KEY  → clave de DeepSeek (también acepta DEEPSEEK_KEY, la del bot)
 //   DEEPSEEK_MODEL    → opcional
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { SkillRequestSignatureVerifier } from 'npm:ask-sdk-express-adapter@2.14.0'
+import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir, MESES } from './logica.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
-const firma = new SkillRequestSignatureVerifier()
+const firma = crearVerificador()
 
 // Una fila que sigue pendiente después de este tiempo se considera perdida.
 const VIGENCIA_MS = 3 * 60_000

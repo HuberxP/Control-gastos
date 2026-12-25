@@ -73,4 +73,4 @@ Para activarla:
 4. En la consola de Alexa: pegar `modelo.es.json` en *JSON Editor*, poner la URL `https://<proyecto>.supabase.co/functions/v1/alexa` como *Endpoint* HTTPS
    (certificado: subdominio con certificado comodín), compilar y activar las pruebas en *Development*.
 
-Pruebas: `npm run test:alexa` y `supabase/pruebas/escenarios_analisis_ia.sql`.
+Pruebas: `npm run test:alexa`, `npx deno@2.1.4 run -A scripts/probar-alexa-firma.ts` (firma) y `supabase/pruebas/escenarios_analisis_ia.sql`.
