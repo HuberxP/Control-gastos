@@ -132,7 +132,9 @@ export function interpretar(texto) {
   if (egreso) return { tema: 'totales', tipo: 'egreso', detalle: es(/\b(en que|categorias?|mas|donde|que mas)\b/) }
 
   if (es(/\b(resumen|todo|finanzas|panorama|reporte|informe|como (voy|vamos|estoy|ando|van|esta la cosa))\b/)) return { tema: 'resumen' }
-  if (es(/\b(cada|mis|las|todas|por) cuentas?\b|\bcuentas\b/)) return { tema: 'cuentas' }
+  // "Dame el saldo discriminado", "¿dónde tengo la plata?" o solo "discrimínalo": cada cuenta con su saldo.
+  const separado = es(/\b(discrimin|desglos|detall|separ|repart|distribu)\w*/)
+  if (es(/\b(cada|mis|las|todas|por) (cuentas?|bancos?)\b|\bcuentas\b|\bcada una\b|\bdonde (tengo|esta|hay)\b.*\b(plata|dinero|saldo)\b/) || (separado && es(/\b(saldo|plata|dinero)\b|^(y )?\w+$/))) return { tema: 'cuentas' }
   if (es(/\b(saldo|plata|platica|dinero|billete|fondos|efectivo|cuenta|tengo|hay)\b/)) return { tema: 'saldo' }
   return { tema: null }
 }
@@ -288,7 +290,9 @@ export async function responder(q, texto, deps, v, pesos) {
       const r = await deps.resumen()
       if (!r.cuentas.length) return v.sinCuentas
       const pedidas = mencionadas(texto, r.cuentas)
-      if (pedidas.length || q.tema === 'cuentas') return `${lista((pedidas.length ? pedidas : r.cuentas).map((c) => `${c.nombre}: ${pesos(c.saldo)}`), 12)}.`
+      const detalle = (xs) => `${lista(xs.map((c) => `${c.nombre}: ${pesos(c.saldo)}`), 12)}.`
+      if (pedidas.length) return detalle(pedidas)
+      if (q.tema === 'cuentas') return `${detalle(r.cuentas)}${r.cuentas.length > 1 ? ` En total, ${pesos(r.saldo_total)}.` : ''}`
       return v.saldo(pesos(r.saldo_total)) + (Number(r.fijos_pendientes) > 0 ? v.fijos(pesos(r.fijos_pendientes), pesos(r.saldo_libre)) : '')
     }
     case 'ahorro':

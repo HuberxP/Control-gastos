@@ -88,7 +88,7 @@ const casos = {
     assert.equal(r.response.shouldEndSession, true)
   },
   'saldo por cuenta con negativo': async () =>
-    assert.equal(voz(await simular().pedir('CuentasIntent')), 'Banco A: 1600000 pesos. Efectivo: menos 100000 pesos.'),
+    assert.equal(voz(await simular().pedir('CuentasIntent')), 'Banco A: 1600000 pesos. Efectivo: menos 100000 pesos. En total, 1500000 pesos.'),
   'pedir análisis pregunta y no envía': async () => {
     const s = simular()
     const r = await s.pedir('AnalisisIntent')
@@ -276,7 +276,7 @@ const casos = {
     const temas = {
       deudas: ['cómo van mis deudas', 'qué deudas tengo vencidas'],
       saldo: ['cuánta plata tengo', 'cuánto hay en nequi', 'cuánto tengo en efectivo', 'dime mi saldo', 'cómo estoy de plata'.replace('cómo estoy', 'cuánto tengo')],
-      cuentas: ['cuánto hay en mis cuentas', 'cuánto tengo en cada cuenta'],
+      cuentas: ['cuánto hay en mis cuentas', 'cuánto tengo en cada cuenta', 'discrimina el saldo por cuentas', 'dame el saldo discriminado', 'desglosa mi saldo', 'dónde tengo la plata', 'cuánta plata hay en cada banco', 'discrimínalo', 'y por cuentas'],
       disponible: ['cuánto puedo gastar', 'cuánta plata me queda', 'cuánto tengo libre'],
       ritmo: ['para cuántos días me alcanza', 'cuánto gasto al día'],
       totales: ['cuáles son mis ingresos', 'cuántos son los ingresos', 'cuánto me ha entrado', 'cuánto gané este mes', 'cuánto he gastado', 'cuánto gasté el mes pasado', 'en qué se me va la plata', 'en qué gasto más', 'cuánto llevo gastado en comida', 'cuánto recibí en noviembre'],
@@ -294,6 +294,7 @@ const casos = {
     }
     for (const [tema, ts] of Object.entries(temas)) for (const t of ts) assert.equal(interpretar(t).tema, tema, t)
     assert.equal(interpretar('qué clima hace').tema, null)
+    for (const [t, tema] of [['gastos detallados', 'totales'], ['dame el detalle de mis deudas', 'deudas'], ['cuál es mi saldo', 'saldo']]) assert.equal(interpretar(t).tema, tema, t)
     // Todos los ejemplos con los que se entrena Alexa deben entenderse.
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
     for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23'), name.value)
