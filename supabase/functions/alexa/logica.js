@@ -216,9 +216,10 @@ const preguntarSemana = (t, dato) =>
   respuesta(t.cualSemana, { seguir: true, atributos: { paso: 'semana', dato } })
 
 // Los nombres con deuda se le pasan a Alexa solo durante la conversación, para que los reconozca mejor al dictarlos.
+// Alexa admite 100 entre nombres y sinónimos: sin «a Juan» como sinónimo, esa respuesta no llega como texto.
 function preguntarPersona(t, direccion, nombres) {
   const r = respuesta(t.totalOPersona(direccion, enumerar(nombres)), { seguir: true, atributos: { paso: 'deuda', direccion } })
-  r.response.directives = [{ type: 'Dialog.UpdateDynamicEntities', updateBehavior: 'REPLACE', types: [{ name: 'TEXTO', values: nombres.slice(0, 100).map((value) => ({ name: { value } })) }] }]
+  r.response.directives = [{ type: 'Dialog.UpdateDynamicEntities', updateBehavior: 'REPLACE', types: [{ name: 'TEXTO', values: nombres.slice(0, 25).map((value) => ({ name: { value, synonyms: [`a ${value}`, `de ${value}`, `con ${value}`] } })) }] }]
   return r
 }
 

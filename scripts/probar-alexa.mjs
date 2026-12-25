@@ -315,6 +315,7 @@ const casos = {
     assert.match(voz(debo), /total o lo de una sola persona\? Le debe a Luis y Pedro\.$/)
     assert.deepEqual(debo.sessionAttributes, { paso: 'deuda', direccion: 'debo' })
     assert.deepEqual(debo.response.directives[0].types[0].values.map((v) => v.name.value), ['Luis', 'Pedro'])
+    assert.ok(debo.response.directives[0].types[0].values[0].name.synonyms.includes('a Luis'))
     const deben = await s.preguntar('cuánto me deben')
     assert.match(voz(deben), /Le deben Juan Pérez y Ana\.$/)
     const a = debo.sessionAttributes
