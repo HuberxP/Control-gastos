@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe } from '../src/lib/horario.js'
-import { interpretar, numero, periodo } from '../supabase/functions/alexa/preguntas.js'
+import { interpretar, numero, periodo, pinDictado } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
@@ -16,10 +16,14 @@ const RESUMEN = {
 const turno = (fecha, entrada, salida) => ({ fecha, libre: !entrada, entrada, salida })
 const HORARIO = [turno('2026-12-21', '06:00', '14:00'), turno('2026-12-22', '06:00', '14:00'), turno('2026-12-23', '06:00', '14:00'), turno('2026-12-24', '13:30', '21:00'), turno('2026-12-25'), turno('2026-12-26', '22:00', '06:00'), turno('2026-12-27')]
 
+const CONFIG = { salario_base: 2100000, jornada_semanal: 42, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: false, desfase_pago: 1, reglas_pago: { horas_dia: 8 } }
+const marca = (dia, entrada, salida) => ({ entrada: `${dia}T${entrada}:00-05:00`, salida: `${dia}T${salida}:00-05:00` })
+const MARCACIONES = [marca('2026-11-30', '06:00', '18:00'), marca('2026-12-01', '06:00', '16:00'), marca('2026-12-02', '06:00', '15:00'), marca('2026-12-17', '06:00', '15:00')]
+
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
-function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false } = {}) {
+function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
-  const s = { filas, envios: 0, tonoEnviado: null, guardados: [] }
+  const s = { filas, envios: 0, tonoEnviado: null, guardados: [], verificados: [] }
   const vista = (f) => f && { ...f, estado: f.lista == null ? f.estado : reloj < f.lista ? 'pendiente' : falla ? 'error' : 'listo' }
   s.avanzar = (ms) => { reloj += ms }
   s.deps = {
@@ -32,6 +36,15 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
     }),
     hoy: () => '2026-12-23', // miércoles
     hora: () => s.hora ?? '10:00',
+    estadoPin: async () => (s.bloqueado ? 'bloqueado' : pin ? 'activo' : 'sin_pin'),
+    verificarPin: async (p) => {
+      s.verificados.push(p)
+      if (p === pin && !s.bloqueado) return 'ok'
+      s.bloqueado ||= s.verificados.filter((x) => x !== pin).length >= 3
+      return s.bloqueado ? 'bloqueado' : 'mal'
+    },
+    configLaboral: async () => config,
+    marcaciones: async (desde, hasta) => { s.rangoTurnos = [desde, hasta]; return MARCACIONES },
     horario: async (desde, hasta) => HORARIO.filter((d) => d.fecha >= desde && d.fecha <= hasta),
     deudas: async () => [
       { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '50000', estado: 'activa', fecha_limite: '2026-12-01' },
@@ -273,6 +286,7 @@ const casos = {
       ultimos: ['mis últimos movimientos', 'cuál fue mi último gasto', 'qué fue lo último que compré'],
       resumen: ['dame un resumen', 'cómo voy', 'cómo están mis finanzas'],
       horario: ['cuál es mi horario para esta semana', 'a qué hora entro mañana', 'cuándo salgo', 'qué turno tengo el lunes', 'trabajo el domingo', 'qué días descanso', 'a qué hora me toca mañana'],
+      nomina: ['cuánto me van a pagar esta quincena', 'cuánto es el estimado del próximo pago', 'estimado para el próximo pago de la quincena', 'cuánto me llega de quincena', 'cuándo me pagan', 'cuántas horas extras he hecho', 'cuántas horas extras he echo', 'cuántas horas he trabajado', 'horas extra'],
       analisis: ['dame un consejo', 'analiza mis gastos'], ultimo_analisis: ['léeme el último análisis'],
       registrar: ['gasté veinte mil en comida', 'anótame un gasto de diez mil', 'me pagaron 500 mil', 'quiero agregar un ingreso'],
     }
@@ -323,6 +337,96 @@ const casos = {
     s.hora = '15:00'
     assert.match(await di('cuándo salgo'), /^Mañana/)
   },
+  'resumen de los días de trabajo y próximo descanso': async () => {
+    const s = simular({ tono: 'cercano' })
+    const di = async (t) => voz(await s.preguntar(t))
+    assert.equal(await di('qué días me toca trabajar'), 'Esta semana trabajas 5 días, 39 horas y 30 minutos en total: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. sábado, de 10 de la noche a 6 de la mañana. Descansas viernes y domingo.')
+    assert.equal(await di('dame un resumen de mi horario de trabajo'), await di('qué días me toca trabajar'))
+    assert.equal(await di('cuándo me toca descanso'), 'Tu próximo descanso es el viernes 25 de diciembre. Después, el domingo 27 de diciembre.')
+    s.deps.hoy = () => '2026-12-26'
+    assert.equal(await di('cuándo descanso'), 'Tu próximo descanso es mañana, domingo 27 de diciembre.')
+    s.deps.hoy = () => '2026-12-28'
+    assert.match(await di('cuándo descanso'), /No tienes descansos guardados/)
+    assert.match(await di('qué días trabajo'), /No tienes horario guardado para esta semana/)
+  },
+  'día sin definir se dice': async () => {
+    const s = simular()
+    s.deps.horario = async () => [turno('2026-12-22', '06:00', '14:00'), turno('2026-12-23')]
+    assert.equal(voz(await s.preguntar('qué días trabajo')), 'Esta semana trabaja 1 día, 8 horas en total: martes, de 6 de la mañana a 2 de la tarde. Descansa miércoles. Sin definir: lunes, jueves, viernes, sábado y domingo.')
+  },
+  'pago estimado y horas extra': async () => {
+    const s = simular()
+    const di = async (t) => voz(await s.preguntar(t))
+    // Extras de la 1.ª quincena: 2 h + 1 h diurnas = 3 × 10.000 × 1,25 = 37.500; neto = 1.087.500 − 8 %. La de noviembre y la del 17 no entran.
+    assert.equal(await di('cuánto me van a pagar esta quincena'), 'Para el pago del 31 de diciembre le llegarían unos 1001000 pesos, ya con descuentos. Incluye 3 horas extra y 37500 pesos por extras y recargos de la primera quincena de diciembre. Es un estimado, sin contar prima ni novedades.')
+    assert.deepEqual(s.rangoTurnos, ['2026-12-01', '2026-12-31'])
+    assert.equal(await di('cuántas horas extras he hecho'), 'En esta quincena lleva 1 hora extra, que se pagarían el 15 de enero. Para el pago del 31 de diciembre cuentan las de la primera quincena de diciembre: 3 horas extra.')
+    assert.match(await di('cuántas horas he trabajado'), /lleva 9 horas trabajadas, 1 hora extra/)
+    assert.match(voz(await simular({ config: null }).preguntar('cuánto me llega de quincena')), /falta el salario base/)
+    s.deps.hoy = () => '2027-01-20' // sin turnos marcados
+    assert.match(await di('cuánto me llega de quincena'), /pago del 31 de enero .*No hay turnos marcados en la primera quincena de enero/)
+  },
+  'PIN dictado': () => {
+    for (const [t, p] of [['1234', '1234'], ['0412', '0412'], ['1 2 3 4', '1234'], ['uno dos tres cuatro', '1234'], ['mi pin es cero cuatro uno dos', '0412'], ['doce treinta y cuatro', '1234'],
+      ['mil doscientos treinta y cuatro', '1234'], ['veinte veinte', '2020'], ['uno dos tres', null], ['12345', null], ['quién me debe', null], ['', null]]) assert.equal(pinDictado(t), p, t)
+  },
+  'PIN: sin él no dice cifras ni registra, por ninguna intención': async () => {
+    for (const i of ['SaldoIntent', 'CuentasIntent', 'GastoIntent', 'IngresoIntent', 'AnalisisIntent', 'UltimoAnalisisIntent', 'AMAZON.YesIntent']) {
+      const r = await simular({ pin: '0412' }).pedir(i)
+      assert.match(voz(r), /necesito su PIN/, i)
+      assert.equal(r.response.directives[0].slotToElicit, 'pin')
+    }
+    for (const t of ['quién me debe', 'cuánto tengo', 'gasté veinte mil en comida', 'cuánto me llega de quincena', 'cuántas horas extras llevo', 'dame un resumen'])
+      assert.match(voz(await simular({ pin: '0412' }).preguntar(t)), /necesito su PIN/, t)
+    const s = simular({ pin: '0412' })
+    await s.pedir('AMAZON.YesIntent', { paso: 'registrar', mov: {}, texto: '' })
+    await s.pedir('AMAZON.YesIntent', { paso: 'permiso' })
+    assert.deepEqual([s.guardados, s.envios], [[], 0])
+  },
+  'PIN: el horario y la ayuda no lo piden': async () => {
+    const s = simular({ pin: '0412' })
+    assert.match(voz(await s.preguntar('cuándo descanso')), /próximo descanso/)
+    for (const i of ['AMAZON.HelpIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.FallbackIntent']) assert.doesNotMatch(voz(await s.pedir(i)), /PIN/, i)
+  },
+  'PIN: correcto responde lo que se preguntó y no lo vuelve a pedir en la conversación': async () => {
+    const s = simular({ pin: '0412' })
+    let r = await s.preguntar('gasté veinte mil en comida con nu')
+    r = await s.pedir('PinIntent', r.sessionAttributes, { pin: '0412' })
+    assert.match(voz(r), /un gasto de 20000 pesos.*¿Lo confirma/)
+    r = await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
+    assert.equal(s.guardados.length, 1)
+    // Dicho como texto libre y con la conversación abierta.
+    const abierta = (nombre, attributes, texto) => atender({ request: { type: 'IntentRequest', intent: { name: nombre, slots: texto ? { texto: { name: 'texto', value: texto } } : {} } }, session: { new: false, attributes } }, s.deps)
+    r = await abierta('SaldoIntent', {})
+    r = await abierta('PreguntaIntent', r.sessionAttributes, 'cero cuatro uno dos')
+    assert.match(voz(r), /saldo total es 1500000/)
+    assert.deepEqual(r.sessionAttributes, { pinOk: true })
+    r = await abierta('PreguntaIntent', r.sessionAttributes, 'quién me debe')
+    assert.match(voz(r), /Juan Pérez/)
+    r = await abierta('GastoIntent', r.sessionAttributes)
+    assert.equal(r.sessionAttributes.pinOk, true)
+    r = await s.pedir('PinIntent', r.sessionAttributes, { pin: '5000' }) // el monto, no el PIN
+    assert.equal(r.sessionAttributes.dichos.monto, '5000')
+    assert.deepEqual(s.verificados, ['0412', '0412'])
+  },
+  'PIN: incorrecto, confuso, bloqueado o cancelado': async () => {
+    const s = simular({ pin: '0412' })
+    let { sessionAttributes: a } = await s.pedir('SaldoIntent')
+    let r = await s.preguntar('ajá pues', a)
+    assert.match(voz(r), /No le entendí el PIN/)
+    assert.deepEqual(s.verificados, []) // no gasta un intento
+    assert.match(voz(await s.pedir('AMAZON.NoIntent', a)), /De acuerdo/)
+    assert.match(voz(await s.preguntar('cuándo descanso', a)), /próximo descanso/)
+    for (const x of [/no es correcto/, /no es correcto/, /bloqueado/]) {
+      r = await s.pedir('PinIntent', a, { pin: '1111' })
+      assert.match(voz(r), x)
+      assert.doesNotMatch(voz(r), /1500000/)
+    }
+    assert.equal(r.response.shouldEndSession, true)
+    assert.match(voz(await s.pedir('SaldoIntent')), /bloqueado/)
+    s.deps.estadoPin = async () => { throw new Error('sin conexión') }
+    await assert.rejects(s.pedir('SaldoIntent'))
+  },
   'cálculos del horario en la app': () => {
     assert.equal(lunesDe('2026-12-27'), '2026-12-21')
     assert.deepEqual([semanaDe('2026-12-30')[0], semanaDe('2026-12-30')[6]], ['2026-12-28', '2027-01-03'])
@@ -371,7 +475,7 @@ const casos = {
   'cada intención del modelo tiene respuesta': async () => {
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url)))
     for (const i of m.interactionModel.languageModel.intents) {
-      if (['AMAZON.FallbackIntent', 'PreguntaIntent'].includes(i.name)) continue
+      if (['AMAZON.FallbackIntent', 'PreguntaIntent', 'PinIntent'].includes(i.name)) continue
       assert.doesNotMatch(voz(await simular().pedir(i.name)), /No le entendí/, i.name)
     }
   },

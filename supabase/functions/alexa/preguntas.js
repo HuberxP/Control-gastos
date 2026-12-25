@@ -2,6 +2,8 @@
 // Todo ocurre aquí con palabras clave: el texto y los datos no salen a ninguna IA, y responde al instante.
 // Sin red ni base de datos, para poder probarlo en Node (scripts/probar-alexa.mjs).
 
+import { horasVoz, responderNomina } from './nomina.js'
+
 export const normalizar = (s) =>
   String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -40,6 +42,20 @@ export function numero(texto) {
   return mejor
 }
 
+// Un PIN dictado: "uno dos tres cuatro", "1 2 3 4", "doce treinta y cuatro", "mil doscientos treinta y cuatro".
+// null si no son exactamente 4 dígitos.
+export function pinDictado(texto) {
+  const ps = normalizar(texto).split(' ').filter((p) => /^\d+$/.test(p) || p in NUM || p === 'y' || MILES.includes(p))
+  let digitos = ''
+  for (let i = 0; i < ps.length; i++) {
+    const n = /^\d+$/.test(ps[i]) ? ps[i] : ps[i] in NUM ? String(NUM[ps[i]]) : ''
+    if (ps[i + 1] === 'y' && NUM[ps[i]] >= 30 && NUM[ps[i + 2]] < 10) { digitos += NUM[ps[i]] + NUM[ps[i + 2]]; i += 2 } else digitos += n
+  }
+  if (!ps.some((p) => MILES.includes(p)) && /^\d{4}$/.test(digitos)) return digitos
+  const n = numero(texto)
+  return n >= 1000 && n <= 9999 ? String(n) : null
+}
+
 // ---- Periodos ----
 const MESES_NOMBRE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const iso = (d) => d.toISOString().slice(0, 10)
@@ -74,8 +90,17 @@ export function interpretar(texto) {
   const hecho = !pregunta && numero(t) != null && es(/\b(gaste|pague|compre|me gaste|recibi|me pagaron|me entraron|me entro|me llegaron|me consignaron|gane)\b/)
   if (orden || hecho) return { tema: 'registrar', tipo: es(/\b(gasto|gaste|pague|pago|compr\w*)\b/) ? 'egreso' : 'ingreso' }
 
-  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|laboro|descanso|descansar|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
-    return { tema: 'horario', dato: es(/\b(entro|entrar)\b/) ? 'entrada' : es(/\b(salgo|salir)\b/) ? 'salida' : es(/\bdescans/) ? 'descanso' : null }
+  // Pago de la empresa y horas extra. Lo que ya pasó ("cuánto me pagaron") sale de los movimientos, no de aquí.
+  if (!es(/\bhorario\b/) && !es(/\b(pasad[oa]|pagaron|llego|recibi|gaste|gastos?|pendientes?|fij[oa]s?)\b/)) {
+    if (es(/\bhoras? extras?\b|\bextras\b/)) return { tema: 'nomina', dato: 'extras' }
+    if (es(/\bhoras\b.*\b(trabaj|hech|he (echo|hecho)|llevo)|\b(trabaj\w*|llevo)\b.*\bhoras\b/)) return { tema: 'nomina', dato: 'horas' }
+    if (es(/\b(proxim[oa]|siguiente|estimad[oa]|aproximad[oa])\b.*\b(pago|quincena|sueldo|salario|nomina|colilla)\b/) || es(/\b(pago|valor|sueldo) (\w+ )*(la |mi )?quincena\b/) || es(/\bcolilla\b/) ||
+      es(/\b(me (van|va) a (pagar|llegar|consignar|entrar)|me pagan|me pagaran|me llega(ra|ria)?|voy a (recibir|ganar|cobrar))\b/) || es(/^(y )?(cuanto (es|sera|seria) )?(de )?(la |mi )quincena$/))
+      return { tema: 'nomina', dato: 'pago' }
+  }
+
+  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|laboro|descansos?|descansar|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
+    return { tema: 'horario', dato: es(/\b(entro|entrar)\b/) ? 'entrada' : es(/\b(salgo|salir)\b/) ? 'salida' : es(/\b(descans\w*|libro)\b/) ? (es(/\b(cuando|proximo|siguiente|cuanto)\b/) ? 'proximo_descanso' : 'descanso') : es(/\bque dias?\b|\bcuantos dias\b|\bresumen\b/) ? 'dias' : null }
 
   if (es(/\b(ultimo|anterior|repite)\b.*\banalisis\b/)) return { tema: 'ultimo_analisis' }
   if (es(/\b(analisis|analiz\w*|consejos?|aconsej\w*|recomend\w*|recomiend\w*|deepseek|diagnostico)\b/)) return { tema: 'analisis' }
@@ -155,8 +180,13 @@ const turnoVoz = (d) => (d.libre ? 'descanso' : `de ${horaVoz(d.entrada)} a ${ho
 async function responderHorario(q, texto, deps, v) {
   const hoy = deps.hoy()
   const r = rangoHorario(texto, hoy)
+  // "¿Cuándo me toca descanso?" sin decir la semana: los próximos dos, aunque sean de otra semana.
+  if (q.dato === 'proximo_descanso' && !r) {
+    const [uno, dos] = (await deps.horario(hoy, mover(hoy, 30))).filter((d) => d.libre).map((d) => `${DIAS_VOZ[diaSemana(d.fecha)]} ${fechaVoz(d.fecha)}`.replace(/^/, d.fecha === hoy ? 'hoy, ' : d.fecha === mover(hoy, 1) ? 'mañana, ' : 'el '))
+    return uno ? `${mayuscula(v.tu)} próximo descanso es ${uno}.${dos ? ` Después, ${dos}.` : ''}` : `No ${v.tienes} descansos guardados en los próximos días.`
+  }
   // "¿A qué hora entro?" sin decir el día: el próximo turno que todavía sirve para esa pregunta.
-  if (!r && q.dato !== 'descanso') {
+  if (!r && q.dato !== 'descanso' && q.dato !== 'dias') {
     const ahora = `${hoy} ${deps.hora()}`
     const fin = (d) => `${d.salida <= d.entrada ? mover(d.fecha, 1) : d.fecha} ${d.salida}`
     const d = (await deps.horario(mover(hoy, -1), mover(hoy, 14))).find((x) => !x.libre && (q.dato === 'entrada' ? `${x.fecha} ${x.entrada}` : fin(x)) > ahora)
@@ -171,9 +201,9 @@ async function responderHorario(q, texto, deps, v) {
     const [d] = dias
     return d.libre ? `${mayuscula(nombre)} ${v.tienes} descanso.` : `${mayuscula(nombre)} ${v.entras} a ${conArticulo(d.entrada)} y ${v.sales} a ${conArticulo(d.salida)}.`
   }
-  if (q.dato === 'descanso') {
+  if (q.dato === 'descanso' || q.dato === 'proximo_descanso') {
     const libres = dias.filter((d) => d.libre).map((d) => DIAS_VOZ[diaSemana(d.fecha)])
-    return libres.length ? `${mayuscula(nombre)} ${v.descansas} ${libres.join(' y ')}.` : `${mayuscula(nombre)} no ${v.tienes} días de descanso guardados.`
+    return libres.length ? `${mayuscula(nombre)} ${v.descansas} ${enumerar(libres)}.` : `${mayuscula(nombre)} no ${v.tienes} días de descanso guardados.`
   }
   // Junta días seguidos con el mismo turno: "de lunes a viernes, de 6 de la mañana a 2 de la tarde".
   const grupos = []
@@ -182,7 +212,16 @@ async function responderHorario(q, texto, deps, v) {
     if (g && g.voz === turnoVoz(d) && mover(g.fin, 1) === d.fecha) { g.fin = d.fecha; g.n++ } else grupos.push({ voz: turnoVoz(d), ini: d.fecha, fin: d.fecha, n: 1 })
   }
   const nom = (f) => DIAS_VOZ[diaSemana(f)]
-  return `${mayuscula(nombre)}: ${grupos.map((g) => `${g.n === 1 ? nom(g.ini) : g.n === 2 ? `${nom(g.ini)} y ${nom(g.fin)}` : `de ${nom(g.ini)} a ${nom(g.fin)}`}, ${g.voz}`).join('. ')}.`
+  const dia = (g) => (g.n === 1 ? nom(g.ini) : g.n === 2 ? `${nom(g.ini)} y ${nom(g.fin)}` : `de ${nom(g.ini)} a ${nom(g.fin)}`)
+  if (q.dato === 'dias') {
+    const turnos = dias.filter((d) => !d.libre)
+    const libres = dias.filter((d) => d.libre).map((d) => nom(d.fecha))
+    const sinDefinir = Array.from({ length: 7 }, (_, i) => mover(desde, i)).filter((f) => !dias.some((d) => d.fecha === f)).map(nom)
+    const minutos = suma(turnos, (d) => { const [a, b, c, e] = `${d.entrada}:${d.salida}`.split(':').map(Number); return (c * 60 + e - a * 60 - b + 1440) % 1440 || 1440 })
+    return (turnos.length ? `${mayuscula(nombre)} ${v.trabajas} ${turnos.length} ${turnos.length === 1 ? 'día' : 'días'}, ${horasVoz(minutos)} en total: ${grupos.filter((g) => g.voz !== 'descanso').map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.` : `${mayuscula(nombre)} no ${v.tienes} turnos guardados.`) +
+      (libres.length ? ` ${mayuscula(v.descansas)} ${enumerar(libres)}.` : '') + (sinDefinir.length ? ` Sin definir: ${enumerar(sinDefinir)}.` : '')
+  }
+  return `${mayuscula(nombre)}: ${grupos.map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.`
 }
 
 // Devuelve el texto de la respuesta. `v` trae las palabras del tono (te/le, tienes/tiene…).
@@ -276,6 +315,8 @@ export async function responder(q, texto, deps, v, pesos) {
       const grupos = [...Map.groupBy(xs, (m) => nombres[m.categoria_id] ?? 'Sin categoría')].map(([n, ms]) => [n, suma(ms, (m) => m.monto)]).sort((a, b) => b[1] - a[1])
       return `${base} ${q.detalle ? 'Lo que más pesa' : 'Lo principal'}: ${grupos.slice(0, q.detalle ? 5 : 3).map(([n, x]) => `${n}, ${pesos(x)}`).join('. ')}.`
     }
+    case 'nomina':
+      return responderNomina(q, deps, v, pesos)
     case 'horario':
       return responderHorario(q, texto, deps, v)
     case 'resumen': {
@@ -287,4 +328,5 @@ export async function responder(q, texto, deps, v, pesos) {
   }
   return null
 }
+const enumerar = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : xs[0])
 const mayuscula = (s) => s[0].toUpperCase() + s.slice(1)

@@ -219,6 +219,27 @@
           ]
         },
         {
+          "name": "PinIntent",
+          "slots": [
+            {
+              "name": "pin",
+              "type": "AMAZON.FOUR_DIGIT_NUMBER",
+              "samples": [
+                "{pin}",
+                "mi pin es {pin}",
+                "el pin es {pin}",
+                "es el {pin}",
+                "es {pin}"
+              ]
+            }
+          ],
+          "samples": [
+            "mi pin es {pin}",
+            "el pin es {pin}",
+            "mi clave es {pin}"
+          ]
+        },
+        {
           "name": "AnalisisIntent",
           "slots": [],
           "samples": [
@@ -717,6 +738,76 @@
               "name": {
                 "value": "qué horario tengo mañana"
               }
+            },
+            {
+              "name": {
+                "value": "qué días me toca trabajar"
+              }
+            },
+            {
+              "name": {
+                "value": "qué días trabajo esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un resumen de mi horario de trabajo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo me toca descanso"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo es mi próximo descanso"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántos días trabajo la próxima semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me van a pagar esta quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto es el estimado del próximo pago"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me llega de quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto voy a recibir en la próxima quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántas horas extras he hecho"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántas horas extras llevo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántas horas he trabajado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántas horas llevo esta quincena"
+              }
             }
           ]
         },
@@ -968,6 +1059,22 @@
               }
             }
           ]
+        },
+        {
+          "name": "PinIntent",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "pin",
+              "type": "AMAZON.FOUR_DIGIT_NUMBER",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.PinIntent.pin"
+              }
+            }
+          ]
         }
       ]
     },
@@ -1023,6 +1130,15 @@
           {
             "type": "PlainText",
             "value": "¿A qué cuenta entró?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.PinIntent.pin",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿Cuál es su PIN?"
           }
         ]
       }
