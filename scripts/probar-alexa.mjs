@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe } from '../src/lib/horario.js'
-import { interpretar, montoNuevo, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
+import { diceTotal, interpretar, montoNuevo, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
@@ -303,8 +303,33 @@ const casos = {
     assert.equal(interpretar('qué clima hace').tema, null)
     for (const [t, tema] of [['gastos detallados', 'totales'], ['dame el detalle de mis deudas', 'deudas'], ['cuál es mi saldo', 'saldo']]) assert.equal(interpretar(t).tema, tema, t)
     // Todos los ejemplos con los que se entrena Alexa deben entenderse.
+    const seguimiento = ['solo una persona', 'lo de Juan', 'a Juan', 'con María'] // respuestas a "¿el total o una persona?"
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
-    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23') ?? numero(name.value), name.value)
+    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23') ?? (numero(name.value) || diceTotal(name.value) || seguimiento.includes(name.value)), name.value)
+  },
+  'en general pregunta si quiere el total o una persona, con los nombres': async () => {
+    const s = simular()
+    const dos = await s.deps.deudas()
+    s.deps.deudas = async () => [...dos, { tercero: 'Pedro', direccion: 'debo', pendiente: '30000', estado: 'activa', fecha_limite: null }]
+    const debo = await s.preguntar('cuánto debo')
+    assert.match(voz(debo), /total o lo de una sola persona\? Le debe a Luis y Pedro\.$/)
+    assert.deepEqual(debo.sessionAttributes, { paso: 'deuda', direccion: 'debo' })
+    assert.deepEqual(debo.response.directives[0].types[0].values.map((v) => v.name.value), ['Luis', 'Pedro'])
+    const deben = await s.preguntar('cuánto me deben')
+    assert.match(voz(deben), /Le deben Juan Pérez y Ana\.$/)
+    const a = debo.sessionAttributes
+    for (const t of ['el total', 'todo', 'con todas las personas', 'el total con todas las personas']) assert.match(voz(await s.preguntar(t, a)), /Debe 230000 pesos en total/, t)
+    for (const t of ['Pedro', 'a Pedro', 'solo a pedro', 'cuánto le debo a Pedro']) assert.match(voz(await s.preguntar(t, a)), /^A Pedro le debe 30000 pesos\./, t)
+    assert.match(voz(await s.preguntar('juan', deben.sessionAttributes)), /^Juan Pérez le debe 70000 pesos/)
+    assert.match(voz(await s.preguntar('cuánto me debe Ana', a)), /^Ana le debe 10000 pesos, en pausa/)
+    // Si no reconoce el nombre, repite las opciones; otra pregunta sigue su curso y "no" cierra.
+    for (const t of ['solo una persona', 'Ramiro']) assert.deepEqual((await s.preguntar(t, a)).sessionAttributes, a, t)
+    assert.deepEqual((await s.pedir('AMAZON.YesIntent', a)).sessionAttributes, a)
+    assert.match(voz(await s.preguntar('cuál es mi saldo', a)), /saldo total/)
+    assert.equal((await s.preguntar('no', a)).response.shouldEndSession, true)
+    // Preguntas ya concretas, o con una sola persona posible: responde directo.
+    for (const t of ['a quién le debo', 'cuánto debo en total']) assert.match(voz(await s.preguntar(t)), /230000/, t)
+    assert.match(voz(await simular().preguntar('cuánto debo')), /^A Luis le debe 200000 pesos/)
   },
   'responde deudas': async () => {
     const s = simular({ tono: 'cercano' })

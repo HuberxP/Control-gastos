@@ -21,7 +21,7 @@
 //   esperar(ms), ahora()
 // }
 
-import { faltaSemana, fechaVoz, interpretar, mencionadas, montoNuevo, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
+import { conDeuda, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, montoNuevo, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
 
 export const MESES = 3
 export const MAX_ENVIOS_DIA = 10
@@ -37,6 +37,7 @@ const TEXTOS = {
   formal: {
     saludo: 'Hola, soy Kaede. ¿Qué desea?',
     queDesea: '¿Qué desea?',
+    totalOPersona: (dir, nombres) => `¿Quiere el total o lo de una sola persona? ${dir === 'debo' ? 'Le debe a' : 'Le deben'} ${nombres}.`,
     cualSemana: '¿De esta semana, de la pasada o de la próxima?',
     ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar, corregir o borrar un gasto o un ingreso, decirle cómo cerró la quincena o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
@@ -82,6 +83,7 @@ const TEXTOS = {
   cercano: {
     saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
     queDesea: '¿Qué hacemos?',
+    totalOPersona: (dir, nombres) => `¿Quieres saber el total o lo de una sola persona? ${dir === 'debo' ? 'Le debes a' : 'Te deben'} ${nombres}.`,
     cualSemana: '¿La de esta semana, la pasada o la próxima?',
     ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto, corrijo o borro un gasto o un ingreso, te digo cómo cerró la quincena o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
@@ -212,6 +214,13 @@ const preguntarPermiso = (t) =>
 
 const preguntarSemana = (t, dato) =>
   respuesta(t.cualSemana, { seguir: true, atributos: { paso: 'semana', dato } })
+
+// Los nombres con deuda se le pasan a Alexa solo durante la conversación, para que los reconozca mejor al dictarlos.
+function preguntarPersona(t, direccion, nombres) {
+  const r = respuesta(t.totalOPersona(direccion, enumerar(nombres)), { seguir: true, atributos: { paso: 'deuda', direccion } })
+  r.response.directives = [{ type: 'Dialog.UpdateDynamicEntities', updateBehavior: 'REPLACE', types: [{ name: 'TEXTO', values: nombres.slice(0, 100).map((value) => ({ name: { value } })) }] }]
+  return r
+}
 
 function leerAnalisis(a, hoy) {
   const fecha = new Date(a.creado).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
@@ -369,6 +378,13 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
     if (semana) return contestar(await responder({ tema: 'horario', dato: atributos.dato }, semana, deps, t, pesos))
     if (!q?.tema) return preguntarSemana(t, atributos.dato)
   }
+  if (atributos.paso === 'deuda' && (!q?.tema || ['deudas', 'resumen'].includes(q.tema))) {
+    const direccion = q?.direccion ?? atributos.direccion
+    if (diceTotal(texto) || mencionadas(texto, await deps.terceros()).length) return contestar(await responder({ tema: 'deudas', direccion }, texto, deps, t, pesos))
+    if (!q?.tema) return preguntarPersona(t, direccion, await conDeuda(direccion, deps))
+  }
+  const nombres = await faltaPersona(q, texto, deps)
+  if (nombres) return preguntarPersona(t, q.direccion, nombres)
   if (q?.tema === 'horario' && faltaSemana(q, texto, deps.hoy())) return preguntarSemana(t, q.dato)
   if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
   if (q?.tema === 'analisis' || q?.tema === 'ultimo_analisis')
@@ -484,6 +500,7 @@ async function conversar(cuerpo, deps, inicio) {
       }
       if (atributos.paso === 'escuchar') return esperarAnalisis(atributos.id, inicio, deps, hoy, t)
       if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)
+      if (atributos.paso === 'deuda') return preguntarPersona(t, atributos.direccion, await conDeuda(atributos.direccion, deps))
       return respuesta(t.queDesea, { seguir: true })
     }
     case 'AMAZON.NoIntent':
@@ -504,6 +521,7 @@ async function conversar(cuerpo, deps, inicio) {
       // Si no entendió la respuesta al permiso, vuelve a preguntar: nunca se asume un sí.
       if (atributos.paso === 'permiso') return preguntarPermiso(t)
       if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)
+      if (atributos.paso === 'deuda') return preguntarPersona(t, atributos.direccion, await conDeuda(atributos.direccion, deps))
       return respuesta(t.noEntendi, { seguir: true })
   }
 }

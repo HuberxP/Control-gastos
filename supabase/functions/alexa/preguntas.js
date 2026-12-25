@@ -293,6 +293,20 @@ async function responderCierre(q, texto, deps, v, pesos) {
   return `${r} Frente a ${c.en_curso ? 'los mismos días de ' : ''}la anterior, ${v.has} gastado ${gasto ?? 'lo mismo'}${guardado ? ` y ahorrado ${guardado}` : ''}.${c.anterior_parcial ? ' La comparación es parcial, porque la quincena anterior no está registrada completa.' : ''}`
 }
 
+// ---- Deudas ----
+const conSaldo = async (deps) => (await deps.deudas()).filter((d) => d.estado !== 'saldada' && Number(d.pendiente) > 0)
+
+// "¿Cuánto debo?" sin nombrar a nadie: los nombres para preguntar si quiere el total o una persona.
+// null si la pregunta ya es concreta ("¿a quién le debo?", "¿cuánto debo en total?") o si no hay entre quién escoger.
+export async function faltaPersona(q, texto, deps) {
+  if (q?.tema !== 'deudas' || !q.direccion || q.vencidas || /\bquien(es)?\b/.test(normalizar(texto)) || diceTotal(texto)) return null
+  if (mencionadas(texto, await deps.terceros()).length) return null
+  const nombres = await conDeuda(q.direccion, deps)
+  return nombres.length > 1 ? nombres : null
+}
+export const conDeuda = async (direccion, deps) => [...new Set((await conSaldo(deps)).filter((d) => d.direccion === direccion).map((d) => d.tercero))]
+export const diceTotal = (texto) => /\b(total|todo|todos|todas|cada|ambos|ambas)\b/.test(normalizar(texto))
+
 // ---- Plan de dinero ----
 // Las cifras salen de plan_dinero(), la misma función de la app. Solo recomienda: nunca mueve dinero.
 async function responderPlan(q, texto, deps, v, pesos) {
@@ -347,7 +361,7 @@ export async function responder(q, texto, deps, v, pesos) {
       return `En los últimos 30 días ${v.has} gastado en promedio ${pesos(r.gasto_diario)} por día.${dias}`
     }
     case 'deudas': {
-      const todas = (await deps.deudas()).filter((d) => d.estado !== 'saldada' && Number(d.pendiente) > 0)
+      const todas = await conSaldo(deps)
       const personas = mencionadas(texto, await deps.terceros()).map((p) => p.nombre)
       const hoy = deps.hoy()
       const filas = todas.filter((d) =>
@@ -432,5 +446,5 @@ export async function responder(q, texto, deps, v, pesos) {
   }
   return null
 }
-const enumerar = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : xs[0])
+export const enumerar = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : xs[0])
 const mayuscula = (s) => s[0].toUpperCase() + s.slice(1)

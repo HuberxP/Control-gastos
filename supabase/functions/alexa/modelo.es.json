@@ -1087,6 +1087,66 @@
               "name": {
                 "value": "compara esta quincena con la anterior"
               }
+            },
+            {
+              "name": {
+                "value": "el total"
+              }
+            },
+            {
+              "name": {
+                "value": "solo el total"
+              }
+            },
+            {
+              "name": {
+                "value": "el total con todas las personas"
+              }
+            },
+            {
+              "name": {
+                "value": "con todas las personas"
+              }
+            },
+            {
+              "name": {
+                "value": "de todos"
+              }
+            },
+            {
+              "name": {
+                "value": "solo una persona"
+              }
+            },
+            {
+              "name": {
+                "value": "lo de Juan"
+              }
+            },
+            {
+              "name": {
+                "value": "a Juan"
+              }
+            },
+            {
+              "name": {
+                "value": "con María"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me debe María"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto le debo a Juan"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto debo en total"
+              }
             }
           ]
         },
