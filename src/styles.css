@@ -476,6 +476,10 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .dias-aplicar { display:grid; grid-template-columns:repeat(7, 1fr); gap:.3rem; }
 .dias-aplicar button { min-height:44px; padding:0; border:1px solid var(--borde); border-radius:10px; background:var(--hundido); color:var(--tenue); font:inherit; font-size:.85rem; cursor:pointer; }
 .dias-aplicar .activo { border-color:var(--acento); background:#0c2a3d; color:var(--txt); font-weight:600; }
+.dias-aplicar .en-otro { border-style:dashed; opacity:.55; }
+.bloque { position:relative; min-width:0; margin:.3rem 0 0; padding:.8rem; display:flex; flex-direction:column; gap:.7rem; border:1px solid var(--borde); border-radius:12px; } .bloque legend { padding:0 .35rem; font-weight:600; }
+.bloque-quitar { position:absolute; top:-1.7rem; right:.6rem; }
+.vista-semana { list-style:none; margin:0; padding:.3rem .8rem; background:var(--hundido); border-radius:10px; font-size:.9rem; } .vista-semana li { display:flex; justify-content:space-between; gap:.75rem; padding:.3rem 0; }
 
 /* ---------- Accesos con ícono de color ---------- */
 .azul { --tono:#38bdf8; } .verde { --tono:#4ade80; } .violeta { --tono:#a78bfa; } .gris { --tono:#b6bcc6; }

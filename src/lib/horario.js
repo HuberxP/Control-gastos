@@ -23,6 +23,20 @@ export function proximoTurno(filas, hoy, hora) {
     .find((d) => d.fin > ahora) ?? null
 }
 
+// Primer día de descanso desde hoy (incluido).
+export const proximoDescanso = (filas, hoy) =>
+  filas.filter((d) => d.libre && d.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))[0] ?? null
+
+// Arma la semana a partir de bloques [{ dias: [fechas], entrada, salida }]. Devuelve solo los días que hay que guardar:
+// los de los bloques y, si `descansar`, los que quedan vacíos. Un día ya guardado que no está en un bloque no se toca.
+export function armarSemana(semana, bloques, guardados, descansar) {
+  return semana.flatMap((fecha) => {
+    const b = bloques.find((x) => x.dias.includes(fecha))
+    if (b) return [{ fecha, libre: false, entrada: b.entrada, salida: b.salida }]
+    return descansar && !guardados.some((d) => d.fecha === fecha) ? [{ fecha, libre: true, entrada: null, salida: null }] : []
+  })
+}
+
 export const hora12 = (h) => { const [a, m] = h.split(':').map(Number); return `${((a + 11) % 12) + 1}:${String(m).padStart(2, '0')}\u00a0${a < 12 ? 'a.\u00a0m.' : 'p.\u00a0m.'}` }
 
 // Un turno de más de 14 h casi siempre es un AM/PM equivocado (10 p. m. a 6 p. m. en vez de 6 a. m.).
