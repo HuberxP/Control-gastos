@@ -83,6 +83,11 @@ export const guardarTonoIA = async (tono_ia) =>
 export const revisarTope = async (categoria_id, monto) =>
   check(await supabase.rpc('revisar_tope', { p_categoria_id: categoria_id, p_monto: monto }))
 
+// ---------- Plan de dinero (ahorro, comidas y libre hasta el próximo pago) ----------
+export const getPlan = async () => check(await supabase.rpc('plan_dinero'))
+export const getConfigPlan = async () => check(await supabase.from('ajustes').select('cuenta_ahorro_id,categoria_comida_id,ahorro_pct,colchon').eq('id', 1).single())
+export const guardarConfigPlan = async (c) => check(await supabase.from('ajustes').update(limpiar(c)).eq('id', 1).select('id').single())
+
 // Totales por mes de los últimos N meses (ingresos vs egresos, sin movimientos de deudas).
 export const getHistorialMensual = async (meses = 12) => {
   const d = new Date()
