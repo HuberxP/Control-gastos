@@ -84,6 +84,8 @@ export function interpretar(texto) {
   const t = normalizar(texto)
   if (!t) return null
   const es = (r) => r.test(t)
+  if (es(/^((no|ya|gracias|muchas|bueno|nada|mas|eso|es|todo|seria) ?)+$/) && es(/^no$|\b(ya|gracias|nada|eso)\b|^no mas$/)) return { tema: 'cerrar' }
+  if (es(/^(es que )?(ya )?(no (me )?(recuerdo|acuerdo)|se me olvido)( (de )?(que|como|nada)\b.*)?$|^ayuda(me)?$|\bque (mas )?(puedes hacer|puede hacer|sabes hacer|sabe hacer|(te |le )?puedo (preguntar|pedir)\w*)\b/)) return { tema: 'ayuda' }
   const pregunta = es(/\b(cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|como|dime|cuentame|muestrame)\b/)
 
   const orden = es(/\b(registr|anot|agreg|anad|apunt|ingresa\b|mete\b|guarda\b)\w*/) && es(/\b(gast|ingres|pag|compr|entrada)/)
@@ -99,7 +101,7 @@ export function interpretar(texto) {
       return { tema: 'nomina', dato: 'pago' }
   }
 
-  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|laboro|descansos?|descansar|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
+  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|trabaje|laboro|descansos?|descansar|descanse|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
     return { tema: 'horario', dato: es(/\b(entro|entrar)\b/) ? 'entrada' : es(/\b(salgo|salir)\b/) ? 'salida' : es(/\b(descans\w*|libro)\b/) ? (es(/\b(cuando|proximo|siguiente|cuanto)\b/) ? 'proximo_descanso' : 'descanso') : es(/\bque dias?\b|\bcuantos dias\b|\bresumen\b/) ? 'dias' : null }
 
   // Plan de ahorro de la app ("¿cuánto paso a Nu?"). Va antes de deudas: "cuánto debería ahorrar" no es una deuda.
@@ -167,10 +169,24 @@ export function rangoHorario(texto, hoy) {
   if (/\bmanana\b/.test(t)) return uno(mover(hoy, 1), 'mañana')
   if (/\bhoy\b/.test(t)) return uno(hoy, 'hoy')
   if (/(proxima|siguiente|otra) semana|semana (que viene|entrante|siguiente|proxima)/.test(t)) return semana(1, 'la próxima semana')
-  if (/semana pasada/.test(t)) return semana(-1, 'la semana pasada')
+  if (/semana (pasada|anterior)/.test(t)) return semana(-1, 'la semana pasada')
   const i = DIAS_NOMBRE.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t))
   if (i >= 0) return uno(mover(hoy, (i - diaSemana(hoy) + 7) % 7), `el ${DIAS_VOZ[i]}`)
   return /semana|horario/.test(t) ? semana(0, 'esta semana') : null
+}
+
+// "¿Cuál es mi horario?" sin decir cuándo: hay que preguntar la semana.
+export const faltaSemana = (q, texto, hoy) => {
+  const t = normalizar(texto)
+  return !/\bsemana\b/.test(t) && !rangoHorario(t.replace(/\bhorarios?\b/g, ''), hoy) && (['dias', 'descanso'].includes(q.dato) || (!q.dato && /\bhorarios?\b/.test(t)))
+}
+
+// La respuesta a esa pregunta: "la próxima", "de la pasada", "esta" o un día ("mañana").
+export function semanaDicha(texto, hoy) {
+  const t = normalizar(texto)
+  if (/\b(pasada|anterior|paso)\b/.test(t)) return 'semana pasada'
+  if (/\b(proxima|siguiente|otra|viene|entrante)\b/.test(t)) return 'próxima semana'
+  return /\b(esta|actual|presente)\b/.test(t) ? 'esta semana' : rangoHorario(t, hoy) && t
 }
 
 export function horaVoz(h) {
@@ -200,14 +216,18 @@ async function responderHorario(q, texto, deps, v) {
   }
   const { desde, hasta, nombre } = r ?? rangoHorario('semana', hoy)
   const dias = await deps.horario(desde, hasta)
-  if (!dias.length) return `No ${v.tienes} horario guardado para ${nombre}.`
+  const conFecha = (f) => `${DIAS_VOZ[diaSemana(f)]} ${fechaVoz(f)}`
+  const fechas = desde === hasta ? '' : `, del ${conFecha(desde)} al ${conFecha(hasta)}`
+  if (!dias.length) return `No ${v.tienes} horario guardado para ${nombre}${fechas}.`
+  const Semana = `${mayuscula(nombre)}${fechas}`
+  const [trabajas, descansas] = hasta < hoy ? [v.trabajaste, v.descansaste] : [v.trabajas, v.descansas]
   if (desde === hasta) {
     const [d] = dias
     return d.libre ? `${mayuscula(nombre)} ${v.tienes} descanso.` : `${mayuscula(nombre)} ${v.entras} a ${conArticulo(d.entrada)} y ${v.sales} a ${conArticulo(d.salida)}.`
   }
   if (q.dato === 'descanso' || q.dato === 'proximo_descanso') {
     const libres = dias.filter((d) => d.libre).map((d) => DIAS_VOZ[diaSemana(d.fecha)])
-    return libres.length ? `${mayuscula(nombre)} ${v.descansas} ${enumerar(libres)}.` : `${mayuscula(nombre)} no ${v.tienes} días de descanso guardados.`
+    return libres.length ? `${Semana}, ${descansas} ${enumerar(libres)}.` : `${Semana}, no hay días de descanso guardados.`
   }
   // Junta días seguidos con el mismo turno: "de lunes a viernes, de 6 de la mañana a 2 de la tarde".
   const grupos = []
@@ -222,10 +242,10 @@ async function responderHorario(q, texto, deps, v) {
     const libres = dias.filter((d) => d.libre).map((d) => nom(d.fecha))
     const sinDefinir = Array.from({ length: 7 }, (_, i) => mover(desde, i)).filter((f) => !dias.some((d) => d.fecha === f)).map(nom)
     const minutos = suma(turnos, (d) => { const [a, b, c, e] = `${d.entrada}:${d.salida}`.split(':').map(Number); return (c * 60 + e - a * 60 - b + 1440) % 1440 || 1440 })
-    return (turnos.length ? `${mayuscula(nombre)} ${v.trabajas} ${turnos.length} ${turnos.length === 1 ? 'día' : 'días'}, ${horasVoz(minutos)} en total: ${grupos.filter((g) => g.voz !== 'descanso').map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.` : `${mayuscula(nombre)} no ${v.tienes} turnos guardados.`) +
-      (libres.length ? ` ${mayuscula(v.descansas)} ${enumerar(libres)}.` : '') + (sinDefinir.length ? ` Sin definir: ${enumerar(sinDefinir)}.` : '')
+    return (turnos.length ? `${Semana}, ${trabajas} ${turnos.length} ${turnos.length === 1 ? 'día' : 'días'}, ${horasVoz(minutos)} en total: ${grupos.filter((g) => g.voz !== 'descanso').map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.` : `${Semana}, no hay turnos guardados.`) +
+      (libres.length ? ` ${mayuscula(descansas)} ${enumerar(libres)}.` : '') + (sinDefinir.length ? ` Sin definir: ${enumerar(sinDefinir)}.` : '')
   }
-  return `${mayuscula(nombre)}: ${grupos.map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.`
+  return `${Semana}: ${grupos.map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.`
 }
 
 // ---- Plan de dinero ----

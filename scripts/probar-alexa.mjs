@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe } from '../src/lib/horario.js'
-import { interpretar, numero, periodo, pinDictado, responder } from '../supabase/functions/alexa/preguntas.js'
+import { interpretar, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
@@ -296,7 +296,7 @@ const casos = {
     assert.equal(interpretar('qué clima hace').tema, null)
     // Todos los ejemplos con los que se entrena Alexa deben entenderse.
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
-    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema, name.value)
+    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23'), name.value)
   },
   'responde deudas': async () => {
     const s = simular({ tono: 'cercano' })
@@ -329,11 +329,11 @@ const casos = {
   'responde el horario': async () => {
     const s = simular({ tono: 'cercano' })
     const di = async (t) => voz(await s.preguntar(t))
-    assert.equal(await di('cuál es mi horario para esta semana'), 'Esta semana: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. viernes, descanso. sábado, de 10 de la noche a 6 de la mañana. domingo, descanso.')
+    assert.equal(await di('cuál es mi horario para esta semana'), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. viernes, descanso. sábado, de 10 de la noche a 6 de la mañana. domingo, descanso.')
     assert.equal(await di('a qué hora entro mañana'), 'Mañana entras a la 1 y 30 de la tarde y sales a las 9 de la noche.')
     assert.equal(await di('trabajo el domingo'), 'El domingo tienes descanso.')
-    assert.equal(await di('qué días descanso'), 'Esta semana descansas viernes y domingo.')
-    assert.match(await di('cuál es mi horario de la próxima semana'), /No tienes horario guardado para la próxima semana/)
+    assert.equal(await di('qué días descanso esta semana'), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre, descansas viernes y domingo.')
+    assert.match(await di('cuál es mi horario de la próxima semana'), /No tienes horario guardado para la próxima semana, del lunes 28 de diciembre al domingo 3 de enero\./)
     assert.match(await di('a qué hora salgo'), /^Hoy entras a las 6 .* sales a las 2 de la tarde/)
     assert.match(await di('a qué hora entro'), /^Mañana entras/) // el de hoy ya empezó
     s.hora = '15:00'
@@ -342,19 +342,57 @@ const casos = {
   'resumen de los días de trabajo y próximo descanso': async () => {
     const s = simular({ tono: 'cercano' })
     const di = async (t) => voz(await s.preguntar(t))
-    assert.equal(await di('qué días me toca trabajar'), 'Esta semana trabajas 5 días, 39 horas y 30 minutos en total: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. sábado, de 10 de la noche a 6 de la mañana. Descansas viernes y domingo.')
-    assert.equal(await di('dame un resumen de mi horario de trabajo'), await di('qué días me toca trabajar'))
+    assert.equal(await di('qué días me toca trabajar esta semana'), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre, trabajas 5 días, 39 horas y 30 minutos en total: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. sábado, de 10 de la noche a 6 de la mañana. Descansas viernes y domingo.')
+    assert.equal(await di('dame un resumen de mi horario de trabajo de esta semana'), await di('qué días me toca trabajar esta semana'))
     assert.equal(await di('cuándo me toca descanso'), 'Tu próximo descanso es el viernes 25 de diciembre. Después, el domingo 27 de diciembre.')
     s.deps.hoy = () => '2026-12-26'
     assert.equal(await di('cuándo descanso'), 'Tu próximo descanso es mañana, domingo 27 de diciembre.')
     s.deps.hoy = () => '2026-12-28'
     assert.match(await di('cuándo descanso'), /No tienes descansos guardados/)
-    assert.match(await di('qué días trabajo'), /No tienes horario guardado para esta semana/)
+    assert.match(await di('qué días trabajo esta semana'), /No tienes horario guardado para esta semana/)
+  },
+  'pregunta de qué semana es el horario': async () => {
+    const s = simular({ tono: 'cercano', pin: '0412' }) // el horario sigue sin pedir PIN
+    for (const [t, dato] of [['cuál es mi horario', null], ['qué días me toca trabajar', 'dias'], ['qué días descanso', 'descanso']]) {
+      const r = await s.preguntar(t)
+      assert.match(voz(r), /esta semana, la pasada o la próxima\?/, t)
+      assert.deepEqual(r.sessionAttributes, { paso: 'semana', dato }, t)
+    }
+    const a = { paso: 'semana', dato: 'dias' }
+    const di = async (t) => voz(await s.preguntar(t, a))
+    for (const t of ['esta', 'de esta semana', 'la actual']) assert.match(await di(t), /^Esta semana, del lunes 21 de diciembre .*trabajas 5 días/, t)
+    for (const t of ['la próxima', 'la que viene', 'la otra']) assert.match(await di(t), /próxima semana, del lunes 28/, t)
+    assert.match(await di('mañana'), /^Mañana entras/)
+    s.deps.hoy = () => '2026-12-30'
+    for (const t of ['la pasada', 'de la semana anterior']) assert.match(await di(t), /^La semana pasada, del lunes 21 .*trabajaste 5 días.*Descansaste viernes/, t)
+    for (const r of [await s.preguntar('ajá pues', a), await s.pedir('AMAZON.YesIntent', a), await s.pedir('AMAZON.FallbackIntent', a)]) assert.deepEqual(r.sessionAttributes, a)
+    assert.match(voz(await s.preguntar('cuál es mi saldo', a)), /PIN/)
+    assert.equal((await s.preguntar('gracias', a)).response.shouldEndSession, true)
+    assert.match(voz(await s.preguntar('a qué hora salgo', a)), /próximos días|sales/) // otra pregunta sigue su camino
+  },
+  'saludo corto, ayuda solo si se pide y cierre con no, ya o gracias': async () => {
+    const s = simular()
+    const abrir = await atender({ request: { type: 'LaunchRequest' } }, s.deps)
+    assert.equal(voz(abrir), 'Hola, soy Kaede. ¿Qué desea?')
+    assert.doesNotMatch(voz(await s.preguntar('qué clima hace')), /horario|quincena/)
+    for (const t of ['no recuerdo', 'no me acuerdo qué puedo preguntar', 'ayuda', 'qué puedes hacer']) assert.match(voz(await s.preguntar(t)), /quién le debe.*quincena/, t)
+    assert.equal(interpretar('no recuerdo cuánto debo').tema, 'deudas')
+    assert.equal(interpretar('ayúdame a registrar un gasto').tema, 'registrar')
+    for (const t of ['no', 'ya', 'gracias', 'no gracias', 'ya no más', 'eso es todo', 'ya gracias']) {
+      const r = await s.preguntar(t)
+      assert.deepEqual([voz(r), r.response.shouldEndSession], ['De acuerdo. Hasta luego.', true], t)
+    }
+    assert.notEqual(interpretar('ya está listo')?.tema, 'cerrar')
+    // Con algo pendiente, "ya" o "gracias" nunca cuentan como un sí.
+    const { sessionAttributes: mov } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu' })
+    assert.match(voz(await s.preguntar('ya', mov)), /no registré nada/)
+    assert.match(voz(await s.preguntar('gracias', { paso: 'permiso' })), /no envié/)
+    assert.deepEqual([s.guardados, s.envios], [[], 0])
   },
   'día sin definir se dice': async () => {
     const s = simular()
     s.deps.horario = async () => [turno('2026-12-22', '06:00', '14:00'), turno('2026-12-23')]
-    assert.equal(voz(await s.preguntar('qué días trabajo')), 'Esta semana trabaja 1 día, 8 horas en total: martes, de 6 de la mañana a 2 de la tarde. Descansa miércoles. Sin definir: lunes, jueves, viernes, sábado y domingo.')
+    assert.equal(voz(await s.preguntar('qué días trabajo esta semana')), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre, trabaja 1 día, 8 horas en total: martes, de 6 de la mañana a 2 de la tarde. Descansa miércoles. Sin definir: lunes, jueves, viernes, sábado y domingo.')
   },
   'pago estimado y horas extra': async () => {
     const s = simular()
@@ -486,7 +524,7 @@ const casos = {
     // Alexa lee esos mismos días, sin cambios en la función.
     const v = { tienes: 'tienes', descansas: 'descansas', entras: 'entras', sales: 'sales' }
     const deps = { hoy: () => semana[0], hora: () => '09:00', horario: async (a, b) => filas.filter((d) => d.fecha >= a && d.fecha <= b) }
-    assert.equal(await responder({ tema: 'horario', dato: 'descanso' }, 'qué días descanso', deps, v), 'Esta semana descansas lunes y domingo.')
+    assert.equal(await responder({ tema: 'horario', dato: 'descanso' }, 'qué días descanso', deps, v), 'Esta semana, del lunes 28 de diciembre al domingo 3 de enero, descansas lunes y domingo.')
   },
   'pregunta libre: pedir consejo exige permiso y una frase suelta no lo da': async () => {
     const s = simular()
