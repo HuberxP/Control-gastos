@@ -111,6 +111,25 @@ const deps = {
     ])
     return { cuentas: ok(cuentas), categorias: ok(categorias) }
   },
+  hoy: () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }),
+  deudas: async () => ok(await db.from('v_deudas').select('tercero,direccion,pendiente,estado,fecha_limite')),
+  terceros: async () => ok(await db.from('terceros').select('nombre')),
+  metas: async () => ok(await db.from('metas').select('nombre,objetivo,ahorrado,activa')),
+  // Igual que la app: los movimientos de deudas y las transferencias no cuentan como ingresos ni gastos.
+  movimientos: async (desde: string, hasta: string) => {
+    const filas = []
+    for (let i = 0; ; i += 1000) {
+      const pagina = ok(await db.from('movimientos').select('tipo,monto,categoria_id').is('deuda_id', null).neq('tipo', 'transferencia')
+        .gte('fecha', desde).lte('fecha', hasta).order('id').range(i, i + 999))
+      filas.push(...pagina)
+      if (pagina.length < 1000) return filas
+    }
+  },
+  ultimosMovimientos: async (tipo: string | null) => {
+    let q = db.from('v_movimientos').select('fecha,tipo,monto,categoria').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(5)
+    if (tipo) q = q.eq('tipo', tipo).is('deuda_id', null)
+    return ok(await q)
+  },
   // La fecha la pone la base (hoy en Colombia).
   registrar: async ({ tipo, monto, categoria_id, cuenta_id }: Record<string, unknown>) =>
     ok(await db.from('movimientos').insert({ tipo, monto, categoria_id, cuenta_id, origen: 'alexa' }).select('id').single()),

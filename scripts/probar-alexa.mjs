@@ -1,12 +1,15 @@
 // Pruebas de la skill de Alexa con datos simulados: npm run test:alexa
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { interpretar, numero, periodo } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
   hoy: '2026-12-23', saldo_total: 1500000, fijos_pendientes: 300000, saldo_libre: 1200000, gasto_diario: 40000,
   cuentas: [{ nombre: 'Banco A', saldo: 1600000 }, { nombre: 'Efectivo', saldo: -100000 }],
-  topes: [{ id: 1, categoria: 'Mercado', tope: 500000, gastado: 200000 }],
+  topes: [{ id: 1, categoria: 'Mercado', tope: 500000, gastado: 200000 }, { id: 2, categoria: 'Ropa', tope: 100000, gastado: 130000 }],
+  dias_saldo: 37, mes: { ingresos: 2000000, egresos: 700000 }, deudas: { me_deben: 80000, debo: 200000 },
+  recurrentes: [{ nombre: 'Internet', tipo: 'egreso', monto: 300000 }, { nombre: 'Beca', tipo: 'ingreso', monto: 1 }],
 }
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
@@ -23,6 +26,19 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
       cuentas: [{ id: 1, nombre: 'Banco A' }, { id: 2, nombre: 'Nu' }],
       categorias: [{ id: 10, nombre: 'Comidas', tipo: 'egreso' }, { id: 11, nombre: 'Ropa', tipo: 'egreso' }, { id: 20, nombre: 'Nómina', tipo: 'ingreso' }],
     }),
+    hoy: () => '2026-12-23',
+    deudas: async () => [
+      { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '50000', estado: 'activa', fecha_limite: '2026-12-01' },
+      { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '20000', estado: 'activa', fecha_limite: null },
+      { tercero: 'Ana', direccion: 'me_deben', pendiente: '10000', estado: 'pausada', fecha_limite: null },
+      { tercero: 'Luis', direccion: 'debo', pendiente: '200000', estado: 'activa', fecha_limite: null },
+      { tercero: 'Pagado', direccion: 'debo', pendiente: '0', estado: 'saldada', fecha_limite: null },
+    ],
+    terceros: async () => ['Juan Pérez', 'Ana', 'Luis', 'Pedro'].map((nombre) => ({ nombre })),
+    metas: async () => [{ nombre: 'Viaje', objetivo: 1000000, ahorrado: 400000, activa: true }, { nombre: 'Vieja', objetivo: 1, ahorrado: 0, activa: false }],
+    movimientos: async (desde, hasta) => { s.rango = [desde, hasta]; return [
+      { tipo: 'egreso', monto: 30000, categoria_id: 10 }, { tipo: 'egreso', monto: 50000, categoria_id: 11 }, { tipo: 'egreso', monto: 5000, categoria_id: null }, { tipo: 'ingreso', monto: 900000, categoria_id: 20 }] },
+    ultimosMovimientos: async (tipo) => [{ fecha: '2026-12-22', tipo: 'egreso', monto: 30000, categoria: 'Comidas' }].filter((m) => !tipo || m.tipo === tipo),
     registrar: async (m) => { if (fallaRegistro) throw new Error('simulado'); s.guardados.push(m) },
     resumen: async () => RESUMEN,
     datosIA: async () => ({ saldo_total: 1 }),
@@ -39,6 +55,7 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
     },
   }
   // slots: { monto: '20000' } → el formato de Alexa
+  s.preguntar = (texto, attributes = {}) => s.pedir('PreguntaIntent', attributes, { texto })
   s.pedir = (nombre, attributes = {}, slots = {}) => atender({ request: { type: 'IntentRequest', intent: { name: nombre, slots: Object.fromEntries(Object.entries(slots).map(([k, value]) => [k, { name: k, value }])) } }, session: { attributes } }, s.deps)
   return s
 }
@@ -216,10 +233,109 @@ const casos = {
     assert.equal(buscar(arriendo, op).id, 3)
     assert.equal(buscar(undefined, op), null)
   },
+  'montos dictados': () => {
+    for (const [t, n] of [['veinte mil', 20000], ['20 mil pesos', 20000], ['20.000', 20000], ['un gasto de 20 lucas', 20000], ['un millón y medio', 1500000], ['medio millón', 500000],
+      ['dos millones trescientos cincuenta mil', 2350000], ['2 mil 500', 2500], ['ciento veinticinco mil', 125000], ['un gasto', null], ['mil', 1000], ['dos palos', 2000000], ['nada', null]])
+      assert.equal(numero(t), n, t)
+  },
+  'periodos': () => {
+    const p = (t, hoy = '2026-12-23') => { const { desde, hasta } = periodo(t, hoy); return `${desde}/${hasta}` }
+    assert.equal(p('cuánto gasté'), '2026-12-01/2026-12-31')
+    assert.equal(p('ayer'), '2026-12-22/2026-12-22')
+    assert.equal(p('esta semana'), '2026-12-21/2026-12-23')
+    assert.equal(p('la semana pasada'), '2026-12-14/2026-12-20')
+    assert.equal(p('el mes pasado', '2027-01-05'), '2026-12-01/2026-12-31')
+    assert.equal(p('en noviembre', '2027-01-05'), '2026-11-01/2026-11-30')
+    assert.equal(p('este año'), '2026-01-01/2026-12-23')
+  },
+  'entiende muchas formas de preguntar': () => {
+    const debe = ['quién me debe', 'dame quién me debe', 'cuánto me deben', 'me debe algo Juan', 'a quién le presté plata', 'qué tengo por cobrar', 'quiénes me están debiendo', 'cuánta plata me deben en total']
+    const debo = ['a quién le debo', 'cuánto debo', 'cuánto le debo a Luis', 'cuánto estoy debiendo', 'quién me prestó', 'qué tengo por pagar']
+    for (const t of debe) assert.deepEqual([interpretar(t).tema, interpretar(t).direccion], ['deudas', 'me_deben'], t)
+    for (const t of debo) assert.deepEqual([interpretar(t).tema, interpretar(t).direccion], ['deudas', 'debo'], t)
+    const temas = {
+      deudas: ['cómo van mis deudas', 'qué deudas tengo vencidas'],
+      saldo: ['cuánta plata tengo', 'cuánto hay en nequi', 'cuánto tengo en efectivo', 'dime mi saldo', 'cómo estoy de plata'.replace('cómo estoy', 'cuánto tengo')],
+      cuentas: ['cuánto hay en mis cuentas', 'cuánto tengo en cada cuenta'],
+      disponible: ['cuánto puedo gastar', 'cuánta plata me queda', 'cuánto tengo libre'],
+      ritmo: ['para cuántos días me alcanza', 'cuánto gasto al día'],
+      totales: ['cuáles son mis ingresos', 'cuántos son los ingresos', 'cuánto me ha entrado', 'cuánto gané este mes', 'cuánto he gastado', 'cuánto gasté el mes pasado', 'en qué se me va la plata', 'en qué gasto más', 'cuánto llevo gastado en comida', 'cuánto recibí en noviembre'],
+      balance: ['ingresos y gastos del mes', 'cómo va el balance'],
+      metas: ['cómo van mis metas', 'cuánto llevo ahorrado'],
+      topes: ['cómo voy con el presupuesto', 'me pasé de algún tope'],
+      fijos: ['qué me falta por pagar', 'qué gastos fijos tengo', 'qué tengo que pagar este mes'],
+      ultimos: ['mis últimos movimientos', 'cuál fue mi último gasto', 'qué fue lo último que compré'],
+      resumen: ['dame un resumen', 'cómo voy', 'cómo están mis finanzas'],
+      analisis: ['dame un consejo', 'analiza mis gastos'], ultimo_analisis: ['léeme el último análisis'],
+      registrar: ['gasté veinte mil en comida', 'anótame un gasto de diez mil', 'me pagaron 500 mil', 'quiero agregar un ingreso'],
+    }
+    for (const [tema, ts] of Object.entries(temas)) for (const t of ts) assert.equal(interpretar(t).tema, tema, t)
+    assert.equal(interpretar('qué clima hace').tema, null)
+    // Todos los ejemplos con los que se entrena Alexa deben entenderse.
+    const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
+    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema, name.value)
+  },
+  'responde deudas': async () => {
+    const s = simular({ tono: 'cercano' })
+    const di = async (t) => voz(await s.preguntar(t))
+    assert.equal(await di('quién me debe'), 'Te deben 80000 pesos en total. Juan Pérez te debe 70000 pesos. Ana te debe 10000 pesos, en pausa.')
+    assert.equal(await di('cuánto me debe juan'), 'Juan Pérez te debe 70000 pesos.')
+    assert.equal(await di('a quién le debo'), 'A Luis le debes 200000 pesos.')
+    assert.match(await di('cuánto me debe pedro'), /No encontré/)
+    assert.match(await di('qué deudas tengo vencidas'), /Juan Pérez te debe 50000 pesos\. No debes plata en deudas vencidas/)
+    assert.equal(voz(await simular().preguntar('a quién le debo')), 'A Luis le debe 200000 pesos.')
+  },
+  'responde saldo, ingresos, gastos, metas, topes y fijos': async () => {
+    const s = simular()
+    const di = async (t) => voz(await s.preguntar(t))
+    assert.equal(await di('cuánto tengo en efectivo'), 'Efectivo: menos 100000 pesos.')
+    assert.equal(await di('cuáles son mis ingresos'), 'Este mes ha recibido 900000 pesos. Lo principal: Nómina, 900000 pesos.')
+    assert.equal(await di('cuánto gasté en comida ayer'), 'Ayer ha gastado 30000 pesos en Comidas.')
+    assert.deepEqual(s.rango, ['2026-12-22', '2026-12-22'])
+    assert.match(await di('en qué se me va la plata'), /85000 pesos\. Lo que más pesa: Ropa, 50000 pesos\. Comidas, 30000/)
+    assert.match(await di('cómo va el balance'), /balance es 815000 pesos/)
+    assert.equal(await di('cómo van mis metas'), 'Viaje: lleva 400000 pesos de 1000000 pesos y faltan 600000 pesos.')
+    assert.match(await di('me pasé de algún tope'), /quedan 300000 pesos\. Ropa: .*30000 pesos por encima/)
+    assert.equal(await di('qué me falta por pagar'), 'Le faltan 300000 pesos en gastos fijos este mes. Internet: 300000 pesos.')
+    assert.match(await di('cuál fue mi último gasto'), /22 de diciembre, gasto de 30000 pesos en Comidas/)
+    assert.match(await di('cómo voy'), /recibido 2000000 pesos y gastado 700000 pesos.*le deben 80000 pesos y debe 200000/)
+    assert.match(await di('cuánto puedo gastar'), /1200000 pesos disponibles/)
+    assert.match(await di('para cuántos días me alcanza'), /unos 37 días/)
+    assert.equal(s.envios, 0)
+  },
+  'pregunta libre: pedir consejo exige permiso y una frase suelta no lo da': async () => {
+    const s = simular()
+    const r = await s.preguntar('dame un consejo')
+    assert.deepEqual(r.sessionAttributes, { paso: 'permiso' })
+    assert.match(voz(await s.preguntar('pues no sé', r.sessionAttributes)), /¿Autoriza/)
+    assert.equal(s.envios, 0)
+  },
+  'registro dictado de corrido y respuestas como texto libre': async () => {
+    const s = simular()
+    const r = await s.preguntar('gasté veinte mil en comida con nu')
+    assert.deepEqual(r.sessionAttributes.mov, { tipo: 'egreso', monto: 20000, categoria_id: 10, cuenta_id: 2 })
+    let p = await s.preguntar('quiero agregar un gasto')
+    for (const [dato, sigue] of [['quince mil', 'categoria'], ['ropa', 'cuenta']]) {
+      p = await s.preguntar(dato, p.sessionAttributes)
+      assert.equal(p.response.directives[0].slotToElicit, sigue)
+      assert.equal(p.response.directives[0].updatedIntent.name, 'GastoIntent')
+    }
+    assert.match(voz(await s.preguntar('cuál es mi saldo', p.sessionAttributes)), /saldo total/)
+    p = await s.preguntar('nu', p.sessionAttributes)
+    assert.deepEqual(p.sessionAttributes.mov, { tipo: 'egreso', monto: 15000, categoria_id: 11, cuenta_id: 2 })
+    assert.match(voz(await s.preguntar('ajá pues', p.sessionAttributes)), /¿Lo confirma/)
+    assert.deepEqual(s.guardados, [])
+  },
+  'en una conversación abierta se puede seguir preguntando': async () => {
+    const s = simular()
+    const r = await atender({ request: { type: 'IntentRequest', intent: { name: 'SaldoIntent' } }, session: { new: false } }, s.deps)
+    assert.equal(r.response.shouldEndSession, false)
+    assert.match(voz(r), /¿Desea algo más\?$/)
+  },
   'cada intención del modelo tiene respuesta': async () => {
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url)))
     for (const i of m.interactionModel.languageModel.intents) {
-      if (i.name === 'AMAZON.FallbackIntent') continue
+      if (['AMAZON.FallbackIntent', 'PreguntaIntent'].includes(i.name)) continue
       assert.doesNotMatch(voz(await simular().pedir(i.name)), /No le entendí/, i.name)
     }
   },

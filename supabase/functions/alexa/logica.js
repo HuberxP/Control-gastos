@@ -7,10 +7,14 @@
 //   pendiente(), ultimo(), leer(id), enviadosHoy(): consultas a la tabla analisis_ia
 //   tono(): 'formal' o 'cercano' (Ajustes → Perfil IA)
 //   catalogos(): { cuentas, categorias } activas
+//   deudas(), terceros(), metas(), movimientos(desde, hasta), ultimosMovimientos(tipo): lecturas para las preguntas libres
+//   hoy(): fecha de hoy en Colombia
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
 //   esperar(ms), ahora()
 // }
+
+import { interpretar, mencionadas, numero, palabras, responder } from './preguntas.js'
 
 export const MESES = 3
 export const MAX_ENVIOS_DIA = 10
@@ -25,8 +29,10 @@ const DATOS_ENVIADOS = (tus) =>
 const TEXTOS = {
   formal: {
     saludo: 'Hola.',
-    ayuda: 'Puede pedirme su saldo, el saldo por cuenta, registrar un gasto o un ingreso, un análisis nuevo o su último análisis. ¿Qué desea?',
+    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos o metas. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
+    sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
+    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva',
     permiso: `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus')}. ¿Autoriza este envío?`,
     repetirPermiso: '¿Autoriza el envío a DeepSeek? Diga sí o no.',
     saldo: (total) => `Su saldo total es ${total}.`,
@@ -53,8 +59,10 @@ const TEXTOS = {
   },
   cercano: {
     saludo: '¡Quiubo!',
-    ayuda: 'Te puedo contar tu saldo, cuánto hay en cada cuenta, anotarte un gasto o un ingreso, hacerte un análisis nuevo o leerte el último. ¿Qué hacemos?',
-    algoMas: '¿Te ayudo con algo más?',
+    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata o cómo van tus metas. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
+    algoMas: '¿Algo más?',
+    sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
+    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas',
     permiso: `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus')}. ¿Me autorizas a enviarlos?`,
     repetirPermiso: '¿Me autorizas a enviar los datos a DeepSeek? Dime sí o no.',
     saldo: (total) => `Mira, en total tienes ${total}.`,
@@ -191,9 +199,6 @@ async function esperarAnalisis(id, inicio, deps, hoy, t) {
 
 // ---- Registrar gastos e ingresos ----
 const MAX_MONTO = 1_000_000_000
-const palabras = (s) =>
-  String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g)?.map((p) => (p.length > 3 ? p.replace(/s$/, '') : p)) ?? []
-
 // Busca lo dictado entre las opciones reales de la app. Si hay duda entre varias, devuelve null y se pregunta.
 export function buscar(slot, opciones) {
   const reconocido = slot?.resolutions?.resolutionsPerAuthority?.find((r) => r.status?.code === 'ER_SUCCESS_MATCH')?.values?.[0]?.value?.name
@@ -210,16 +215,19 @@ export function buscar(slot, opciones) {
 const SIN_CATEGORIA = /^(sin|ninguna|no tiene)\b/i
 
 // Pide el dato que falta: Alexa vuelve a llamar la misma intención con lo que ya se dijo.
-const pedirDato = (slot, texto) => {
-  const r = respuesta(texto, { seguir: true })
-  r.response.directives = [{ type: 'Dialog.ElicitSlot', slotToElicit: slot }]
+// También se guarda en la sesión, por si la respuesta llega como texto libre (PreguntaIntent).
+const pedirDato = (tipo, slot, texto, dichos) => {
+  const r = respuesta(texto, { seguir: true, atributos: { paso: 'dato', tipo, slot, dichos } })
+  const slots = Object.fromEntries(['monto', 'categoria', 'cuenta'].map((name) => [name, { name, confirmationStatus: 'NONE', ...(dichos[name] ? { value: dichos[name] } : {}) }]))
+  r.response.directives = [{ type: 'Dialog.ElicitSlot', slotToElicit: slot, updatedIntent: { name: tipo === 'egreso' ? 'GastoIntent' : 'IngresoIntent', confirmationStatus: 'NONE', slots } }]
   return r
 }
 
 async function prepararMovimiento(tipo, slots = {}, deps, t) {
   const que = tipo === 'egreso' ? 'gasto' : 'ingreso'
   const monto = Number(slots.monto?.value)
-  if (!(Number.isInteger(monto) && monto > 0 && monto <= MAX_MONTO)) return pedirDato('monto', t.pedirMonto(que))
+  if (!(Number.isInteger(monto) && monto > 0 && monto <= MAX_MONTO)) return pedirDato(tipo, 'monto', t.pedirMonto(que), { categoria: slots.categoria?.value, cuenta: slots.cuenta?.value })
+  const dichos = { monto: String(monto) }
 
   const catalogos = await deps.catalogos()
   if (!catalogos.cuentas.length) return respuesta(t.sinCuentas)
@@ -228,10 +236,11 @@ async function prepararMovimiento(tipo, slots = {}, deps, t) {
   const dicha = slots.categoria?.value
   const sinCategoria = !categorias.length || SIN_CATEGORIA.test(dicha ?? '')
   const categoria = sinCategoria ? null : buscar(slots.categoria, categorias)
-  if (!sinCategoria && !categoria) return pedirDato('categoria', dicha ? t.noEncontrada(categorias.map((c) => c.nombre).join(', ')) : t.pedirCategoria)
+  if (!sinCategoria && !categoria) return pedirDato(tipo, 'categoria', dicha ? t.noEncontrada(categorias.map((c) => c.nombre).join(', ')) : t.pedirCategoria, { ...dichos, cuenta: slots.cuenta?.value })
+  dichos.categoria = categoria?.nombre ?? 'sin categoría'
 
   const cuenta = catalogos.cuentas.length === 1 && !slots.cuenta?.value ? catalogos.cuentas[0] : buscar(slots.cuenta, catalogos.cuentas)
-  if (!cuenta) return pedirDato('cuenta', slots.cuenta?.value ? t.noEncontrada(catalogos.cuentas.map((c) => c.nombre).join(', ')) : t.pedirCuenta(que))
+  if (!cuenta) return pedirDato(tipo, 'cuenta', slots.cuenta?.value ? t.noEncontrada(catalogos.cuentas.map((c) => c.nombre).join(', ')) : t.pedirCuenta(que), dichos)
 
   const texto = `un ${que} de ${pesos(monto)}, ${categoria ? `categoría ${categoria.nombre}` : 'sin categoría'}, ${tipo === 'egreso' ? 'desde' : 'en'} ${cuenta.nombre}`
   return confirmarMovimiento(t, { paso: 'registrar', texto, mov: { tipo, monto, categoria_id: categoria?.id ?? null, cuenta_id: cuenta.id } })
@@ -240,14 +249,44 @@ async function prepararMovimiento(tipo, slots = {}, deps, t) {
 const confirmarMovimiento = (t, atributos) =>
   respuesta(t.confirmar(atributos.texto), { seguir: true, atributos })
 
-async function registrar({ mov, texto }, deps, t) {
+async function registrar({ mov, texto }, deps, t, contestar) {
   try {
     await deps.registrar(mov)
   } catch (e) {
     console.error('alexa/registrar', e)
     return respuesta(t.falloRegistro)
   }
-  return respuesta(t.registrado(texto))
+  return contestar(t.registrado(texto))
+}
+
+// "Gasté 20 mil en comida con Nequi" dicho como texto libre: saca de la frase lo que se pueda y pregunta el resto.
+async function movimientoLibre(tipo, texto, deps, t) {
+  const { cuentas, categorias } = await deps.catalogos()
+  const unica = (xs) => (xs.length === 1 ? { value: xs[0].nombre } : undefined)
+  return prepararMovimiento(tipo, {
+    monto: { value: numero(texto) },
+    categoria: unica(mencionadas(texto, categorias.filter((c) => c.tipo === tipo))),
+    cuenta: unica(mencionadas(texto, cuentas)),
+  }, deps, t)
+}
+
+async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
+  const texto = cuerpo.request.intent.slots?.texto?.value ?? ''
+  // Con un movimiento por confirmar solo sirve un sí o un no claros.
+  if (atributos.paso === 'registrar') return confirmarMovimiento(t, atributos)
+  if (atributos.paso === 'dato') {
+    const valor = atributos.slot === 'monto' ? numero(texto) : texto
+    const r = await prepararMovimiento(atributos.tipo, { ...Object.fromEntries(Object.entries(atributos.dichos).map(([k, value]) => [k, { value }])), [atributos.slot]: { value: valor } }, deps, t)
+    if (r.sessionAttributes.slot !== atributos.slot || !interpretar(texto)?.tema) return r
+  }
+  const q = interpretar(texto)
+  if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
+  if (q?.tema === 'analisis' || q?.tema === 'ultimo_analisis')
+    return atender({ ...cuerpo, request: { ...cuerpo.request, intent: { name: q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent' } } }, deps, inicio)
+  const dicho = q?.tema && (await responder(q, texto, deps, t, pesos))
+  if (dicho) return contestar(dicho)
+  if (atributos.paso === 'permiso') return preguntarPermiso(t)
+  return respuesta(`${t.noEntendi} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
 }
 
 export async function atender(cuerpo, deps, inicio = deps.ahora()) {
@@ -261,17 +300,17 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   if (request.type === 'LaunchRequest') return respuesta(`${t.saludo} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
   if (request.type !== 'IntentRequest') return respuesta('No puedo atender esa solicitud.')
 
+  // En una conversación abierta se puede seguir preguntando; una pregunta suelta ("dile a mis finanzas…") termina ahí.
+  const contestar = (texto) =>
+    session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
+
   switch (request.intent.name) {
-    case 'SaldoIntent': {
-      const r = await deps.resumen()
-      const fijos = Number(r.fijos_pendientes) > 0 ? t.fijos(pesos(r.fijos_pendientes), pesos(r.saldo_libre)) : ''
-      return respuesta(`${t.saldo(pesos(r.saldo_total))}${fijos}`)
-    }
-    case 'CuentasIntent': {
-      const { cuentas } = await deps.resumen()
-      if (!cuentas.length) return respuesta(t.sinCuentas)
-      return respuesta(`${cuentas.map((c) => `${c.nombre}: ${pesos(c.saldo)}`).join('. ')}.`)
-    }
+    case 'PreguntaIntent':
+      return atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar)
+    case 'SaldoIntent':
+      return contestar(await responder({ tema: 'saldo' }, '', deps, t, pesos))
+    case 'CuentasIntent':
+      return contestar(await responder({ tema: 'cuentas' }, '', deps, t, pesos))
     case 'GastoIntent':
       return prepararMovimiento('egreso', request.intent.slots, deps, t)
     case 'IngresoIntent':
@@ -290,7 +329,7 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
       return a ? leerAnalisis(a, hoy) : respuesta(t.sinAnalisis, { seguir: true, repetir: t.algoMas })
     }
     case 'AMAZON.YesIntent': {
-      if (atributos.paso === 'registrar') return registrar(atributos, deps, t)
+      if (atributos.paso === 'registrar') return registrar(atributos, deps, t, contestar)
       if (atributos.paso === 'permiso') {
         // Un "sí" repetido no debe producir un segundo envío.
         const enCurso = await deps.pendiente()

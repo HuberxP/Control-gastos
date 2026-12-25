@@ -1,0 +1,223 @@
+// Entiende preguntas libres sobre las finanzas ("¿quién me debe?", "¿en qué se me va la plata?").
+// Todo ocurre aquí con palabras clave: el texto y los datos no salen a ninguna IA, y responde al instante.
+// Sin red ni base de datos, para poder probarlo en Node (scripts/probar-alexa.mjs).
+
+export const normalizar = (s) =>
+  String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Palabras sin tildes ni plural simple: "Comidas" y "comida" son la misma.
+export const palabras = (s) => normalizar(s).split(' ').filter(Boolean).map((p) => (p.length > 3 ? p.replace(/s$/, '') : p))
+
+// ---- Montos dictados: "veinte mil", "20 mil", "20.000", "un millón y medio", "20 lucas" ----
+const NUM = {
+  cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13,
+  catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintidos: 22, veintitres: 23,
+  veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60,
+  setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600,
+  setecientos: 700, ochocientos: 800, novecientos: 900,
+}
+const MILES = ['mil', 'luca', 'lucas', 'barra', 'barras']
+const MILLONES = ['millon', 'millones', 'palo', 'palos']
+
+export function numero(texto) {
+  const ps = normalizar(texto).split(' ')
+  let mejor = null
+  for (let i = 0; i < ps.length; ) {
+    let total = 0, grupo = 0, ultima = 1, j = i, hay = false
+    for (; j < ps.length; j++) {
+      const p = ps[j]
+      if (/^\d+$/.test(p) || p in NUM) { grupo += /^\d+$/.test(p) ? Number(p) : NUM[p]; hay = true }
+      else if (MILES.includes(p)) { total += (grupo || 1) * 1e3; grupo = 0; ultima = 1e3; hay = true }
+      else if (MILLONES.includes(p)) { total = (total + (grupo || (ps[j - 1] === 'medio' ? 0.5 : 1))) * 1e6; grupo = 0; ultima = 1e6; hay = true }
+      else if (p === 'medio' && ps[j - 1] === 'y' && ultima > 1) total += ultima / 2
+      else if (p === 'medio' && MILLONES.includes(ps[j + 1])) hay = true
+      else if (!(p === 'y' && hay)) break
+    }
+    // "un gasto": ahí "un" es artículo, no una cantidad.
+    if (hay && !(j - i === 1 && ['un', 'una', 'uno'].includes(ps[i]))) mejor = Math.max(mejor ?? 0, total + grupo)
+    i = Math.max(j, i + 1)
+  }
+  return mejor
+}
+
+// ---- Periodos ----
+const MESES_NOMBRE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const iso = (d) => d.toISOString().slice(0, 10)
+
+export function periodo(texto, hoy) {
+  const t = normalizar(texto)
+  const [a, m, d] = hoy.split('-').map(Number)
+  const dia = (n) => iso(new Date(Date.UTC(a, m - 1, d + n)))
+  const mes = (anio, i) => ({ desde: iso(new Date(Date.UTC(anio, i, 1))), hasta: iso(new Date(Date.UTC(anio, i + 1, 0))) })
+  const lunes = -((new Date(`${hoy}T00:00:00Z`).getUTCDay() + 6) % 7)
+  if (/\bhoy\b/.test(t)) return { desde: hoy, hasta: hoy, nombre: 'hoy' }
+  if (/\bayer\b/.test(t)) return { desde: dia(-1), hasta: dia(-1), nombre: 'ayer' }
+  if (/semana (pasada|anterior)/.test(t)) return { desde: dia(lunes - 7), hasta: dia(lunes - 1), nombre: 'la semana pasada' }
+  if (/semana/.test(t)) return { desde: dia(lunes), hasta: hoy, nombre: 'esta semana' }
+  if (/mes (pasado|anterior)/.test(t)) return { ...mes(a, m - 2), nombre: 'el mes pasado' }
+  const i = MESES_NOMBRE.findIndex((n) => new RegExp(`\\b${n}\\b`).test(t))
+  if (i >= 0) return { ...mes(i > m - 1 ? a - 1 : a, i), nombre: `en ${MESES_NOMBRE[i]}` }
+  if (/\bano (pasado|anterior)/.test(t)) return { desde: `${a - 1}-01-01`, hasta: `${a - 1}-12-31`, nombre: 'el año pasado' }
+  if (/\bano\b/.test(t)) return { desde: `${a}-01-01`, hasta: hoy, nombre: 'este año' }
+  return { ...mes(a, m - 1), nombre: 'este mes' }
+}
+
+// ---- Qué está preguntando ----
+// El orden importa: lo más específico va primero.
+export function interpretar(texto) {
+  const t = normalizar(texto)
+  if (!t) return null
+  const es = (r) => r.test(t)
+  const pregunta = es(/\b(cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|como|dime|cuentame|muestrame)\b/)
+
+  const orden = es(/\b(registr|anot|agreg|anad|apunt|ingresa\b|mete\b|guarda\b)\w*/) && es(/\b(gast|ingres|pag|compr|entrada)/)
+  const hecho = !pregunta && numero(t) != null && es(/\b(gaste|pague|compre|me gaste|recibi|me pagaron|me entraron|me entro|me llegaron|me consignaron|gane)\b/)
+  if (orden || hecho) return { tema: 'registrar', tipo: es(/\b(gasto|gaste|pague|pago|compr\w*)\b/) ? 'egreso' : 'ingreso' }
+
+  if (es(/\b(ultimo|anterior|repite)\b.*\banalisis\b/)) return { tema: 'ultimo_analisis' }
+  if (es(/\b(analisis|analiz\w*|consejos?|aconsej\w*|recomend\w*|recomiend\w*|deepseek|diagnostico)\b/)) return { tema: 'analisis' }
+
+  const deuda = es(/\b(deb\w*|deud\w*|prest\w*|cobr\w*|fi(e|a)(do|ron)|acreedores)\b/) || es(/^(lo |que hay |que tengo )?por pagar$/)
+  if (!deuda && es(/\b(gastos?|pagos?|ingresos?|cuentas?) fij|recurrente|\b(recibos|facturas)\b|\b(falta\w*|toca|tengo que|pendientes?)\b.*\bpag|\bpagos? pendiente/)) return { tema: 'fijos' }
+  if (deuda) {
+    const cobrar = es(/\bme (deb|adeud|qued\w+ deb|estan? deb|tienen que pagar)|\b(cobr\w*|deudor(es)?)\b|\b(preste|he prestado|le presto|les presto|tengo prestad\w+)\b/)
+    const pagar = es(/\b(debo|debemos|adeudo|acreedores)\b|\b(estoy|quedo|ando) debiendo|\bpor pagar\b|\bme (presto|prestaron|han prestado|ha prestado|cobran|cobra)\b/)
+    return { tema: 'deudas', direccion: pagar && !cobrar ? 'debo' : cobrar && !pagar ? 'me_deben' : es(/\bme (cobran|cobra)\b/) ? 'debo' : null, vencidas: es(/\b(vencid|atrasad)/) }
+  }
+  if (es(/\b(meta|metas|ahorr\w*|alcancia)\b/)) return { tema: 'metas' }
+  if (es(/\b(topes?|presupuestos?|limites?|me pase|pasado|excedi\w*)\b/) && !es(/\b(mes|semana|ano) pasad/)) return { tema: 'topes' }
+  if (es(/\bcuantos dias|\bme (alcanza|dura|rinde)|\b(diario|al dia|por dia|promedio)\b/)) return { tema: 'ritmo' }
+  if (es(/\b(disponible|libre|puedo gastar|me queda|me quedan|me sobra)\b/)) return { tema: 'disponible' }
+  if (es(/\bultim\w+ (\w+ )?(movimiento|gasto|ingreso|compra|pago|transaccion)|\bmovimientos\b|\bultimo que (gaste|pague|compre)/))
+    return { tema: 'ultimos', tipo: es(/\b(gasto|gastos|compra|compras|gaste|pague|compre)\b/) ? 'egreso' : es(/\bingresos?\b/) ? 'ingreso' : null }
+
+  const ingreso = es(/\b(ingres\w*|entr(o|a|aron|ado|adas?|an)|recib\w*|gan(e|o|ado|ancias?)|pagaron|nomina|sueldo|salario|consignaron)\b/)
+  const egreso = es(/\b(gast\w*|egres\w*|compr\w*|pag(ue|o|ado|ando)|sali(o|do|eron)|salidas|se (me )?(va|fue|ha ido|esta yendo))\b/)
+  if ((ingreso && egreso) || es(/\b(balance|flujo)\b/)) return { tema: 'balance' }
+  if (ingreso) return { tema: 'totales', tipo: 'ingreso' }
+  if (egreso) return { tema: 'totales', tipo: 'egreso', detalle: es(/\b(en que|categorias?|mas|donde|que mas)\b/) }
+
+  if (es(/\b(resumen|todo|finanzas|panorama|reporte|informe|como (voy|vamos|estoy|ando|van|esta la cosa))\b/)) return { tema: 'resumen' }
+  if (es(/\b(cada|mis|las|todas|por) cuentas?\b|\bcuentas\b/)) return { tema: 'cuentas' }
+  if (es(/\b(saldo|plata|platica|dinero|billete|fondos|efectivo|cuenta|tengo|hay)\b/)) return { tema: 'saldo' }
+  return { tema: null }
+}
+
+// Palabras cotidianas para nombres de categoría.
+const SINONIMOS = { arriendo: 'alquiler', renta: 'alquiler', almuerzo: 'comida', restaurante: 'comida', domicilio: 'comida', papa: 'padre', videojuego: 'juego', sueldo: 'nomina', salario: 'nomina' }
+
+// Opciones cuyo nombre se menciona en la frase (basta una palabra del nombre si no es ambigua).
+export function mencionadas(texto, opciones) {
+  const dichas = palabras(texto).flatMap((p) => (SINONIMOS[p] ? [p, SINONIMOS[p]] : [p]))
+  const con = opciones.map((o) => ({ o, p: palabras(o.nombre) }))
+  const completas = con.filter(({ p }) => p.length && p.every((x) => dichas.includes(x)))
+  if (completas.length) return completas.map(({ o }) => o)
+  return con.filter(({ p }) => p.some((x) => x.length > 2 && !GENERICAS.has(x) && dichas.includes(x))).map(({ o }) => o)
+}
+const GENERICAS = new Set(['del', 'las', 'los', 'para', 'con', 'por', 'cuenta', 'gasto', 'ingreso', 'propio', 'banco', 'dinero', 'plata', 'mes', 'debe', 'debo'])
+
+const lista = (partes, max = 6) => (partes.length > max ? [...partes.slice(0, max), `y ${partes.length - max} más`] : partes).join('. ')
+const suma = (xs, f) => xs.reduce((s, x) => s + Number(f(x)), 0)
+const fechaVoz = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} de ${MESES_NOMBRE[m - 1]}` }
+
+// Devuelve el texto de la respuesta. `v` trae las palabras del tono (te/le, tienes/tiene…).
+export async function responder(q, texto, deps, v, pesos) {
+  switch (q.tema) {
+    case 'saldo':
+    case 'cuentas': {
+      const r = await deps.resumen()
+      if (!r.cuentas.length) return v.sinCuentas
+      const pedidas = mencionadas(texto, r.cuentas)
+      if (pedidas.length || q.tema === 'cuentas') return `${lista((pedidas.length ? pedidas : r.cuentas).map((c) => `${c.nombre}: ${pesos(c.saldo)}`), 12)}.`
+      return v.saldo(pesos(r.saldo_total)) + (Number(r.fijos_pendientes) > 0 ? v.fijos(pesos(r.fijos_pendientes), pesos(r.saldo_libre)) : '')
+    }
+    case 'disponible': {
+      const r = await deps.resumen()
+      return `${v.Tienes} ${pesos(r.saldo_libre)} disponibles, ya descontando ${pesos(r.fijos_pendientes)} de gastos fijos pendientes.`
+    }
+    case 'ritmo': {
+      const r = await deps.resumen()
+      const dias = r.dias_saldo != null ? ` A ese ritmo, ${v.tu} saldo alcanza para unos ${r.dias_saldo} días.` : ''
+      return `En los últimos 30 días ${v.has} gastado en promedio ${pesos(r.gasto_diario)} por día.${dias}`
+    }
+    case 'deudas': {
+      const todas = (await deps.deudas()).filter((d) => d.estado !== 'saldada' && Number(d.pendiente) > 0)
+      const personas = mencionadas(texto, await deps.terceros()).map((p) => p.nombre)
+      const hoy = deps.hoy()
+      const filas = todas.filter((d) =>
+        (!personas.length || personas.includes(d.tercero)) && (!q.vencidas || (d.estado === 'activa' && d.fecha_limite && d.fecha_limite < hoy)))
+      const decirGrupo = (dir) => {
+        const xs = filas.filter((d) => d.direccion === dir)
+        const quien = dir === 'me_deben' ? `${v.Te} deben` : v.Debes
+        const que = q.vencidas ? ' en deudas vencidas' : ''
+        if (!xs.length) return dir === 'me_deben' ? `No ${v.te} deben plata${que}.` : `No ${v.debes} plata${que}.`
+        const grupos = [...Map.groupBy(xs, (d) => d.tercero)]
+          .map(([nombre, ds]) => ({ nombre, total: suma(ds, (d) => d.pendiente), pausa: ds.every((d) => d.estado === 'pausada') }))
+          .sort((a, b) => b.total - a.total)
+        const detalle = grupos.map((g) => (dir === 'me_deben' ? `${g.nombre} ${v.te} debe ${pesos(g.total)}` : `A ${g.nombre} le ${v.debes} ${pesos(g.total)}`) + (g.pausa ? ', en pausa' : ''))
+        if (grupos.length === 1) return `${detalle[0]}.`
+        return `${quien} ${pesos(suma(grupos, (g) => g.total))}${que} en total. ${lista(detalle)}.`
+      }
+      if (personas.length && !filas.some((d) => !q.direccion || d.direccion === q.direccion)) return v.sinDeudaCon
+      if (q.direccion) return decirGrupo(q.direccion)
+      return `${decirGrupo('me_deben')} ${decirGrupo('debo')}`
+    }
+    case 'metas': {
+      const todas = (await deps.metas()).filter((m) => m.activa)
+      if (!todas.length) return `No ${v.tienes} metas de ahorro activas.`
+      const pedidas = mencionadas(texto, todas)
+      return `${lista((pedidas.length ? pedidas : todas).map((m) => {
+        const falta = Number(m.objetivo) - Number(m.ahorrado)
+        return falta <= 0 ? `${m.nombre}: meta cumplida, con ${pesos(m.ahorrado)}` : `${m.nombre}: ${v.llevas} ${pesos(m.ahorrado)} de ${pesos(m.objetivo)} y faltan ${pesos(falta)}`
+      }))}.`
+    }
+    case 'topes': {
+      const { topes } = await deps.resumen()
+      if (!topes.length) return `No ${v.tienes} topes de gasto configurados.`
+      const pedidos = mencionadas(texto, topes.map((x) => ({ ...x, nombre: x.categoria })))
+      return `${lista((pedidos.length ? pedidos : topes).map((x) => {
+        const queda = Number(x.tope) - Number(x.gastado)
+        return `${x.categoria}: ${v.llevas} ${pesos(x.gastado)} de ${pesos(x.tope)}, ${queda >= 0 ? `quedan ${pesos(queda)}` : `${pesos(-queda)} por encima del tope`}`
+      }))}.`
+    }
+    case 'fijos': {
+      const { recurrentes = [], fijos_pendientes } = await deps.resumen()
+      const xs = recurrentes.filter((r) => r.tipo === 'egreso')
+      if (!xs.length) return `No ${v.tienes} gastos fijos pendientes este mes.`
+      return `${v.Te} faltan ${pesos(fijos_pendientes)} en gastos fijos este mes. ${lista(xs.map((r) => `${r.nombre}: ${pesos(r.monto)}`))}.`
+    }
+    case 'ultimos': {
+      const xs = (await deps.ultimosMovimientos(q.tipo)).slice(0, 5)
+      if (!xs.length) return 'No hay movimientos registrados.'
+      return `${lista(xs.map((m) => `${fechaVoz(m.fecha)}, ${{ egreso: 'gasto', ingreso: 'ingreso', transferencia: 'transferencia' }[m.tipo]} de ${pesos(m.monto)}${m.categoria ? ` en ${m.categoria}` : ''}`))}.`
+    }
+    case 'totales':
+    case 'balance': {
+      const p = periodo(texto, deps.hoy())
+      const [movs, { categorias }] = await Promise.all([deps.movimientos(p.desde, p.hasta), deps.catalogos()])
+      const de = (tipo) => movs.filter((m) => m.tipo === tipo)
+      if (q.tema === 'balance') {
+        const i = suma(de('ingreso'), (m) => m.monto), e = suma(de('egreso'), (m) => m.monto)
+        return `${mayuscula(p.nombre)} ${v.has} recibido ${pesos(i)} y gastado ${pesos(e)}. El balance es ${pesos(i - e)}.`
+      }
+      const verbo = q.tipo === 'ingreso' ? 'recibido' : 'gastado'
+      const pedidas = mencionadas(texto, categorias.filter((c) => c.tipo === q.tipo))
+      const xs = de(q.tipo).filter((m) => !pedidas.length || pedidas.some((c) => c.id === m.categoria_id))
+      const en = pedidas.length ? ` en ${pedidas.map((c) => c.nombre).join(' y ')}` : ''
+      if (!xs.length) return `${mayuscula(p.nombre)} no ${v.has} ${q.tipo === 'ingreso' ? 'registrado ingresos' : 'registrado gastos'}${en}.`
+      const base = `${mayuscula(p.nombre)} ${v.has} ${verbo} ${pesos(suma(xs, (m) => m.monto))}${en}.`
+      if (pedidas.length) return base
+      const nombres = Object.fromEntries(categorias.map((c) => [c.id, c.nombre]))
+      const grupos = [...Map.groupBy(xs, (m) => nombres[m.categoria_id] ?? 'Sin categoría')].map(([n, ms]) => [n, suma(ms, (m) => m.monto)]).sort((a, b) => b[1] - a[1])
+      return `${base} ${q.detalle ? 'Lo que más pesa' : 'Lo principal'}: ${grupos.slice(0, q.detalle ? 5 : 3).map(([n, x]) => `${n}, ${pesos(x)}`).join('. ')}.`
+    }
+    case 'resumen': {
+      const r = await deps.resumen()
+      return `${v.saldo(pesos(r.saldo_total))} Este mes ${v.has} recibido ${pesos(r.mes.ingresos)} y gastado ${pesos(r.mes.egresos)}. ` +
+        `En deudas activas, ${v.te} deben ${pesos(r.deudas.me_deben)} y ${v.debes} ${pesos(r.deudas.debo)}.` +
+        (Number(r.fijos_pendientes) > 0 ? ` Quedan por pagar ${pesos(r.fijos_pendientes)} en gastos fijos.` : '')
+    }
+  }
+  return null
+}
+const mayuscula = (s) => s[0].toUpperCase() + s.slice(1)

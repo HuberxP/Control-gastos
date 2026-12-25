@@ -4,6 +4,18 @@
       "invocationName": "mis finanzas",
       "intents": [
         {
+          "name": "PreguntaIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO"
+            }
+          ],
+          "samples": [
+            "{texto}"
+          ]
+        },
+        {
           "name": "SaldoIntent",
           "slots": [],
           "samples": [
@@ -216,7 +228,6 @@
             "un análisis nuevo",
             "un nuevo análisis",
             "pide un análisis a deepseek",
-            "dame un resumen de mis finanzas",
             "quiero un análisis",
             "envía mis datos a deepseek"
           ]
@@ -274,6 +285,376 @@
         }
       ],
       "types": [
+        {
+          "name": "TEXTO",
+          "values": [
+            {
+              "name": {
+                "value": "quién me debe"
+              }
+            },
+            {
+              "name": {
+                "value": "quiénes me deben"
+              }
+            },
+            {
+              "name": {
+                "value": "dame quién me debe"
+              }
+            },
+            {
+              "name": {
+                "value": "dime quién me debe plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me deben"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me deben en total"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata me deben"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me debe Juan"
+              }
+            },
+            {
+              "name": {
+                "value": "me debe algo Carlos"
+              }
+            },
+            {
+              "name": {
+                "value": "a quién le debo"
+              }
+            },
+            {
+              "name": {
+                "value": "a quiénes les debo plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto debo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto le debo a María"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto estoy debiendo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis deudas"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo van mis deudas"
+              }
+            },
+            {
+              "name": {
+                "value": "qué deudas tengo vencidas"
+              }
+            },
+            {
+              "name": {
+                "value": "a quién le presté plata"
+              }
+            },
+            {
+              "name": {
+                "value": "quién me prestó"
+              }
+            },
+            {
+              "name": {
+                "value": "qué tengo por cobrar"
+              }
+            },
+            {
+              "name": {
+                "value": "qué tengo por pagar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata tengo en total"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata me queda"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo en nequi"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto hay en bancolombia"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo en nu"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo en efectivo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto puedo gastar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo disponible después de pagar todo"
+              }
+            },
+            {
+              "name": {
+                "value": "para cuántos días me alcanza la plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasto al día"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto he ganado este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis ingresos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántos son los ingresos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me ha entrado este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata recibí el mes pasado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto he gastado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté ayer"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto llevo gastado esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté el mes pasado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté en noviembre"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto he gastado en comida"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto se me ha ido en arriendo"
+              }
+            },
+            {
+              "name": {
+                "value": "en qué gasto más"
+              }
+            },
+            {
+              "name": {
+                "value": "en qué se me está yendo la plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis gastos por categoría"
+              }
+            },
+            {
+              "name": {
+                "value": "ingresos y gastos de este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo va el balance del mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis últimos movimientos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál fue mi último gasto"
+              }
+            },
+            {
+              "name": {
+                "value": "qué fue lo último que compré"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo van mis metas"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto llevo ahorrado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me falta para la meta"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo voy con el presupuesto"
+              }
+            },
+            {
+              "name": {
+                "value": "me pasé de algún tope"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me falta por pagar este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "qué gastos fijos tengo pendientes"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo voy"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo están mis finanzas"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un resumen"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un resumen de todo"
+              }
+            },
+            {
+              "name": {
+                "value": "dime cómo estoy de plata"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me recomiendas para ahorrar"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un consejo"
+              }
+            },
+            {
+              "name": {
+                "value": "gasté veinte mil pesos en comida"
+              }
+            },
+            {
+              "name": {
+                "value": "pagué cincuenta mil de internet con nequi"
+              }
+            },
+            {
+              "name": {
+                "value": "recibí un millón de pesos"
+              }
+            },
+            {
+              "name": {
+                "value": "me pagaron la quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "anótame un gasto de diez mil"
+              }
+            },
+            {
+              "name": {
+                "value": "quiero agregar un ingreso"
+              }
+            }
+          ]
+        },
         {
           "name": "CATEGORIA",
           "values": [
