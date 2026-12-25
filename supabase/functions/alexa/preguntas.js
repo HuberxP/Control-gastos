@@ -88,6 +88,19 @@ export function interpretar(texto) {
   if (es(/^(es que )?(ya )?(no (me )?(recuerdo|acuerdo)|se me olvido)( (de )?(que|como|nada)\b.*)?$|^ayuda(me)?$|\bque (mas )?(puedes hacer|puede hacer|sabes hacer|sabe hacer|(te |le )?puedo (preguntar|pedir)\w*)\b/)) return { tema: 'ayuda' }
   const pregunta = es(/\b(cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|como|dime|cuentame|muestrame)\b/)
 
+  // Corregir algo ya guardado. Solo gastos e ingresos: nunca deudas, metas, turnos ni transferencias.
+  const borrar = es(/\b(borr|elimin|anul|deshac|deshaz|quita)\w*/)
+  if ((borrar || es(/\b(corrig|corrij|cambi|modific|edit|me equivoque)\w*/)) && !es(/\b(deudas?|abonos?|prestamos?|metas?|analisis|turnos?|horarios?|transferencias?|pin|cuentas?)\b/)) {
+    if (es(/\b(todos|todas|todo)\b|\bultim[oa]s\b/)) return { tema: 'corregir', accion: 'varios' }
+    if (es(/\b(gasto|ingreso|movimiento|registro|compra|ultimo|ultima|monto|valor|eso)\b/) || es(/^\w+(lo|la)\b/) || es(/^me equivoque\b/))
+      return { tema: 'corregir', accion: borrar ? 'borrar' : 'monto', tipo: es(/\b(gasto|compra)\b/) ? 'egreso' : es(/\bingreso\b/) ? 'ingreso' : null }
+  }
+
+  // "¿Cómo me fue en la quincena?": lo ya registrado. Lo que falta por pagar va en nómina, más abajo.
+  if (es(/\bquincena\b/) && !es(/\b(horas?|extras|puedo|van a|va a|voy a|llega|llegan|estimad\w*|proxim[oa]|siguiente|pagaron|horario|trabaj\w*|descans\w*)\b/) &&
+    es(/\b(cierr\w*|cerr\w*|resumen|balance|compar\w*|como (me )?(fue|voy|va|vamos|termin\w*)|gast\w*|ahorr\w*|gane|ganado|pasada|anterior|antepasada|ultima)\b/))
+    return { tema: 'cierre', atras: es(/\bantepasada\b/) ? 2 : es(/\b(pasada|anterior|ultima)\b/) && !es(/\bcompar/) ? 1 : es(/\b(esta|actual|voy|va|vamos|llevo|he|en curso)\b/) ? 0 : null }
+
   const orden = es(/\b(registr|anot|agreg|anad|apunt|ingresa\b|mete\b|guarda\b)\w*/) && es(/\b(gast|ingres|pag|compr|entrada)/)
   const hecho = !pregunta && numero(t) != null && es(/\b(gaste|pague|compre|me gaste|recibi|me pagaron|me entraron|me entro|me llegaron|me consignaron|gane)\b/)
   if (orden || hecho) return { tema: 'registrar', tipo: es(/\b(gasto|gaste|pague|pago|compr\w*)\b/) ? 'egreso' : 'ingreso' }
@@ -154,7 +167,7 @@ const GENERICAS = new Set(['del', 'las', 'los', 'para', 'con', 'por', 'cuenta', 
 
 const lista = (partes, max = 6) => (partes.length > max ? [...partes.slice(0, max), `y ${partes.length - max} más`] : partes).join('. ')
 const suma = (xs, f) => xs.reduce((s, x) => s + Number(f(x)), 0)
-const fechaVoz = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} de ${MESES_NOMBRE[m - 1]}` }
+export const fechaVoz = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} de ${MESES_NOMBRE[m - 1]}` }
 
 // ---- Horario ----
 const DIAS_NOMBRE = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
@@ -250,6 +263,50 @@ async function responderHorario(q, texto, deps, v) {
   return `${Semana}: ${grupos.map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.`
 }
 
+// El valor correcto en "cámbialo a 20 mil", "de 30 mil a 20 mil", "eran 20 mil, no 30 mil" o "no eran 30 mil sino 20 mil".
+export function montoNuevo(texto) {
+  const t = normalizar(texto)
+  const partes = (/\bsino\b/.test(t) ? t.split(/\bsino\b/).at(-1) : t.replace(/(\d|mil|millon|millones|pesos|lucas?) no\b.*$/, '$1')).split(/\b(?:a|por|eran|era|fueron|fue|son)\b/)
+  return partes.map(numero).filter((n) => n != null).at(-1) ?? null
+}
+
+// ---- Cierre de quincena ----
+// Las cifras salen de cierre_quincena(), la misma función de la app.
+const rangoVoz = (a, b) => (a === b ? `el ${fechaVoz(a)}` : a.slice(0, 7) === b.slice(0, 7) ? `del ${Number(a.slice(8))} al ${fechaVoz(b)}` : `del ${fechaVoz(a)} al ${fechaVoz(b)}`)
+
+async function responderCierre(q, texto, deps, v, pesos) {
+  const c = await deps.cierre(q.atras)
+  if (!c) return 'El cierre de quincena todavía no está activo en la aplicación.'
+  const { actual: a, anterior: b } = c
+  const cual = `${c.en_curso ? 'En esta quincena' : 'En la quincena'}, ${rangoVoz(c.inicio, c.hasta)},`
+  if (!Number(a.movimientos)) return `${cual} no hay movimientos registrados.`
+  const pedidas = mencionadas(texto, c.categorias.map((x) => ({ ...x, nombre: x.categoria })))
+  if (pedidas.length) return `${cual} ${v.has} gastado ${enumerar(pedidas.map((x) => `${pesos(x.actual)} en ${x.nombre}`))}.`
+  const ahorro = a.ahorrado == null ? '' : Number(a.ahorrado) < 0 ? ` y ${v.has} sacado ${pesos(-a.ahorrado)} del ahorro` : ` y ${v.has} ahorrado ${pesos(a.ahorrado)}`
+  let r = `${cual} ${v.has} ganado ${pesos(a.ganado)}${ahorro ? ', ' : ' y '}gastado ${pesos(a.gastado)}${ahorro}.`
+  const mayores = c.categorias.filter((x) => Number(x.actual) > 0).slice(0, 3)
+  if (mayores.length) r += ` Lo que más pesa: ${mayores.map((x) => `${x.categoria}, ${pesos(x.actual)}`).join('. ')}.`
+  if (!b) return `${r} Todavía no hay una quincena anterior para comparar.`
+  const dif = (x, mas, menos) => (x === 0 ? null : `${pesos(Math.abs(x))} ${x > 0 ? mas : menos}`)
+  const gasto = dif(a.gastado - b.gastado, 'más', 'menos')
+  const guardado = a.ahorrado != null && b.ahorrado != null ? dif(a.ahorrado - b.ahorrado, 'más', 'menos') : null
+  return `${r} Frente a ${c.en_curso ? 'los mismos días de ' : ''}la anterior, ${v.has} gastado ${gasto ?? 'lo mismo'}${guardado ? ` y ahorrado ${guardado}` : ''}.${c.anterior_parcial ? ' La comparación es parcial, porque la quincena anterior no está registrada completa.' : ''}`
+}
+
+// ---- Deudas ----
+const conSaldo = async (deps) => (await deps.deudas()).filter((d) => d.estado !== 'saldada' && Number(d.pendiente) > 0)
+
+// "¿Cuánto debo?" sin nombrar a nadie: los nombres para preguntar si quiere el total o una persona.
+// null si la pregunta ya es concreta ("¿a quién le debo?", "¿cuánto debo en total?") o si no hay entre quién escoger.
+export async function faltaPersona(q, texto, deps) {
+  if (q?.tema !== 'deudas' || !q.direccion || q.vencidas || /\bquien(es)?\b/.test(normalizar(texto)) || diceTotal(texto)) return null
+  if (mencionadas(texto, await deps.terceros()).length) return null
+  const nombres = await conDeuda(q.direccion, deps)
+  return nombres.length > 1 ? nombres : null
+}
+export const conDeuda = async (direccion, deps) => [...new Set((await conSaldo(deps)).filter((d) => d.direccion === direccion).map((d) => d.tercero))]
+export const diceTotal = (texto) => /\b(total|todo|todos|todas|cada|ambos|ambas)\b/.test(normalizar(texto))
+
 // ---- Plan de dinero ----
 // Las cifras salen de plan_dinero(), la misma función de la app. Solo recomienda: nunca mueve dinero.
 async function responderPlan(q, texto, deps, v, pesos) {
@@ -304,7 +361,7 @@ export async function responder(q, texto, deps, v, pesos) {
       return `En los últimos 30 días ${v.has} gastado en promedio ${pesos(r.gasto_diario)} por día.${dias}`
     }
     case 'deudas': {
-      const todas = (await deps.deudas()).filter((d) => d.estado !== 'saldada' && Number(d.pendiente) > 0)
+      const todas = await conSaldo(deps)
       const personas = mencionadas(texto, await deps.terceros()).map((p) => p.nombre)
       const hoy = deps.hoy()
       const filas = todas.filter((d) =>
@@ -374,6 +431,8 @@ export async function responder(q, texto, deps, v, pesos) {
       const grupos = [...Map.groupBy(xs, (m) => nombres[m.categoria_id] ?? 'Sin categoría')].map(([n, ms]) => [n, suma(ms, (m) => m.monto)]).sort((a, b) => b[1] - a[1])
       return `${base} ${q.detalle ? 'Lo que más pesa' : 'Lo principal'}: ${grupos.slice(0, q.detalle ? 5 : 3).map(([n, x]) => `${n}, ${pesos(x)}`).join('. ')}.`
     }
+    case 'cierre':
+      return responderCierre(q, texto, deps, v, pesos)
     case 'nomina':
       return responderNomina(q, deps, v, pesos)
     case 'horario':
@@ -387,5 +446,5 @@ export async function responder(q, texto, deps, v, pesos) {
   }
   return null
 }
-const enumerar = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : xs[0])
+export const enumerar = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : xs[0])
 const mayuscula = (s) => s[0].toUpperCase() + s.slice(1)

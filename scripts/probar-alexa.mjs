@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe } from '../src/lib/horario.js'
-import { interpretar, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
+import { diceTotal, interpretar, montoNuevo, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
@@ -21,9 +21,12 @@ const marca = (dia, entrada, salida) => ({ entrada: `${dia}T${entrada}:00-05:00`
 const MARCACIONES = [marca('2026-11-30', '06:00', '18:00'), marca('2026-12-01', '06:00', '16:00'), marca('2026-12-02', '06:00', '15:00'), marca('2026-12-17', '06:00', '15:00')]
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
-function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null } = {}) {
+function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null, cierre = null } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
-  const s = { filas, envios: 0, tonoEnviado: null, guardados: [], verificados: [] }
+  const s = { filas, envios: 0, tonoEnviado: null, guardados: [], verificados: [], borrados: [], cambiados: [], recientes: [
+    { id: 9, fecha: '2026-12-23', tipo: 'egreso', monto: '50000', categoria: 'Comidas', cuenta: 'Nu' },
+    { id: 8, fecha: '2026-12-22', tipo: 'ingreso', monto: '900000', categoria: null, cuenta: 'Banco A' },
+    { id: 7, fecha: '2026-12-22', tipo: 'egreso', monto: '20000', categoria: 'Ropa', cuenta: 'Nu' }] }
   const vista = (f) => f && { ...f, estado: f.lista == null ? f.estado : reloj < f.lista ? 'pendiente' : falla ? 'error' : 'listo' }
   s.avanzar = (ms) => { reloj += ms }
   s.deps = {
@@ -44,6 +47,10 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
       return s.bloqueado ? 'bloqueado' : 'mal'
     },
     plan: async () => plan,
+    cierre: async (atras) => { s.atras = atras; return cierre },
+    recientes: async (tipo) => s.recientes.filter((m) => !tipo || m.tipo === tipo),
+    borrar: async (m) => { s.borrados.push(m); return !s.cambio },
+    cambiarMonto: async (m, monto) => { s.cambiados.push([m.id, monto]); return !s.cambio },
     configLaboral: async () => config,
     marcaciones: async (desde, hasta) => { s.rangoTurnos = [desde, hasta]; return MARCACIONES },
     horario: async (desde, hasta) => HORARIO.filter((d) => d.fecha >= desde && d.fecha <= hasta),
@@ -296,8 +303,33 @@ const casos = {
     assert.equal(interpretar('qué clima hace').tema, null)
     for (const [t, tema] of [['gastos detallados', 'totales'], ['dame el detalle de mis deudas', 'deudas'], ['cuál es mi saldo', 'saldo']]) assert.equal(interpretar(t).tema, tema, t)
     // Todos los ejemplos con los que se entrena Alexa deben entenderse.
+    const seguimiento = ['solo una persona', 'lo de Juan', 'a Juan', 'con María'] // respuestas a "¿el total o una persona?"
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
-    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23'), name.value)
+    for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23') ?? (numero(name.value) || diceTotal(name.value) || seguimiento.includes(name.value)), name.value)
+  },
+  'en general pregunta si quiere el total o una persona, con los nombres': async () => {
+    const s = simular()
+    const dos = await s.deps.deudas()
+    s.deps.deudas = async () => [...dos, { tercero: 'Pedro', direccion: 'debo', pendiente: '30000', estado: 'activa', fecha_limite: null }]
+    const debo = await s.preguntar('cuánto debo')
+    assert.match(voz(debo), /total o lo de una sola persona\? Le debe a Luis y Pedro\.$/)
+    assert.deepEqual(debo.sessionAttributes, { paso: 'deuda', direccion: 'debo' })
+    assert.deepEqual(debo.response.directives[0].types[0].values.map((v) => v.name.value), ['Luis', 'Pedro'])
+    const deben = await s.preguntar('cuánto me deben')
+    assert.match(voz(deben), /Le deben Juan Pérez y Ana\.$/)
+    const a = debo.sessionAttributes
+    for (const t of ['el total', 'todo', 'con todas las personas', 'el total con todas las personas']) assert.match(voz(await s.preguntar(t, a)), /Debe 230000 pesos en total/, t)
+    for (const t of ['Pedro', 'a Pedro', 'solo a pedro', 'cuánto le debo a Pedro']) assert.match(voz(await s.preguntar(t, a)), /^A Pedro le debe 30000 pesos\./, t)
+    assert.match(voz(await s.preguntar('juan', deben.sessionAttributes)), /^Juan Pérez le debe 70000 pesos/)
+    assert.match(voz(await s.preguntar('cuánto me debe Ana', a)), /^Ana le debe 10000 pesos, en pausa/)
+    // Si no reconoce el nombre, repite las opciones; otra pregunta sigue su curso y "no" cierra.
+    for (const t of ['solo una persona', 'Ramiro']) assert.deepEqual((await s.preguntar(t, a)).sessionAttributes, a, t)
+    assert.deepEqual((await s.pedir('AMAZON.YesIntent', a)).sessionAttributes, a)
+    assert.match(voz(await s.preguntar('cuál es mi saldo', a)), /saldo total/)
+    assert.equal((await s.preguntar('no', a)).response.shouldEndSession, true)
+    // Preguntas ya concretas, o con una sola persona posible: responde directo.
+    for (const t of ['a quién le debo', 'cuánto debo en total']) assert.match(voz(await s.preguntar(t)), /230000/, t)
+    assert.match(voz(await simular().preguntar('cuánto debo')), /^A Luis le debe 200000 pesos/)
   },
   'responde deudas': async () => {
     const s = simular({ tono: 'cercano' })
@@ -389,6 +421,68 @@ const casos = {
     assert.match(voz(await s.preguntar('ya', mov)), /no registré nada/)
     assert.match(voz(await s.preguntar('gracias', { paso: 'permiso' })), /no envié/)
     assert.deepEqual([s.guardados, s.envios], [[], 0])
+  },
+  'borrar por voz: lee el movimiento, exige un sí y borra solo ese': async () => {
+    const s = simular()
+    const r = await s.preguntar('borra el último gasto')
+    assert.equal(voz(r), 'Voy a borrar un gasto de 50000 pesos, categoría Comidas, desde Nu, del 23 de diciembre. No se puede deshacer. ¿Lo confirma?')
+    const a = r.sessionAttributes
+    for (const x of [await s.preguntar('ajá pues', a), await s.preguntar('borra el último ingreso', a), await s.pedir('AMAZON.FallbackIntent', a)]) assert.deepEqual(x.sessionAttributes, a)
+    for (const x of [await s.pedir('AMAZON.NoIntent', a), await s.preguntar('ya', a)]) assert.match(voz(x), /no cambié nada/)
+    await s.pedir('AMAZON.StopIntent', a)
+    await s.pedir('AMAZON.YesIntent')
+    assert.deepEqual(s.borrados, [])
+    assert.match(voz(await s.pedir('AMAZON.YesIntent', a)), /borré un gasto de 50000/)
+    assert.deepEqual(s.borrados, [{ id: 9, monto: 50000 }])
+    s.cambio = true // lo cambiaron en la app mientras tanto
+    assert.match(voz(await s.pedir('AMAZON.YesIntent', a)), /No encontré ese movimiento/)
+    assert.deepEqual([s.guardados, s.cambiados], [[], []])
+  },
+  'borrar por voz: elige por tipo, categoría o monto, uno a la vez': async () => {
+    const s = simular()
+    const id = async (t) => (await s.preguntar(t)).sessionAttributes.mov?.id
+    assert.equal(await id('elimina el último ingreso'), 8)
+    assert.equal(await id('borra el último gasto de ropa'), 7)
+    assert.equal(await id('borra el gasto de 20 mil'), 7)
+    assert.equal(await id('bórralo'), 9)
+    assert.match(voz(await s.preguntar('borra el gasto de 21 mil')), /No encontré/)
+    for (const t of ['borra todos los gastos', 'borra los últimos gastos']) assert.match(voz(await s.preguntar(t)), /uno|un movimiento a la vez/, t)
+    for (const t of ['borra la última deuda', 'borra mi horario', 'borra la meta']) assert.notEqual(interpretar(t).tema, 'corregir', t)
+    // Alexa entrega el verbo y el resto por separado.
+    assert.equal((await s.pedir('BorrarIntent', {}, { texto: 'el último gasto' })).sessionAttributes.mov.id, 9)
+    assert.equal((await s.pedir('CorregirIntent', {}, { texto: 'el último gasto a quince mil' })).sessionAttributes.monto, 15000)
+  },
+  'corregir el monto por voz': async () => {
+    for (const [t, n] of [['a 15 mil', 15000], ['de 30 mil a 20 mil', 20000], ['eran 20 mil no 30 mil', 20000], ['no eran 30 mil sino 20 mil', 20000], ['corrige el último gasto', null]]) assert.equal(montoNuevo(t), n, t)
+    const s = simular({ tono: 'cercano' })
+    let r = await s.preguntar('corrige el último gasto')
+    assert.match(voz(r), /50000 pesos.*¿Cuánto era en realidad\?/)
+    assert.equal((await s.preguntar('ajá pues', r.sessionAttributes)).sessionAttributes.paso, 'valor')
+    assert.match(voz(await s.pedir('AMAZON.NoIntent', r.sessionAttributes)), /no cambié nada/)
+    r = await s.preguntar('quince mil', r.sessionAttributes)
+    assert.match(voz(r), /cambiar un gasto de 50000 pesos.*Quedaría en 15000 pesos/)
+    assert.deepEqual(s.cambiados, [])
+    assert.match(voz(await s.pedir('AMAZON.YesIntent', r.sessionAttributes)), /Quedó en 15000 pesos/)
+    assert.deepEqual([s.cambiados, s.borrados], [[[9, 15000]], []])
+    // Con PIN creado, corregir y borrar lo piden.
+    const p = simular({ pin: '0412' })
+    for (const x of [await p.preguntar('borra el último gasto'), await p.pedir('BorrarIntent', {}, { texto: 'el último gasto' })]) assert.equal(x.sessionAttributes.paso, 'pin')
+  },
+  'cierre de quincena': async () => {
+    const x = (m) => ({ movimientos: 5, ganado: 1000000, gastado: 400000, ahorrado: 200000, ...m })
+    const cierre = { en_curso: false, inicio: '2026-11-29', hasta: '2026-12-14', anterior_parcial: false, actual: x(), anterior: x({ gastado: 450000, ahorrado: 150000 }),
+      categorias: [{ categoria: 'Comidas', actual: 300000 }, { categoria: 'Ropa', actual: 100000 }, { categoria: 'Ocio', actual: 0 }] }
+    const di = async (t, c = {}, tono) => { const s = simular({ cierre: c && { ...cierre, ...c }, tono }); return [voz(await s.preguntar(t)), s.atras] }
+    assert.deepEqual(await di('cómo cerró la quincena', {}, 'cercano'), ['En la quincena, del 29 de noviembre al 14 de diciembre, has ganado 1000000 pesos, gastado 400000 pesos y has ahorrado 200000 pesos. Lo que más pesa: Comidas, 300000 pesos. Ropa, 100000 pesos. Frente a la anterior, has gastado 50000 pesos menos y ahorrado 50000 pesos más.', null])
+    const [hoy, atras] = await di('cómo voy en esta quincena', { en_curso: true, inicio: '2026-12-15', hasta: '2026-12-23', anterior: null, actual: x({ ahorrado: null }) })
+    assert.equal(hoy, 'En esta quincena, del 15 al 23 de diciembre, ha ganado 1000000 pesos y gastado 400000 pesos. Lo que más pesa: Comidas, 300000 pesos. Ropa, 100000 pesos. Todavía no hay una quincena anterior para comparar.')
+    assert.equal(atras, 0)
+    assert.match((await di('cuánto gasté en comida esta quincena'))[0], /ha gastado 300000 pesos en Comidas\.$/)
+    assert.match((await di('cómo me fue la quincena pasada', { anterior_parcial: true, actual: x({ ahorrado: -5000 }) }))[0], /ha sacado 5000 pesos del ahorro.*comparación es parcial/)
+    assert.match((await di('cómo cerró la quincena', { actual: x({ movimientos: 0 }) }))[0], /no hay movimientos registrados/)
+    assert.match((await di('cómo cerró la quincena', null))[0], /todavía no está activo/)
+    assert.equal(interpretar('cuánto me van a pagar esta quincena').tema, 'nomina')
+    assert.equal(interpretar('cuánto puedo gastar esta quincena').tema, 'disponible')
   },
   'día sin definir se dice': async () => {
     const s = simular()

@@ -151,6 +151,21 @@ const deps = {
   // La fecha la pone la base (hoy en Colombia).
   registrar: async ({ tipo, monto, categoria_id, cuenta_id }: Record<string, unknown>) =>
     ok(await db.from('movimientos').insert({ tipo, monto, categoria_id, cuenta_id, origen: 'alexa' }).select('id').single()),
+  // El más nuevo es el último que se registró, aunque tenga otra fecha.
+  recientes: async (tipo: string | null) => {
+    const q = db.from('v_movimientos').select('id,fecha,tipo,monto,categoria,cuenta').is('deuda_id', null).order('id', { ascending: false }).limit(20)
+    return ok(await (tipo ? q.eq('tipo', tipo) : q.neq('tipo', 'transferencia')))
+  },
+  // El monto leído en voz alta debe seguir igual: si alguien lo cambió en la app, no se toca nada.
+  borrar: async ({ id, monto }: Record<string, number>) =>
+    ok(await db.from('movimientos').delete().eq('id', id).eq('monto', monto).is('deuda_id', null).select('id')).length === 1,
+  cambiarMonto: async ({ id, monto }: Record<string, number>, nuevo: number) =>
+    ok(await db.from('movimientos').update({ monto: nuevo }).eq('id', id).eq('monto', monto).is('deuda_id', null).select('id')).length === 1,
+  cierre: async (atras: number | null) => {
+    const { data, error } = await db.rpc('cierre_quincena', { p_atras: atras })
+    if (error?.code === 'PGRST202') return null
+    return ok({ data, error })
+  },
   iniciar: async (datos: unknown, tono: string) => {
     const fila = ok(await db.from('analisis_ia').insert({ origen: 'alexa', datos_enviados: datos }).select('id').single())
     // Sigue corriendo aunque ya le hayamos respondido a Alexa.
