@@ -910,22 +910,28 @@
               "name": "monto",
               "type": "AMAZON.NUMBER",
               "confirmationRequired": false,
-              "elicitationRequired": false,
-              "prompts": {}
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.monto"
+              }
             },
             {
               "name": "categoria",
               "type": "CATEGORIA",
               "confirmationRequired": false,
-              "elicitationRequired": false,
-              "prompts": {}
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.categoria"
+              }
             },
             {
               "name": "cuenta",
               "type": "CUENTA",
               "confirmationRequired": false,
-              "elicitationRequired": false,
-              "prompts": {}
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.cuenta"
+              }
             }
           ]
         },
@@ -938,26 +944,88 @@
               "name": "monto",
               "type": "AMAZON.NUMBER",
               "confirmationRequired": false,
-              "elicitationRequired": false,
-              "prompts": {}
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.IngresoIntent.monto"
+              }
             },
             {
               "name": "categoria",
               "type": "CATEGORIA",
               "confirmationRequired": false,
-              "elicitationRequired": false,
-              "prompts": {}
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.IngresoIntent.categoria"
+              }
             },
             {
               "name": "cuenta",
               "type": "CUENTA",
               "confirmationRequired": false,
-              "elicitationRequired": false,
-              "prompts": {}
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.IngresoIntent.cuenta"
+              }
             }
           ]
         }
       ]
-    }
+    },
+    "prompts": [
+      {
+        "id": "Elicit.GastoIntent.monto",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿De cuánto es el gasto?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.GastoIntent.categoria",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿En qué categoría?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.GastoIntent.cuenta",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿De qué cuenta salió?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.IngresoIntent.monto",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿De cuánto es el ingreso?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.IngresoIntent.categoria",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿En qué categoría?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.IngresoIntent.cuenta",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿A qué cuenta entró?"
+          }
+        ]
+      }
+    ]
   }
 }
