@@ -5,18 +5,20 @@ import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { BancoLogo } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
-import { CalendarCheck, Minus, PiggyBank, Plus, Target, Wallet } from 'lucide-react'
+import { CalendarCheck, ClipboardCheck, Minus, PiggyBank, Plus, Target, Wallet } from 'lucide-react'
+import Cierre from './planificacion/Cierre'
 import Plan from './planificacion/Plan'
 import Presupuesto from './planificacion/Presupuesto'
 
 const PESTANAS = [
   ['plan', PiggyBank, 'Mi Plan'],
+  ['cierre', ClipboardCheck, 'Cierre'],
   ['presupuesto', Wallet, 'Presupuesto'],
   ['metas', Target, 'Metas'],
   ['fijos', CalendarCheck, 'Pagos Fijos'],
 ]
 
-// Planificación: qué hacer con el dinero hasta el próximo pago, presupuesto por categoría, metas y pagos fijos.
+// Planificación: qué hacer con el dinero hasta el próximo pago, cierre de quincena, presupuesto por categoría, metas y pagos fijos.
 export default function Planificacion() {
   const [params, setParams] = useSearchParams()
   const pestana = PESTANAS.find(([id]) => id === params.get('vista'))?.[0] || 'plan'
@@ -29,6 +31,7 @@ export default function Planificacion() {
         ))}
       </div>
       {pestana === 'plan' && <Plan />}
+      {pestana === 'cierre' && <Cierre />}
       {pestana === 'presupuesto' && <Presupuesto />}
       {pestana === 'metas' && <Metas />}
       {pestana === 'fijos' && <Fijos />}

@@ -64,6 +64,9 @@ npx netlify dev              # frontend + función del asesor
 - **Cálculo:** dinero en cuentas sin la de ahorro − pagos fijos y deudas que vencen antes del pago − parte del presupuesto que corresponde a esos días − reserva mínima. De lo que sobra, `ajustes.ahorro_pct` (50 % por defecto) va al ahorro, contando lo ya transferido en la quincena.
 - **Nómina anticipada:** si hay un ingreso con categoría «Nómina» en los 5 días previos al pago, el plan pasa a la quincena siguiente.
 - Requiere `supabase/migrations/20261225_plan_dinero.sql`. Pruebas: `supabase/pruebas/escenarios_plan_dinero.sql`.
+- **Cierre de Quincena:** la función SQL `cierre_quincena(p_atras)` da lo ganado, gastado y ahorrado frente a la quincena anterior (0 = en curso, 1 = última cerrada; sin valor, la última cerrada con movimientos). Usa los mismos días de pago y la misma regla de nómina anticipada que el plan.
+  - Ganado y gastado no incluyen préstamos ni deudas, que van aparte. Ahorrado es lo transferido a la cuenta de ahorro menos lo retirado. La quincena en curso se compara con los mismos días de la anterior.
+  - Requiere `supabase/migrations/20261225_cierre_quincena.sql`. Pruebas: `supabase/pruebas/escenarios_cierre_quincena.sql`.
 
 ## Alexa (skill privada, solo para el propietario)
 
