@@ -1,18 +1,19 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { getHorario, guardarHorario, borrarHorario } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { hoyCO } from '../lib/format'
 import { diaIso, esFestivo, horaLocal, horas } from '../lib/laboral'
-import { cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe, sumarDias } from '../lib/horario'
+import { corregirTurno, cruzaMedianoche, hora12, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe, sumarDias, turnoSospechoso } from '../lib/horario'
 import CampoHora from '../lib/CampoHora'
+import { CalendarClock, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, Moon, Plus, Repeat, TriangleAlert } from 'lucide-react'
+import Acciones from '../lib/Acciones'
+import AvisoTurno from '../lib/AvisoTurno'
 
 // Mi Horario: planear los turnos por semana. Se toca un día, se pone la hora y se elige a qué otros días aplica.
 // Es lo planeado; las horas realmente trabajadas siguen en Jornada (marcaciones).
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const DIAS_LARGOS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const corta = (f) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const hora12 = (h) => { const [a, m] = h.split(':').map(Number); return `${((a + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${a < 12 ? 'a. m.' : 'p. m.'}` }
 
 export default function Horario() {
   const hoy = hoyCO()
@@ -46,24 +47,24 @@ export default function Horario() {
 
   return (
     <div className="pagina jornada">
-      <div className="titulo-fila">
-        <h2>Mi Horario</h2>
-        <Link className="btn-sec" to="/jornada">← Jornada Laboral</Link>
-      </div>
+      <div className="titulo-fila"><h2>Mi Horario</h2></div>
 
       <section className="tarjeta proximo-turno">
+        <span className="accion-icono azul"><CalendarClock size={22} aria-hidden="true" /></span>
+        <div>
         <span className="tenue">Próximo Turno</span>
         {cerca.loading ? <b>Cargando…</b> : proximo
           ? <><b>{proximo.fecha === hoy ? 'Hoy' : proximo.fecha === sumarDias(hoy, 1) ? 'Mañana' : `${DIAS_LARGOS[diaIso(proximo.fecha) - 1]} ${corta(proximo.fecha)}`}</b>
             <span>Entra a las <b>{hora12(proximo.entrada)}</b> y sale a las <b>{hora12(proximo.salida)}</b></span></>
           : <span>No hay turnos programados en los próximos días.</span>}
+        </div>
       </section>
 
       <section className="tarjeta periodo">
         <div className="periodo-mes">
-          <button className="btn-sec" onClick={() => ir(-1)} aria-label="Semana anterior">‹</button>
+          <button className="btn-sec" onClick={() => ir(-1)} aria-label="Semana anterior"><ChevronLeft size={18} aria-hidden="true" /></button>
           <div className="semana-titulo"><b>{actual ? 'Esta Semana' : `Semana del ${corta(semana[0])}`}</b><small className="tenue">{corta(semana[0])} – {corta(semana[6])}</small></div>
-          <button className="btn-sec" onClick={() => ir(1)} aria-label="Semana siguiente">›</button>
+          <button className="btn-sec" onClick={() => ir(1)} aria-label="Semana siguiente"><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
         {!actual && <button className="enlace" onClick={() => { setLunes(lunesDe(hoy)); setAviso('') }}>Volver a esta semana</button>}
 
@@ -74,11 +75,12 @@ export default function Horario() {
                 const d = porFecha[f]
                 return (
                   <li key={f}>
-                    <button className={'dia-horario' + (f === hoy ? ' hoy' : '') + (d ? (d.libre ? ' libre' : ' trabajo') : '')} onClick={() => { setAviso(''); setEditando(f) }}>
+                    <button className={'dia-horario' + (f === hoy ? ' hoy' : '') + (d ? (d.libre ? ' libre' : turnoSospechoso(d) ? ' revisar' : ' trabajo') : '')} onClick={() => { setAviso(''); setEditando(f) }}>
                       <span className="dia-nombre"><b>{DIAS_LARGOS[diaIso(f) - 1]}</b><small className="tenue">{f === hoy ? 'Hoy' : corta(f)}{esFestivo(f) && ' · Festivo'}</small></span>
                       <span className="dia-hora">
-                        {!d ? <span className="tenue">＋ Agregar</span> : d.libre ? 'Descanso'
-                          : <>{hora12(d.entrada)} – {hora12(d.salida)}<small className="tenue">{horas(minutosTurno(d))}{cruzaMedianoche(d) && ' · Termina al día siguiente'}</small></>}
+                        {!d ? <span className="tenue icono-texto"><Plus size={16} aria-hidden="true" /> Agregar</span> : d.libre ? 'Descanso'
+                          : <>{hora12(d.entrada)} – {hora12(d.salida)}<small className="tenue">{horas(minutosTurno(d))}{cruzaMedianoche(d) && ' · Termina al día siguiente'}</small>
+                            {turnoSospechoso(d) && <small className="naranja icono-texto"><TriangleAlert size={14} aria-hidden="true" /> Revise la hora</small>}</>}
                       </span>
                     </button>
                   </li>
@@ -88,11 +90,11 @@ export default function Horario() {
             <div className="fila-entre"><span className="tenue">Total de la semana</span><b>{horas(total)}</b></div>
           </>
         )}
-        <div className="fila">
-          <button className="btn-sec" onClick={copiarAnterior} disabled={ocupado || plan.loading}>📋 Copiar Semana Anterior</button>
-          <button className="btn-sec" onClick={() => { setAviso(''); setRepetir(true) }} disabled={!plan.data?.length}>🔁 Repetir Esta Semana</button>
-        </div>
-        {aviso && <p className="pos">✓ {aviso}</p>}
+        <Acciones items={[
+          { icono: Copy, texto: 'Copiar Semana Anterior', color: 'azul', onClick: copiarAnterior, disabled: ocupado || plan.loading },
+          { icono: Repeat, texto: 'Repetir Esta Semana', color: 'violeta', onClick: () => { setAviso(''); setRepetir(true) }, disabled: !plan.data?.length },
+        ]} />
+        {aviso && <p className="pos icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>}
         {error && <p className="error">{error}</p>}
       </section>
 
@@ -112,7 +114,16 @@ function FormDia({ fecha, semana, porFecha, onClose, onSaved }) {
   const [dias, setDias] = useState([fecha])
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // La salida se acomoda sola (AM/PM) mientras el usuario no lo haya elegido: 10 p. m. a 6 es 6 a. m.
+  const [salidaElegida, setSalidaElegida] = useState(!!actual && !actual.libre)
   const dia = { libre, entrada, salida }
+  const ajustar = (e, s) => { setEntrada(e); setSalida(corregirTurno({ entrada: e, salida: s }).find((o) => o.campo === 'salida')?.salida ?? s) }
+  const cambiarEntrada = (h) => (salidaElegida ? setEntrada(h) : ajustar(h, salida))
+  const cambiarSalida = (h, campo) => {
+    if (campo === 'ampm') setSalidaElegida(true)
+    if (campo === 'ampm' || salidaElegida) setSalida(h)
+    else ajustar(entrada, h)
+  }
   const alternar = (f) => setDias((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))
   const hacer = async (accion, texto) => {
     setError(''); setOcupado(true)
@@ -134,9 +145,10 @@ function FormDia({ fecha, semana, porFecha, onClose, onSaved }) {
         </div>
         {!libre && (
           <>
-            <CampoHora etiqueta="Entrada" valor={entrada} onChange={setEntrada} />
-            <CampoHora etiqueta="Salida" valor={salida} onChange={setSalida} />
-            {entrada !== salida && <small className="tenue">{horas(minutosTurno(dia))} de turno{cruzaMedianoche(dia) && ', termina al día siguiente'}.</small>}
+            <CampoHora etiqueta="Entrada" valor={entrada} onChange={cambiarEntrada} />
+            <CampoHora etiqueta="Salida" valor={salida} onChange={cambiarSalida} />
+            {entrada !== salida && <p className="duracion">{cruzaMedianoche(dia) ? <Moon size={18} aria-hidden="true" /> : <Clock size={18} aria-hidden="true" />}<span><b>{horas(minutosTurno(dia))}</b> de turno{cruzaMedianoche(dia) && ', termina al día siguiente'}</span></p>}
+            <AvisoTurno entrada={entrada} salida={salida} onCorregir={(o) => { setEntrada(o.entrada); setSalida(o.salida); setSalidaElegida(true) }} />
           </>
         )}
         <div className="campo">

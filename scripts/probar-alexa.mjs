@@ -1,7 +1,7 @@
 // Pruebas de la skill de Alexa con datos simulados: npm run test:alexa
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe } from '../src/lib/horario.js'
+import { corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe } from '../src/lib/horario.js'
 import { interpretar, numero, periodo } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
@@ -330,6 +330,10 @@ const casos = {
     assert.equal(minutosTurno(HORARIO[5]), 480)
     assert.equal(cruzaMedianoche(HORARIO[5]), true)
     assert.equal(minutosTurno(HORARIO[4]), 0)
+    assert.equal(minutosTurno({ entrada: '22:00', salida: '06:00' }), 480)
+    // 10 p. m. a 6 p. m. (20 h): se propone 6 a. m. como salida, o 10 a. m. como entrada
+    assert.deepEqual(corregirTurno({ entrada: '22:00', salida: '18:00' }).map((o) => [o.entrada, o.salida]), [['22:00', '06:00'], ['10:00', '18:00']])
+    assert.deepEqual(corregirTurno({ entrada: '18:00', salida: '07:00' }), []) // 13 h es un turno real
     assert.equal(moverHorario(HORARIO, 7)[6].fecha, '2027-01-03')
     assert.equal(proximoTurno(HORARIO, '2026-12-23', '15:00').fecha, '2026-12-24')
     assert.equal(proximoTurno(HORARIO, '2026-12-27', '05:00').fecha, '2026-12-26') // sigue en el turno de la noche

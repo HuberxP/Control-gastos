@@ -22,3 +22,16 @@ export function proximoTurno(filas, hoy, hora) {
     .sort((a, b) => a.ini - b.ini)
     .find((d) => d.fin > ahora) ?? null
 }
+
+export const hora12 = (h) => { const [a, m] = h.split(':').map(Number); return `${((a + 11) % 12) + 1}:${String(m).padStart(2, '0')}\u00a0${a < 12 ? 'a.\u00a0m.' : 'p.\u00a0m.'}` }
+
+// Un turno de más de 14 h casi siempre es un AM/PM equivocado (10 p. m. a 6 p. m. en vez de 6 a. m.).
+export const TURNO_LARGO = 14 * 60
+const cambiarAmPm = (h) => { const m = (aMin(h) + 720) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+export const turnoSospechoso = (d) => minutosTurno(d) > TURNO_LARGO
+
+// Correcciones posibles: la misma hora con el otro AM/PM en la salida o en la entrada, si así dura hasta 14 h.
+export const corregirTurno = (d) => (turnoSospechoso(d) ? [
+  { campo: 'salida', entrada: d.entrada, salida: cambiarAmPm(d.salida) },
+  { campo: 'entrada', entrada: cambiarAmPm(d.entrada), salida: d.salida },
+].filter((x) => x.entrada !== x.salida && minutosTurno(x) <= TURNO_LARGO) : [])

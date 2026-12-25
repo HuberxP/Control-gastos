@@ -4,6 +4,7 @@ import { useAsync } from '../lib/useAsync'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { BancoLogo } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
+import { CalendarCheck, Minus, Plus, Target } from 'lucide-react'
 
 // Planificación: metas de ahorro + gastos/ingresos fijos del mes.
 export default function Planificacion() {
@@ -12,8 +13,8 @@ export default function Planificacion() {
     <div className="stack">
       <h2>Planificación</h2>
       <div className="pestanas">
-        <button className={pestana === 'metas' ? 'activo' : ''} onClick={() => setPestana('metas')}><span>🎯 Metas de Ahorro</span></button>
-        <button className={pestana === 'fijos' ? 'activo' : ''} onClick={() => setPestana('fijos')}><span>📅 Pagos Fijos</span></button>
+        <button className={pestana === 'metas' ? 'activo' : ''} onClick={() => setPestana('metas')}><span className="icono-texto"><Target size={18} aria-hidden="true" /> Metas de Ahorro</span></button>
+        <button className={pestana === 'fijos' ? 'activo' : ''} onClick={() => setPestana('fijos')}><span className="icono-texto"><CalendarCheck size={18} aria-hidden="true" /> Pagos Fijos</span></button>
       </div>
       {pestana === 'metas' ? <Metas /> : <Fijos />}
     </div>
@@ -35,7 +36,7 @@ function Metas() {
     <>
       <div className="fila-entre">
         <p className="tenue">Ahorrado en metas activas: <b className="txt">{money(totalAhorrado)}</b> de {money(totalObjetivo)}</p>
-        <button className="btn" onClick={() => setForm({ nombre: '', objetivo: '', ahorrado: 0, fecha_limite: '', icono: '🎯', color: '#38bdf8', activa: true })}>+ Nueva Meta</button>
+        <button className="btn" onClick={() => setForm({ nombre: '', objetivo: '', ahorrado: 0, fecha_limite: '', icono: '🎯', color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva Meta</button>
       </div>
       {metas.data.length === 0 && (
         <section className="tarjeta vacio">
@@ -62,7 +63,7 @@ function Metas() {
               <div className="barra grande"><div style={{ width: pct + '%', background: m.color }} /></div>
               <small className="tenue">{pct >= 100 ? '🎉 ¡Meta cumplida!' : `${Math.round(pct)}% · Faltan ${money(falta)}`}</small>
               {sugerencia && <small className="aviso-suave">{sugerencia}</small>}
-              {m.activa && pct < 100 && <div className="fila"><button className="btn-sec" onClick={() => setAporte({ meta: m, signo: 1 })}>+ Aportar</button><button className="btn-sec" onClick={() => setAporte({ meta: m, signo: -1 })}>− Retirar</button></div>}
+              {m.activa && pct < 100 && <div className="fila fila-pareja"><button className="btn-sec" onClick={() => setAporte({ meta: m, signo: 1 })}><Plus size={16} aria-hidden="true" /> Aportar</button><button className="btn-sec" onClick={() => setAporte({ meta: m, signo: -1 })}><Minus size={16} aria-hidden="true" /> Retirar</button></div>}
             </div>
           )
         })}
@@ -160,7 +161,7 @@ function Fijos() {
       </div>
       <div className="fila-entre">
         <p className="tenue">Arriendo, internet, suscripciones, nómina… Regístrelos una vez y márquelos como pagados cada mes.</p>
-        <button className="btn" onClick={() => setForm({ nombre: '', tipo: 'egreso', monto: '', dia_mes: 1, cuenta_id: cat.data.cuentas.find((c) => c.activa)?.id, categoria_id: '', modo: 'recordar', activo: true })}>+ Nuevo Pago Fijo</button>
+        <button className="btn" onClick={() => setForm({ nombre: '', tipo: 'egreso', monto: '', dia_mes: 1, cuenta_id: cat.data.cuentas.find((c) => c.activa)?.id, categoria_id: '', modo: 'recordar', activo: true })}><Plus size={18} aria-hidden="true" /> Nuevo Pago Fijo</button>
       </div>
       {msg && <p className="aviso-suave">{msg}</p>}
       <ul className="tarjeta lista-movs">

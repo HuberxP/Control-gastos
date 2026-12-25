@@ -9,6 +9,7 @@ import Markdown from '../lib/Markdown'
 import { cap } from '../lib/etiquetas'
 import { configPorDefecto, jornadaSemanal, rangoPeriodo, resumenPeriodo, quincenaPagada, moverQuincena, nombreQuincena } from '../lib/laboral'
 import { extraerTextoPDF, parsearColilla, clasificar, compararColilla, datosParaIA, TIPOS_CONCEPTO, ES_HORAS, nombreTipo } from '../lib/colilla'
+import { ArrowLeft, FileText, PenLine, Plus, X } from 'lucide-react'
 
 // Comparar colilla de pago:
 // 1) se lee el PDF en el dispositivo (no se sube ni se guarda),
@@ -116,7 +117,7 @@ export default function Colilla() {
     <div className="pagina jornada colilla">
       <div className="titulo-fila">
         <h2>Comparar Colilla de Pago</h2>
-        <Link className="btn-sec" to="/jornada">‹ Jornada</Link>
+        <Link className="btn-sec" to="/jornada"><ArrowLeft size={18} aria-hidden="true" /> Jornada</Link>
       </div>
 
       <ol className="pasos">
@@ -130,11 +131,11 @@ export default function Colilla() {
           <p>Suba el PDF de su colilla. Se lee en este dispositivo: <b>no se sube a internet ni se guarda</b>. Luego podrá revisar los valores antes de comparar.</p>
           <label className={'zona-archivo' + (leyendo ? ' leyendo' : '')}>
             <input type="file" accept="application/pdf" onChange={leerPDF} disabled={leyendo} />
-            <span className="zona-icono">🧾</span>
+            <span className="zona-icono"><FileText size={34} aria-hidden="true" /></span>
             <b>{leyendo ? 'Leyendo colilla…' : 'Seleccionar PDF'}</b>
             <small className="tenue">Colilla o desprendible de nómina (máx. 5 MB)</small>
           </label>
-          <button className="btn-sec" onClick={aMano}>✍️ Ingresar a Mano</button>
+          <button className="btn-sec" onClick={aMano}><PenLine size={18} aria-hidden="true" /> Ingresar a Mano</button>
           <small className="tenue">¿Tiene una foto? Por ahora ingrese los valores a mano. La comparación usa su salario y las reglas vigentes en Colombia.</small>
         </section>
       )}
@@ -175,11 +176,11 @@ export default function Colilla() {
                     <input type="number" step="0.01" min="0" value={c.cantidad} onChange={(e) => cambiar(c.id, 'cantidad', e.target.value)} disabled={DEDUCCIONES.includes(c.categoria)} />
                   </label>
                   <label className="concepto-valor">Valor<InputMonto value={c.valor} onChange={(e) => cambiar(c.id, 'valor', e.target.value)} /></label>
-                  <button type="button" className="btn-icono" onClick={() => quitar(c.id)} aria-label="Quitar concepto">✕</button>
+                  <button type="button" className="btn-icono" onClick={() => quitar(c.id)} aria-label="Quitar concepto"><X size={16} aria-hidden="true" /></button>
                 </li>
               ))}
             </ul>
-            <button className="btn-sec" onClick={agregar}>＋ Agregar Concepto</button>
+            <button className="btn-sec" onClick={agregar}><Plus size={18} aria-hidden="true" /> Agregar Concepto</button>
           </section>
           {error && <p className="error">{error}</p>}
           <div className="fila-fin">
@@ -342,7 +343,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
       </section>
 
       <small className="tenue">Cálculo informativo según la ley colombiana vigente en la fecha de la nómina. No reemplaza la asesoría de un abogado laboral ni del Ministerio del Trabajo.</small>
-      <div className="fila-fin"><button className="btn-sec" onClick={onVolver}>‹ Corregir Datos</button></div>
+      <div className="fila-fin"><button className="btn-sec" onClick={onVolver}><ArrowLeft size={18} aria-hidden="true" /> Corregir Datos</button></div>
     </>
   )
 }

@@ -8,12 +8,13 @@ import { useInstalar } from '../lib/instalar'
 import { supabase } from '../lib/supabase'
 import { BANCOS, BancoLogo, bancoPorId } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
+import { KeyRound, Landmark, Plus, Settings, Smartphone, Sparkles, Tags } from 'lucide-react'
 
 const SECCIONES = [
-  ['cuentas', '🏦', 'Cuentas'],
-  ['categorias', '🏷️', 'Categorías'],
-  ['perfil', '✨', 'Perfil IA'],
-  ['app', '⚙️', 'Aplicación'],
+  ['cuentas', Landmark, 'Cuentas'],
+  ['categorias', Tags, 'Categorías'],
+  ['perfil', Sparkles, 'Perfil IA'],
+  ['app', Settings, 'Aplicación'],
 ]
 const ICONOS = ['🍽️', '🏠', '🌐', '🛋️', '🎮', '🎬', '👕', '🧼', '🐜', '👪', '👨‍👩‍👧', '🎓', '🤖', '🚌', '⛽', '💊', '🐶', '🎁', '📱', '💡', '💧', '🛒', '☕', '🍺', '✈️', '💼', '💰', '📈', '🏷️']
 
@@ -25,8 +26,8 @@ export default function Ajustes() {
     <div className="stack">
       <h2>Ajustes</h2>
       <div className="pestanas pestanas-ajustes">
-        {SECCIONES.map(([id, icono, nombre]) => (
-          <button key={id} className={seccion === id ? 'activo' : ''} onClick={() => setSeccion(id)}><span>{icono}</span>{nombre}</button>
+        {SECCIONES.map(([id, Icono, nombre]) => (
+          <button key={id} className={seccion === id ? 'activo' : ''} onClick={() => setSeccion(id)}><Icono size={18} aria-hidden="true" />{nombre}</button>
         ))}
       </div>
       {cat.error && <p className="error">{cat.error}</p>}
@@ -48,7 +49,7 @@ function Cuentas({ cuentas, recargar }) {
     <>
       <div className="fila-entre">
         <p className="tenue">Saldo total en cuentas activas: <b className="txt">{money(total)}</b></p>
-        <button className="btn" onClick={() => setEditando({ nombre: '', banco: '', tipo: 'banco', saldo_inicial: 0, color: '#38bdf8', activa: true })}>+ Nueva Cuenta</button>
+        <button className="btn" onClick={() => setEditando({ nombre: '', banco: '', tipo: 'banco', saldo_inicial: 0, color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva Cuenta</button>
       </div>
       <div className="grid-tarjetas">
         {cuentas.map((c) => (
@@ -115,7 +116,7 @@ function Categorias({ categorias, recargar }) {
     <section className="tarjeta">
       <div className="fila-entre">
         <h3>{titulo} <span className={'etiqueta-tipo ' + tipo}>{tipo === 'egreso' ? 'Egreso' : 'Ingreso'}</span></h3>
-        <button className="btn-sec" onClick={() => setEditando({ nombre: '', tipo, tope_mensual: '', icono: tipo === 'egreso' ? '🏷️' : '💰', activa: true })}>+ Agregar</button>
+        <button className="btn-sec" onClick={() => setEditando({ nombre: '', tipo, tope_mensual: '', icono: tipo === 'egreso' ? '🏷️' : '💰', activa: true })}><Plus size={16} aria-hidden="true" /> Agregar</button>
       </div>
       <div className="grid-cat">
         {grupo(tipo).map((c) => (
@@ -229,7 +230,7 @@ function Instalar() {
   const app = useInstalar()
   return (
     <section className="tarjeta">
-      <h3>📲 Instalar en el Celular</h3>
+      <h3 className="icono-texto"><Smartphone size={18} aria-hidden="true" /> Instalar en el Celular</h3>
       {app.instalada ? <p className="pos">La aplicación ya está instalada en este dispositivo ✓</p>
         : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar Aplicación</button>
         : app.ios ? <p className="tenue">En iPhone: abra esta página en Safari, toque Compartir ⬆️ y luego "Agregar a Inicio".</p>
@@ -251,7 +252,7 @@ function CambiarClave() {
   }
   return (
     <section className="tarjeta">
-      <h3>🔑 Cambiar Contraseña</h3>
+      <h3 className="icono-texto"><KeyRound size={18} aria-hidden="true" /> Cambiar Contraseña</h3>
       <form className="sub-form" onSubmit={guardar} style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}>
         <input type="password" placeholder="Nueva contraseña (mínimo 8 caracteres)" minLength={8} value={clave} onChange={(e) => setClave(e.target.value)} required autoComplete="new-password" />
         <input type="password" placeholder="Confirmar contraseña" minLength={8} value={clave2} onChange={(e) => setClave2(e.target.value)} required autoComplete="new-password" />
