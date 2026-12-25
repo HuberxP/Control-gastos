@@ -1,8 +1,8 @@
 // Pruebas de la skill de Alexa con datos simulados: npm run test:alexa
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoTurno, semanaDe } from '../src/lib/horario.js'
-import { interpretar, numero, periodo } from '../supabase/functions/alexa/preguntas.js'
+import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe } from '../src/lib/horario.js'
+import { interpretar, numero, periodo, responder } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
@@ -338,6 +338,27 @@ const casos = {
     assert.equal(proximoTurno(HORARIO, '2026-12-23', '15:00').fecha, '2026-12-24')
     assert.equal(proximoTurno(HORARIO, '2026-12-27', '05:00').fecha, '2026-12-26') // sigue en el turno de la noche
     assert.equal(proximoTurno(HORARIO, '2026-12-27', '07:00'), null)
+  },
+  'semana por bloques con descansos': async () => {
+    const semana = semanaDe('2026-12-28')
+    const bloques = [{ dias: semana.slice(1, 5), entrada: '06:00', salida: '14:00' }, { dias: [semana[5]], entrada: '22:00', salida: '06:00' }]
+    const libres = (filas) => filas.filter((d) => d.libre).map((d) => d.fecha)
+    const filas = armarSemana(semana, bloques, [], true)
+    assert.equal(filas.length, 7)
+    assert.deepEqual(libres(filas), [semana[0], semana[6]])
+    assert.deepEqual(filas[5], { fecha: semana[5], libre: false, entrada: '22:00', salida: '06:00' })
+    assert.equal(armarSemana(semana, bloques, [], false).length, 5) // lo vacío queda sin definir
+    // Un turno ya guardado fuera de los bloques se respeta; uno dentro se reemplaza.
+    const conDomingo = armarSemana(semana, bloques, [turno(semana[6], '08:00', '12:00'), turno(semana[1], '08:00', '12:00')], true)
+    assert.deepEqual(libres(conDomingo), [semana[0]])
+    assert.ok(!conDomingo.some((d) => d.fecha === semana[6]))
+    assert.equal(conDomingo.find((d) => d.fecha === semana[1]).entrada, '06:00')
+    assert.equal(proximoDescanso(filas, semana[1]).fecha, semana[6])
+    assert.equal(proximoDescanso(filas, semana[0]).fecha, semana[0])
+    // Alexa lee esos mismos días, sin cambios en la función.
+    const v = { tienes: 'tienes', descansas: 'descansas', entras: 'entras', sales: 'sales' }
+    const deps = { hoy: () => semana[0], hora: () => '09:00', horario: async (a, b) => filas.filter((d) => d.fecha >= a && d.fecha <= b) }
+    assert.equal(await responder({ tema: 'horario', dato: 'descanso' }, 'qué días descanso', deps, v), 'Esta semana descansas lunes y domingo.')
   },
   'pregunta libre: pedir consejo exige permiso y una frase suelta no lo da': async () => {
     const s = simular()
