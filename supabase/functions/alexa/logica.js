@@ -13,12 +13,15 @@
 //   plan(): resultado de plan_dinero(), o null si esa función no existe todavía
 //   configLaboral(), marcaciones(desde, hasta): para estimar la quincena
 //   estadoPin(): 'sin_pin', 'activo' o 'bloqueado'; verificarPin(pin): 'ok', 'mal' o 'bloqueado'
+//   recientes(tipo): últimos gastos e ingresos registrados, del más nuevo al más viejo (sin deudas ni transferencias)
+//   borrar(mov), cambiarMonto(mov, monto): devuelven false si el movimiento ya no existe o cambió
+//   cierre(atras): resultado de cierre_quincena(), o null si esa función no existe todavía
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
 //   esperar(ms), ahora()
 // }
 
-import { faltaSemana, interpretar, mencionadas, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
+import { faltaSemana, fechaVoz, interpretar, mencionadas, montoNuevo, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
 
 export const MESES = 3
 export const MAX_ENVIOS_DIA = 10
@@ -35,7 +38,7 @@ const TEXTOS = {
     saludo: 'Hola, soy Kaede. ¿Qué desea?',
     queDesea: '¿Qué desea?',
     cualSemana: '¿De esta semana, de la pasada o de la próxima?',
-    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
+    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar, corregir o borrar un gasto o un ingreso, decirle cómo cerró la quincena o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
     sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
     te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa', trabajas: 'trabaja', trabajaste: 'trabajó', descansaste: 'descansó', Puedes: 'Puede',
@@ -61,6 +64,15 @@ const TEXTOS = {
     confirmar: (mov) => `Voy a registrar ${mov}, con fecha de hoy. ¿Lo confirma?`,
     registrado: (mov) => `Listo, registré ${mov}.`,
     noRegistrado: 'De acuerdo, no registré nada.',
+    confirmarBorrar: (mov) => `Voy a borrar ${mov}. No se puede deshacer. ¿Lo confirma?`,
+    confirmarMonto: (mov, monto) => `Voy a cambiar ${mov}. Quedaría en ${monto}. ¿Lo confirma?`,
+    pedirValor: (mov) => `Es ${mov}. ¿Cuál es el valor correcto?`,
+    borrado: (mov) => `Listo, borré ${mov}.`,
+    corregido: (monto) => `Listo, quedó en ${monto}.`,
+    noCambiado: 'De acuerdo, no cambié nada.',
+    sinMovimiento: 'No encontré ese movimiento. Solo puedo corregir gastos e ingresos recientes.',
+    soloUno: 'Solo puedo corregir un movimiento a la vez. Diga, por ejemplo: borra el último gasto.',
+    falloCambio: 'No pude hacer el cambio. Revise el movimiento en la aplicación.',
     pedirPin: 'Para eso necesito su PIN de 4 dígitos. ¿Cuál es?',
     pinNoEntendido: 'No le entendí el PIN. Dígalo número por número, por ejemplo: uno, dos, tres, cuatro.',
     pinMal: 'Ese PIN no es correcto. Dígalo otra vez.',
@@ -71,7 +83,7 @@ const TEXTOS = {
     saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
     queDesea: '¿Qué hacemos?',
     cualSemana: '¿La de esta semana, la pasada o la próxima?',
-    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
+    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto, corrijo o borro un gasto o un ingreso, te digo cómo cerró la quincena o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
     te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas', trabajas: 'trabajas', trabajaste: 'trabajaste', descansaste: 'descansaste', Puedes: 'Puedes',
@@ -97,6 +109,15 @@ const TEXTOS = {
     confirmar: (mov) => `Voy a anotar ${mov}, con fecha de hoy. ¿Lo guardo?`,
     registrado: (mov) => `¡Listo! Ya quedó anotado ${mov}.`,
     noRegistrado: 'Dale, no anoté nada.',
+    confirmarBorrar: (mov) => `Voy a borrar ${mov}. Ojo, no se puede deshacer. ¿Lo borro?`,
+    confirmarMonto: (mov, monto) => `Voy a cambiar ${mov}. Quedaría en ${monto}. ¿Lo cambio?`,
+    pedirValor: (mov) => `Es ${mov}. ¿Cuánto era en realidad?`,
+    borrado: (mov) => `¡Listo! Borré ${mov}.`,
+    corregido: (monto) => `¡Listo! Quedó en ${monto}.`,
+    noCambiado: 'Dale, no cambié nada.',
+    sinMovimiento: 'Uy, no encontré ese movimiento. Solo puedo corregir gastos e ingresos recientes.',
+    soloUno: 'Solo puedo corregir uno a la vez. Dime, por ejemplo: borra el último gasto.',
+    falloCambio: 'Uy, qué pena, no pude hacer el cambio. Mira el movimiento en la aplicación.',
     pedirPin: 'Dale, pero primero dime tu PIN de 4 dígitos.',
     pinNoEntendido: 'Uy, no te entendí el PIN. Dímelo número por número, por ejemplo: uno, dos, tres, cuatro.',
     pinMal: 'Ese PIN no es. Dímelo otra vez.',
@@ -246,7 +267,7 @@ const pedirDato = (tipo, slot, texto, dichos) => {
 async function prepararMovimiento(tipo, slots = {}, deps, t) {
   const que = tipo === 'egreso' ? 'gasto' : 'ingreso'
   const monto = Number(slots.monto?.value)
-  if (!(Number.isInteger(monto) && monto > 0 && monto <= MAX_MONTO)) return pedirDato(tipo, 'monto', t.pedirMonto(que), { categoria: slots.categoria?.value, cuenta: slots.cuenta?.value })
+  if (!montoValido(monto)) return pedirDato(tipo, 'monto', t.pedirMonto(que), { categoria: slots.categoria?.value, cuenta: slots.cuenta?.value })
   const dichos = { monto: String(monto) }
 
   const catalogos = await deps.catalogos()
@@ -266,8 +287,45 @@ async function prepararMovimiento(tipo, slots = {}, deps, t) {
   return confirmarMovimiento(t, { paso: 'registrar', texto, mov: { tipo, monto, categoria_id: categoria?.id ?? null, cuenta_id: cuenta.id } })
 }
 
-const confirmarMovimiento = (t, atributos) =>
-  respuesta(t.confirmar(atributos.texto), { seguir: true, atributos })
+// Pasos que esperan un sí o un no claros antes de tocar los movimientos.
+const POR_CONFIRMAR = ['registrar', 'borrar', 'monto']
+const confirmarMovimiento = (t, atributos) => {
+  const { paso, texto, monto } = atributos
+  return respuesta(paso === 'borrar' ? t.confirmarBorrar(texto) : paso === 'monto' ? t.confirmarMonto(texto, pesos(monto)) : t.confirmar(texto), { seguir: true, atributos })
+}
+
+// ---- Corregir un movimiento ya guardado ----
+const montoValido = (n) => Number.isInteger(n) && n > 0 && n <= MAX_MONTO
+
+// "Borra el último gasto", "borra el gasto de 20 mil en comida", "cambia el último gasto a 15 mil".
+async function prepararCorreccion({ accion, tipo }, texto, deps, t) {
+  if (accion === 'varios') return respuesta(t.soloUno, { seguir: true })
+  let filas = await deps.recientes(tipo)
+  const pedidas = mencionadas(texto, [...new Set(filas.map((m) => m.categoria).filter(Boolean))].map((nombre) => ({ nombre }))).map((c) => c.nombre)
+  if (pedidas.length) filas = filas.filter((m) => pedidas.includes(m.categoria))
+  if (accion === 'borrar' && numero(texto) != null) filas = filas.filter((m) => Number(m.monto) === numero(texto))
+  const m = filas[0]
+  if (!m) return respuesta(t.sinMovimiento, { seguir: true })
+  const base = {
+    mov: { id: m.id, monto: Number(m.monto) },
+    texto: `un ${m.tipo === 'egreso' ? 'gasto' : 'ingreso'} de ${pesos(m.monto)}, ${m.categoria ? `categoría ${m.categoria}` : 'sin categoría'}, ${m.tipo === 'egreso' ? 'desde' : 'en'} ${m.cuenta}, del ${fechaVoz(m.fecha)}`,
+  }
+  if (accion === 'borrar') return confirmarMovimiento(t, { paso: 'borrar', ...base })
+  return corregirMonto(montoNuevo(texto), base, t)
+}
+
+const corregirMonto = (monto, { mov, texto }, t) =>
+  montoValido(monto) && monto !== mov.monto ? confirmarMovimiento(t, { paso: 'monto', mov, texto, monto }) : respuesta(t.pedirValor(texto), { seguir: true, atributos: { paso: 'valor', mov, texto } })
+
+async function corregir({ paso, mov, texto, monto }, deps, t, contestar) {
+  try {
+    const hecho = await (paso === 'borrar' ? deps.borrar(mov) : deps.cambiarMonto(mov, monto))
+    return contestar(!hecho ? t.sinMovimiento : paso === 'borrar' ? t.borrado(texto) : t.corregido(pesos(monto)))
+  } catch (e) {
+    console.error('alexa/corregir', e)
+    return respuesta(t.falloCambio)
+  }
+}
 
 async function registrar({ mov, texto }, deps, t, contestar) {
   try {
@@ -297,7 +355,9 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   // "No", "ya" o "gracias" cierran, y "no recuerdo" enumera las consultas, aunque Alexa los entregue como texto libre.
   if (q?.tema === 'cerrar') return como('AMAZON.NoIntent')
   // Con un movimiento por confirmar solo sirve un sí o un no claros.
-  if (atributos.paso === 'registrar') return confirmarMovimiento(t, atributos)
+  if (POR_CONFIRMAR.includes(atributos.paso)) return confirmarMovimiento(t, atributos)
+  if (atributos.paso === 'valor' && (montoNuevo(texto) != null || !q?.tema)) return corregirMonto(montoNuevo(texto), atributos, t)
+  if (q?.tema === 'corregir') return prepararCorreccion(q, texto, deps, t)
   if (atributos.paso === 'dato') {
     const valor = atributos.slot === 'monto' ? numero(texto) : texto
     const r = await prepararMovimiento(atributos.tipo, { ...Object.fromEntries(Object.entries(atributos.dichos).map(([k, value]) => [k, { value }])), [atributos.slot]: { value: valor } }, deps, t)
@@ -335,6 +395,9 @@ const pedirPin = (texto, pedido) => {
   return r
 }
 
+// Alexa separa el verbo del resto de la frase: aquí se vuelve a unir y sigue como pregunta libre.
+const VERBOS = { BorrarIntent: 'borra', CorregirIntent: 'corrige' }
+
 // Pide el PIN una vez por conversación y después atiende lo que se había preguntado.
 export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const { request, session } = cuerpo
@@ -345,8 +408,10 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
     return verificado && !r.response.shouldEndSession ? { ...r, sessionAttributes: { ...r.sessionAttributes, pinOk: true } } : r
   }
   // Fuera del paso del PIN, cuatro cifras sueltas son una respuesta cualquiera (por ejemplo, el monto de un gasto).
-  const intent = request.intent.name === 'PinIntent' && atributos.paso !== 'pin'
-    ? { name: 'PreguntaIntent', slots: { texto: { name: 'texto', value: request.intent.slots?.pin?.value } } } : request.intent
+  const libre = (value) => ({ name: 'PreguntaIntent', slots: { texto: { name: 'texto', value } } })
+  const { name, slots: dichos } = request.intent
+  const intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
+    : VERBOS[name] ? libre(`${VERBOS[name]} ${dichos?.texto?.value ?? 'el último movimiento'}`) : request.intent
   if (pinOk) return seguir(intent, atributos, true)
 
   if (atributos.paso === 'pin') {
@@ -410,6 +475,7 @@ async function conversar(cuerpo, deps, inicio) {
     }
     case 'AMAZON.YesIntent': {
       if (atributos.paso === 'registrar') return registrar(atributos, deps, t, contestar)
+      if (POR_CONFIRMAR.includes(atributos.paso)) return corregir(atributos, deps, t, contestar)
       if (atributos.paso === 'permiso') {
         // Un "sí" repetido no debe producir un segundo envío.
         const enCurso = await deps.pendiente()
@@ -422,6 +488,7 @@ async function conversar(cuerpo, deps, inicio) {
     }
     case 'AMAZON.NoIntent':
       if (atributos.paso === 'registrar') return respuesta(t.noRegistrado)
+      if ([...POR_CONFIRMAR, 'valor'].includes(atributos.paso)) return respuesta(t.noCambiado)
       if (atributos.paso === 'permiso') return respuesta(t.noEnviado)
       if (atributos.paso === 'escuchar') return respuesta(t.despues)
       return respuesta(t.listo)
@@ -432,7 +499,8 @@ async function conversar(cuerpo, deps, inicio) {
     case 'AMAZON.HelpIntent':
       return respuesta(t.ayuda, { seguir: true, repetir: t.queDesea })
     default:
-      if (atributos.paso === 'registrar') return confirmarMovimiento(t, atributos)
+      if (POR_CONFIRMAR.includes(atributos.paso)) return confirmarMovimiento(t, atributos)
+      if (atributos.paso === 'valor') return corregirMonto(null, atributos, t)
       // Si no entendió la respuesta al permiso, vuelve a preguntar: nunca se asume un sí.
       if (atributos.paso === 'permiso') return preguntarPermiso(t)
       if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)

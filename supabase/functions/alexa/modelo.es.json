@@ -252,6 +252,44 @@
           ]
         },
         {
+          "name": "BorrarIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO"
+            }
+          ],
+          "samples": [
+            "borra {texto}",
+            "borrar {texto}",
+            "bórrame {texto}",
+            "elimina {texto}",
+            "quita {texto}",
+            "quiero borrar {texto}",
+            "bórralo",
+            "elimínalo"
+          ]
+        },
+        {
+          "name": "CorregirIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO"
+            }
+          ],
+          "samples": [
+            "corrige {texto}",
+            "corregir {texto}",
+            "cambia {texto}",
+            "cámbialo {texto}",
+            "corrígelo {texto}",
+            "modifica {texto}",
+            "quiero corregir {texto}",
+            "corrígelo"
+          ]
+        },
+        {
           "name": "AnalisisIntent",
           "slots": [],
           "samples": [
@@ -953,6 +991,101 @@
             {
               "name": {
                 "value": "la semana que viene"
+              }
+            },
+            {
+              "name": {
+                "value": "borra el último gasto"
+              }
+            },
+            {
+              "name": {
+                "value": "borra el último ingreso"
+              }
+            },
+            {
+              "name": {
+                "value": "borra el último movimiento"
+              }
+            },
+            {
+              "name": {
+                "value": "corrige el último gasto a veinte mil"
+              }
+            },
+            {
+              "name": {
+                "value": "me equivoqué eran veinte mil"
+              }
+            },
+            {
+              "name": {
+                "value": "el último gasto"
+              }
+            },
+            {
+              "name": {
+                "value": "el último ingreso"
+              }
+            },
+            {
+              "name": {
+                "value": "el último movimiento"
+              }
+            },
+            {
+              "name": {
+                "value": "el último gasto a veinte mil"
+              }
+            },
+            {
+              "name": {
+                "value": "el gasto de veinte mil"
+              }
+            },
+            {
+              "name": {
+                "value": "a veinte mil pesos"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo cerró la quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo me fue en la quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo voy en esta quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté esta quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto ahorré esta quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "dame el cierre de la quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo cerré la quincena pasada"
+              }
+            },
+            {
+              "name": {
+                "value": "compara esta quincena con la anterior"
               }
             }
           ]
