@@ -102,6 +102,10 @@ export function interpretar(texto) {
   if ((es(/\b(horarios?|turnos?|trabajo|trabajar|laboro|descansos?|descansar|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
     return { tema: 'horario', dato: es(/\b(entro|entrar)\b/) ? 'entrada' : es(/\b(salgo|salir)\b/) ? 'salida' : es(/\b(descans\w*|libro)\b/) ? (es(/\b(cuando|proximo|siguiente|cuanto)\b/) ? 'proximo_descanso' : 'descanso') : es(/\bque dias?\b|\bcuantos dias\b|\bresumen\b/) ? 'dias' : null }
 
+  // Plan de ahorro de la app ("¿cuánto paso a Nu?"). Va antes de deudas: "cuánto debería ahorrar" no es una deuda.
+  if ((es(/\bahorr/) && es(/\b(puedo|deberia|debo|muevo|mover|paso|pasar|meto|guardo|conviene|\w*consej\w*|recom\w*|recomiend\w*)\b/)) || es(/\bcuant[oa]\b.*\b(muevo|mover|paso|pasar|meto|meter|guardo|guardar)\b.*\b(nu|nubank|bank)\b/))
+    return { tema: 'ahorro' }
+
   if (es(/\b(ultimo|anterior|repite)\b.*\banalisis\b/)) return { tema: 'ultimo_analisis' }
   if (es(/\b(analisis|analiz\w*|consejos?|aconsej\w*|recomend\w*|recomiend\w*|deepseek|diagnostico)\b/)) return { tema: 'analisis' }
 
@@ -114,7 +118,7 @@ export function interpretar(texto) {
   }
   if (es(/\b(meta|metas|ahorr\w*|alcancia)\b/)) return { tema: 'metas' }
   if (es(/\b(topes?|presupuestos?|limites?|me pase|pasado|excedi\w*)\b/) && !es(/\b(mes|semana|ano) pasad/)) return { tema: 'topes' }
-  if (es(/\bcuantos dias|\bme (alcanza|dura|rinde)|\b(diario|al dia|por dia|promedio)\b/)) return { tema: 'ritmo' }
+  if (!es(/\bpuedo gastar\b/) && es(/\bcuantos dias|\bme (alcanza|dura|rinde)|\b(diario|al dia|por dia|promedio)\b/)) return { tema: 'ritmo' }
   if (es(/\b(disponible|libre|puedo gastar|me queda|me quedan|me sobra)\b/)) return { tema: 'disponible' }
   if (es(/\bultim\w+ (\w+ )?(movimiento|gasto|ingreso|compra|pago|transaccion)|\bmovimientos\b|\bultimo que (gaste|pague|compre)/))
     return { tema: 'ultimos', tipo: es(/\b(gasto|gastos|compra|compras|gaste|pague|compre)\b/) ? 'egreso' : es(/\bingresos?\b/) ? 'ingreso' : null }
@@ -132,7 +136,7 @@ export function interpretar(texto) {
 }
 
 // Palabras cotidianas para nombres de categoría.
-const SINONIMOS = { arriendo: 'alquiler', renta: 'alquiler', almuerzo: 'comida', restaurante: 'comida', domicilio: 'comida', papa: 'padre', videojuego: 'juego', sueldo: 'nomina', salario: 'nomina' }
+const SINONIMOS = { comer: 'comida', arriendo: 'alquiler', renta: 'alquiler', almuerzo: 'comida', restaurante: 'comida', domicilio: 'comida', papa: 'padre', videojuego: 'juego', sueldo: 'nomina', salario: 'nomina' }
 
 // Opciones cuyo nombre se menciona en la frase (basta una palabra del nombre si no es ambigua).
 export function mencionadas(texto, opciones) {
@@ -224,6 +228,38 @@ async function responderHorario(q, texto, deps, v) {
   return `${mayuscula(nombre)}: ${grupos.map((g) => `${dia(g)}, ${g.voz}`).join('. ')}.`
 }
 
+// ---- Plan de dinero ----
+// Las cifras salen de plan_dinero(), la misma función de la app. Solo recomienda: nunca mueve dinero.
+async function responderPlan(q, texto, deps, v, pesos) {
+  const [plan, r] = await Promise.all([deps.plan(), q.tema === 'disponible' ? deps.resumen() : null])
+  const hasta = plan && `el pago del ${fechaVoz(plan.proximo_pago)}`
+  if (r) {
+    const cuentas = mencionadas(texto, r.cuentas)
+    if (cuentas.length) return `${lista(cuentas.map((c) => `${c.nombre}: ${pesos(c.saldo)}`))}.`
+    const c = plan?.comida
+    if (c && mencionadas(texto, [{ nombre: c.categoria }]).length) {
+      if (c.tope == null) return `${c.categoria} no tiene presupuesto. Se pone en la aplicación, en Planificación.`
+      if (!(Number(c.para_gastar) > 0)) return `No queda plata para ${c.categoria} hasta ${hasta}. Este mes ${v.llevas} ${pesos(c.gastado)} de ${pesos(c.tope)}.`
+      return `Para ${c.categoria} ${v.tienes} ${pesos(c.para_gastar)} hasta ${hasta}, unos ${pesos(c.por_dia)} por día.`
+    }
+    if (mencionadas(texto, r.topes.map((x) => ({ nombre: x.categoria }))).length) return responder({ tema: 'topes' }, texto, deps, v, pesos)
+    if (!plan) return `${v.Tienes} ${pesos(r.saldo_libre)} disponibles, ya descontando ${pesos(r.fijos_pendientes)} de gastos fijos pendientes.`
+  }
+  if (!plan) return 'El plan de ahorro todavía no está activo en la aplicación.'
+  if (Number(plan.faltante) > 0) return `Hasta ${hasta} faltan ${pesos(plan.faltante)} para cubrir lo planeado, así que no queda plata libre ni para pasar al ahorro.`
+  const comida = Number(plan.comida?.para_gastar) > 0 ? `${pesos(plan.comida.para_gastar)} para ${plan.comida.categoria}` : ''
+  const ahorro = Number(plan.ahorro)
+  if (q.tema === 'disponible')
+    return `Hasta ${hasta} ${v.te} quedan ${pesos(plan.libre)} libres, ya apartando lo que falta por pagar${comida ? `, ${comida}` : ''}${ahorro > 0 ? ` y ${pesos(ahorro)} para el ahorro` : ''}.`
+  if (!plan.cuenta_ahorro) return 'Falta elegir la cuenta de ahorro. Se hace en la aplicación, en Planificación, Mi Plan.'
+  const nombre = plan.cuenta_ahorro.nombre
+  const quedan = `${v.Te} quedarían ${comida ? `${comida} y ` : ''}${pesos(plan.libre)} libres hasta ${hasta}.`
+  if (!(ahorro > 0)) return `${Number(plan.ya_ahorrado) > 0 ? `En esta quincena ya ${v.has} pasado ${pesos(plan.ya_ahorrado)} a ${nombre}, no hace falta pasar más.` : `Por ahora no sobra plata para pasar a ${nombre}.`} ${quedan}`
+  const de = plan.desde ?? []
+  const origen = de.length > 1 ? `: ${enumerar(de.map((x) => `${pesos(x.monto)} desde ${x.nombre}`))}` : de.length ? ` desde ${de[0].nombre}` : ''
+  return `${v.Puedes} pasar ${pesos(ahorro)} a ${nombre}${origen}. ${quedan} Es una recomendación, no he movido nada.`
+}
+
 // Devuelve el texto de la respuesta. `v` trae las palabras del tono (te/le, tienes/tiene…).
 export async function responder(q, texto, deps, v, pesos) {
   switch (q.tema) {
@@ -235,10 +271,9 @@ export async function responder(q, texto, deps, v, pesos) {
       if (pedidas.length || q.tema === 'cuentas') return `${lista((pedidas.length ? pedidas : r.cuentas).map((c) => `${c.nombre}: ${pesos(c.saldo)}`), 12)}.`
       return v.saldo(pesos(r.saldo_total)) + (Number(r.fijos_pendientes) > 0 ? v.fijos(pesos(r.fijos_pendientes), pesos(r.saldo_libre)) : '')
     }
-    case 'disponible': {
-      const r = await deps.resumen()
-      return `${v.Tienes} ${pesos(r.saldo_libre)} disponibles, ya descontando ${pesos(r.fijos_pendientes)} de gastos fijos pendientes.`
-    }
+    case 'ahorro':
+    case 'disponible':
+      return responderPlan(q, texto, deps, v, pesos)
     case 'ritmo': {
       const r = await deps.resumen()
       const dias = r.dias_saldo != null ? ` A ese ritmo, ${v.tu} saldo alcanza para unos ${r.dias_saldo} días.` : ''

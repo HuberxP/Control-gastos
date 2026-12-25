@@ -808,6 +808,56 @@
               "name": {
                 "value": "cuántas horas llevo esta quincena"
               }
+            },
+            {
+              "name": {
+                "value": "cuánto puedo ahorrar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto paso al ahorro"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto puedo pasar a nu"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata muevo al ahorro"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un consejo de ahorro"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto puedo gastar en comidas"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto puedo gastar en comida por día"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me queda para comidas"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me queda para ropa"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me queda libre"
+              }
             }
           ]
         },

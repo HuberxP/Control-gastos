@@ -21,7 +21,7 @@ const marca = (dia, entrada, salida) => ({ entrada: `${dia}T${entrada}:00-05:00`
 const MARCACIONES = [marca('2026-11-30', '06:00', '18:00'), marca('2026-12-01', '06:00', '16:00'), marca('2026-12-02', '06:00', '15:00'), marca('2026-12-17', '06:00', '15:00')]
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
-function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG } = {}) {
+function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
   const s = { filas, envios: 0, tonoEnviado: null, guardados: [], verificados: [] }
   const vista = (f) => f && { ...f, estado: f.lista == null ? f.estado : reloj < f.lista ? 'pendiente' : falla ? 'error' : 'listo' }
@@ -43,6 +43,7 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
       s.bloqueado ||= s.verificados.filter((x) => x !== pin).length >= 3
       return s.bloqueado ? 'bloqueado' : 'mal'
     },
+    plan: async () => plan,
     configLaboral: async () => config,
     marcaciones: async (desde, hasta) => { s.rangoTurnos = [desde, hasta]; return MARCACIONES },
     horario: async (desde, hasta) => HORARIO.filter((d) => d.fecha >= desde && d.fecha <= hasta),
@@ -287,6 +288,7 @@ const casos = {
       resumen: ['dame un resumen', 'cómo voy', 'cómo están mis finanzas'],
       horario: ['cuál es mi horario para esta semana', 'a qué hora entro mañana', 'cuándo salgo', 'qué turno tengo el lunes', 'trabajo el domingo', 'qué días descanso', 'a qué hora me toca mañana'],
       nomina: ['cuánto me van a pagar esta quincena', 'cuánto es el estimado del próximo pago', 'estimado para el próximo pago de la quincena', 'cuánto me llega de quincena', 'cuándo me pagan', 'cuántas horas extras he hecho', 'cuántas horas extras he echo', 'cuántas horas he trabajado', 'horas extra'],
+      ahorro: ['cuánto puedo ahorrar', 'cuánto debería ahorrar', 'cuánto paso a nu', 'dame un consejo de ahorro', 'cuánta plata muevo al ahorro'],
       analisis: ['dame un consejo', 'analiza mis gastos'], ultimo_analisis: ['léeme el último análisis'],
       registrar: ['gasté veinte mil en comida', 'anótame un gasto de diez mil', 'me pagaron 500 mil', 'quiero agregar un ingreso'],
     }
@@ -365,6 +367,28 @@ const casos = {
     assert.match(voz(await simular({ config: null }).preguntar('cuánto me llega de quincena')), /falta el salario base/)
     s.deps.hoy = () => '2027-01-20' // sin turnos marcados
     assert.match(await di('cuánto me llega de quincena'), /pago del 31 de enero .*No hay turnos marcados en la primera quincena de enero/)
+  },
+  'plan de ahorro, comidas y libre': async () => {
+    const plan = { proximo_pago: '2026-12-31', dias: 9, cuenta_ahorro: { nombre: 'Nu', saldo: 1 }, ahorro: 200000, ya_ahorrado: 0, desde: [{ nombre: 'Banco A', monto: 200000 }],
+      comida: { categoria: 'Comidas', tope: 400000, gastado: 220000, queda_mes: 180000, para_gastar: 180000, por_dia: 20000 }, libre: 205000, faltante: 0 }
+    const di = async (t, cambios = {}, tono) => voz(await simular({ plan: cambios && { ...plan, ...cambios }, tono }).preguntar(t))
+    assert.equal(await di('cuánto puedo ahorrar', {}, 'cercano'), 'Puedes pasar 200000 pesos a Nu desde Banco A. Te quedarían 180000 pesos para Comidas y 205000 pesos libres hasta el pago del 31 de diciembre. Es una recomendación, no he movido nada.')
+    assert.match(await di('cuánto puedo ahorrar', { desde: [{ nombre: 'Banco A', monto: 150000 }, { nombre: 'Efectivo', monto: 50000 }] }), /a Nu: 150000 pesos desde Banco A y 50000 pesos desde Efectivo\./)
+    assert.match(await di('cuánto paso a nu', { ahorro: 0, ya_ahorrado: 90000, desde: [] }), /ya ha pasado 90000 pesos a Nu, no hace falta/)
+    assert.match(await di('cuánto paso a nu', { ahorro: 0 }), /no sobra plata para pasar a Nu/)
+    assert.match(await di('cuánto puedo ahorrar', { cuenta_ahorro: null, ahorro: 0 }), /elegir la cuenta de ahorro/)
+    for (const t of ['cuánto puedo gastar en comidas', 'cuánto puedo gastar en comida al día', 'cuánto me queda para comer'])
+      assert.equal(await di(t), 'Para Comidas tiene 180000 pesos hasta el pago del 31 de diciembre, unos 20000 pesos por día.', t)
+    assert.match(await di('cuánto puedo gastar en comidas', { comida: { categoria: 'Comidas', tope: null } }), /no tiene presupuesto/)
+    assert.match(await di('cuánto puedo gastar en comidas', { comida: { ...plan.comida, para_gastar: 0 } }), /No queda plata para Comidas/)
+    assert.equal(await di('cuánto me queda libre'), 'Hasta el pago del 31 de diciembre le quedan 205000 pesos libres, ya apartando lo que falta por pagar, 180000 pesos para Comidas y 200000 pesos para el ahorro.')
+    for (const t of ['cuánto me queda libre', 'cuánto puedo ahorrar']) assert.match(await di(t, { faltante: 30000, ahorro: 0, libre: 0 }), /faltan 30000 pesos/)
+    assert.match(await di('cuánto me queda para ropa'), /Ropa: .*por encima del tope/)
+    assert.equal(await di('cuánto me queda en efectivo'), 'Efectivo: menos 100000 pesos.')
+    // Sin la migración del plan, sigue como antes.
+    assert.match(await di('cuánto me queda libre', null), /1200000 pesos disponibles/)
+    assert.match(await di('cuánto puedo ahorrar', null), /todavía no está activo/)
+    assert.match(voz(await simular({ pin: '0412', plan }).preguntar('cuánto puedo ahorrar')), /PIN/)
   },
   'PIN dictado': () => {
     for (const [t, p] of [['1234', '1234'], ['0412', '0412'], ['1 2 3 4', '1234'], ['uno dos tres cuatro', '1234'], ['mi pin es cero cuatro uno dos', '0412'], ['doce treinta y cuatro', '1234'],

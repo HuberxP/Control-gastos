@@ -116,6 +116,12 @@ const deps = {
   horario: async (desde: string, hasta: string) =>
     ok(await db.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
       .map((d: Record<string, string>) => ({ ...d, entrada: d.entrada?.slice(0, 5), salida: d.salida?.slice(0, 5) })),
+  // PGRST202: la función todavía no existe en la base (migración sin aplicar).
+  plan: async () => {
+    const { data, error } = await db.rpc('plan_dinero')
+    if (error?.code === 'PGRST202') return null
+    return ok({ data, error })
+  },
   configLaboral: async () => ok(await db.from('jornada_config').select('*').maybeSingle()),
   // Un día de margen antes, como la app, para los turnos que cruzan la medianoche.
   marcaciones: async (desde: string, hasta: string) =>
