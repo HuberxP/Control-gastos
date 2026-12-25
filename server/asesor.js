@@ -22,6 +22,14 @@ async function esPropietario(token, env) {
   return r.ok && (await r.json()) === true
 }
 
+// Tono elegido en Ajustes → Perfil IA. Solo cambia la forma de hablar, no el contenido.
+const TONOS = {
+  formal: 'Tono: profesional y respetuoso, tratando a la persona de usted.',
+  cercano: `Tono: háblale de tú, como un amigo colombiano que sabe de plata: cálido, natural y sin tecnicismos.
+Puedes usar pocas expresiones colombianas suaves (quiubo, dale, ojo, plata, juicioso). Nada de groserías, vulgaridades, burlas ni regaños, y no exageres el acento. No supongas si es hombre o mujer.
+Los montos, las normas y las advertencias se mantienen exactos y claros.`,
+}
+
 const SISTEMA = `Eres un asesor de finanzas personales para una persona en Colombia.
 Respondes en español, con montos en pesos colombianos (COP).
 Analiza los datos agregados que recibes (no inventes cifras que no estén ahí) y entrega:
@@ -33,7 +41,7 @@ Usa formato Markdown con títulos cortos. Sé honesto y concreto; nada de rellen
 
 // Prompt maestro para comparar una colilla de pago (modo 'colilla').
 // Las cifras legales ya vienen calculadas por la app: la IA no recalcula, explica.
-const SISTEMA_COLILLA = `Eres un analista de nómina y derecho laboral colombiano. Explicas a un trabajador, en español claro y tono formal (usted), si su colilla de pago cumple la ley vigente en Colombia en 2026.
+const SISTEMA_COLILLA = `Eres un analista de nómina y derecho laboral colombiano. Explicas a un trabajador, en español claro, si su colilla de pago cumple la ley vigente en Colombia en 2026.
 Marco legal que debes usar (ya aplicado en los datos que recibes):
 - Salario mínimo 2026: $1.750.905. Auxilio de transporte: $249.095 mensuales para quien gana hasta 2 salarios mínimos; no es base de aportes.
 - Jornada máxima (Ley 2101 de 2021): 44 h semanales desde el 15 de julio de 2025 y 42 h desde el 15 de julio de 2026. Valor hora = salario mensual / (jornada semanal x 5).
@@ -68,7 +76,7 @@ export async function manejarAsesor(req, env) {
   const apiKey = env('DEEPSEEK_API_KEY')
   if (!apiKey) return Response.json({ error: 'Falta configurar DEEPSEEK_API_KEY en las variables de entorno del hosting.' }, { status: 500 })
 
-  const { datos, pregunta, modo } = await req.json()
+  const { datos, pregunta, modo, tono } = await req.json()
   const colilla = modo === 'colilla'
   if (!datos || JSON.stringify(datos).length > 30000) return Response.json({ error: 'Datos vacíos o demasiado grandes' }, { status: 400 })
 
@@ -80,7 +88,7 @@ export async function manejarAsesor(req, env) {
       temperature: colilla ? 0.2 : 0.4,
       max_tokens: 1800,
       messages: [
-        { role: 'system', content: colilla ? SISTEMA_COLILLA : SISTEMA },
+        { role: 'system', content: `${colilla ? SISTEMA_COLILLA : SISTEMA}\n\n${tono === 'cercano' ? TONOS.cercano : TONOS.formal}` },
         { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\n${pregunta ? `Pregunta específica: ${String(pregunta).slice(0, 1000)}` : colilla ? 'Analiza esta colilla de pago.' : 'Haz el análisis general.'}` },
       ],
     }),

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { getConfigLaboral, getMarcaciones } from '../lib/data'
+import { getConfigLaboral, getMarcaciones, getTonoIA } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, hoyCO } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
@@ -208,11 +208,11 @@ function Resultado({ cmp, infoQ, onVolver }) {
   const pedirIA = async () => {
     setEstado('enviando'); setError('')
     try {
-      const { data } = await supabase.auth.getSession()
+      const [{ data }, tono] = await Promise.all([supabase.auth.getSession(), getTonoIA()])
       const r = await fetch('/api/asesor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
-        body: JSON.stringify({ modo: 'colilla', datos }),
+        body: JSON.stringify({ modo: 'colilla', datos, tono }),
       })
       const j = await r.json().catch(() => ({ error: `Error ${r.status}` }))
       if (!r.ok) throw new Error(j.error)

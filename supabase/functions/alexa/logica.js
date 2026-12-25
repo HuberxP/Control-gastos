@@ -5,7 +5,10 @@
 //   resumen(): saldos y totales del mes (función SQL resumen())
 //   datosIA(): totales anonimizados que se enviarían a DeepSeek
 //   pendiente(), ultimo(), leer(id), enviadosHoy(): consultas a la tabla analisis_ia
-//   iniciar(datos): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
+//   tono(): 'formal' o 'cercano' (Ajustes → Perfil IA)
+//   catalogos(): { cuentas, categorias } activas
+//   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id } con fecha de hoy
+//   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
 //   esperar(ms), ahora()
 // }
 
@@ -15,9 +18,69 @@ export const MAX_ENVIOS_DIA = 10
 const LIMITE_MS = 5500
 const PAUSA_MS = 400
 
-const CONSENTIMIENTO =
-  `Para el análisis enviaré a DeepSeek sus totales de los últimos ${MESES} meses por categoría, su saldo, topes, metas y deudas, sin nombres de personas ni descripciones. ¿Autoriza este envío?`
-const AYUDA = 'Puede pedirme su saldo, el saldo por cuenta, un análisis nuevo o su último análisis. ¿Qué desea?'
+const DATOS_ENVIADOS = (tus) =>
+  `${tus} totales de los últimos ${MESES} meses por categoría, ${tus.replace(/s$/, '')} saldo, topes, metas y deudas, sin nombres de personas ni descripciones`
+
+// Lo que dice Alexa en cada tono. El permiso informa exactamente lo mismo en los dos.
+const TEXTOS = {
+  formal: {
+    saludo: 'Hola.',
+    ayuda: 'Puede pedirme su saldo, el saldo por cuenta, registrar un gasto o un ingreso, un análisis nuevo o su último análisis. ¿Qué desea?',
+    algoMas: '¿Desea algo más?',
+    permiso: `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus')}. ¿Autoriza este envío?`,
+    repetirPermiso: '¿Autoriza el envío a DeepSeek? Diga sí o no.',
+    saldo: (total) => `Su saldo total es ${total}.`,
+    fijos: (fijos, libre) => ` Tiene ${fijos} en gastos fijos pendientes, así que le quedan disponibles ${libre}.`,
+    sinCuentas: 'No tiene cuentas activas.',
+    limite: 'Ya se alcanzó el máximo de análisis por hoy. Puede pedirme su último análisis.',
+    sinAnalisis: 'Todavía no tiene análisis guardados. Pídame un análisis nuevo.',
+    preparando: 'DeepSeek todavía está preparando el análisis. ¿Quiere que revise si ya está listo?',
+    repetirPreparando: 'Diga sí para revisar, o pídame más tarde su último análisis.',
+    falloIA: 'DeepSeek no pudo completar el análisis. Inténtelo de nuevo más tarde.',
+    noEnviado: 'De acuerdo, no envié ningún dato.',
+    despues: 'De acuerdo. Cuando quiera, pídame su último análisis.',
+    listo: 'De acuerdo. Hasta luego.',
+    adios: 'Hasta luego.',
+    noEntendi: 'No le entendí.',
+    pedirMonto: (que) => `¿De cuánto es el ${que}?`,
+    pedirCategoria: '¿En qué categoría?',
+    pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió?' : '¿A qué cuenta entró?'),
+    noEncontrada: (opciones) => `No encontré esa opción. Tiene: ${opciones}. ¿Cuál es?`,
+    confirmar: (mov) => `Voy a registrar ${mov}, con fecha de hoy. ¿Lo confirma?`,
+    registrado: (mov) => `Listo, registré ${mov}.`,
+    noRegistrado: 'De acuerdo, no registré nada.',
+    falloRegistro: 'No pude guardar el movimiento. Revise en la aplicación antes de intentarlo de nuevo.',
+  },
+  cercano: {
+    saludo: '¡Quiubo!',
+    ayuda: 'Te puedo contar tu saldo, cuánto hay en cada cuenta, anotarte un gasto o un ingreso, hacerte un análisis nuevo o leerte el último. ¿Qué hacemos?',
+    algoMas: '¿Te ayudo con algo más?',
+    permiso: `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus')}. ¿Me autorizas a enviarlos?`,
+    repetirPermiso: '¿Me autorizas a enviar los datos a DeepSeek? Dime sí o no.',
+    saldo: (total) => `Mira, en total tienes ${total}.`,
+    fijos: (fijos, libre) => ` Pero ojo, te faltan por pagar ${fijos} en gastos fijos, así que libres te quedan ${libre}.`,
+    sinCuentas: 'Todavía no tienes cuentas activas.',
+    limite: 'Por hoy ya hicimos el máximo de análisis. Si quieres, te leo el último.',
+    sinAnalisis: 'Todavía no tienes análisis guardados. Pídeme uno nuevo y lo hacemos.',
+    preparando: 'Dame un momentico, que DeepSeek todavía está armando el análisis. ¿Miro si ya está listo?',
+    repetirPreparando: 'Dime sí para mirar, o más tarde me pides tu último análisis.',
+    falloIA: 'Uy, qué pena, DeepSeek no pudo terminar el análisis. Intentémoslo más tarde.',
+    noEnviado: 'Dale, no pasa nada. No envié ningún dato.',
+    despues: 'Dale. Cuando quieras, me pides tu último análisis.',
+    listo: 'Listo, hablamos.',
+    adios: 'Listo, hablamos. ¡Que te vaya bien!',
+    noEntendi: 'Uy, no te entendí.',
+    pedirMonto: (que) => `Dale. ¿De cuánto fue el ${que}?`,
+    pedirCategoria: '¿Y en qué categoría lo pongo?',
+    pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió la plata?' : '¿A qué cuenta entró la plata?'),
+    noEncontrada: (opciones) => `Uy, esa no la tengo. Tienes: ${opciones}. ¿Cuál es?`,
+    confirmar: (mov) => `Voy a anotar ${mov}, con fecha de hoy. ¿Lo guardo?`,
+    registrado: (mov) => `¡Listo! Ya quedó anotado ${mov}.`,
+    noRegistrado: 'Dale, no anoté nada.',
+    falloRegistro: 'Uy, qué pena, no pude guardarlo. Mira en la aplicación antes de intentarlo otra vez.',
+  },
+}
+export const textos = (tono) => TEXTOS[tono === 'cercano' ? 'cercano' : 'formal']
 
 // Sin separador de miles: Alexa lee bien 1234567, pero puede leer mal 1.234.567 según el idioma.
 export const pesos = (n) => {
@@ -87,20 +150,20 @@ export function autorizada(cuerpo, { skillId, userId }, ahora = Date.now()) {
   return { ok: true }
 }
 
-const respuesta = (texto, { seguir = false, repetir, atributos = {} } = {}) => ({
+const respuesta = (texto, { seguir = false, repetir = texto, atributos = {} } = {}) => ({
   version: '1.0',
   sessionAttributes: seguir ? atributos : {},
   response: {
     outputSpeech: { type: 'PlainText', text: texto },
-    ...(seguir ? { reprompt: { outputSpeech: { type: 'PlainText', text: repetir ?? '¿Desea algo más?' } } } : {}),
+    ...(seguir ? { reprompt: { outputSpeech: { type: 'PlainText', text: repetir } } } : {}),
     shouldEndSession: !seguir,
   },
 })
 
 export const decir = (texto) => respuesta(texto)
 
-const preguntarPermiso = () =>
-  respuesta(CONSENTIMIENTO, { seguir: true, repetir: '¿Autoriza el envío a DeepSeek? Diga sí o no.', atributos: { paso: 'permiso' } })
+const preguntarPermiso = (t) =>
+  respuesta(t.permiso, { seguir: true, repetir: t.repetirPermiso, atributos: { paso: 'permiso' } })
 
 function leerAnalisis(a, hoy) {
   const fecha = new Date(a.creado).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
@@ -111,19 +174,80 @@ function leerAnalisis(a, hoy) {
 }
 
 // Espera el resultado sin pasarse del tiempo de Alexa. Si no alcanza, ofrece volver a intentar.
-async function esperarAnalisis(id, inicio, deps, hoy) {
+async function esperarAnalisis(id, inicio, deps, hoy, t) {
   for (;;) {
     const a = await deps.leer(id)
     if (a?.estado === 'listo') return leerAnalisis(a, hoy)
-    if (!a || a.estado === 'error') return respuesta('DeepSeek no pudo completar el análisis. Inténtelo de nuevo más tarde.')
+    if (!a || a.estado === 'error') return respuesta(t.falloIA)
     if (deps.ahora() - inicio + PAUSA_MS >= LIMITE_MS) break
     await deps.esperar(PAUSA_MS)
   }
-  return respuesta('DeepSeek todavía está preparando el análisis. ¿Quiere que revise si ya está listo?', {
+  return respuesta(t.preparando, {
     seguir: true,
-    repetir: 'Diga sí para revisar, o pídame más tarde su último análisis.',
+    repetir: t.repetirPreparando,
     atributos: { paso: 'escuchar', id },
   })
+}
+
+// ---- Registrar gastos e ingresos ----
+const MAX_MONTO = 1_000_000_000
+const palabras = (s) =>
+  String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g)?.map((p) => (p.length > 3 ? p.replace(/s$/, '') : p)) ?? []
+
+// Busca lo dictado entre las opciones reales de la app. Si hay duda entre varias, devuelve null y se pregunta.
+export function buscar(slot, opciones) {
+  const reconocido = slot?.resolutions?.resolutionsPerAuthority?.find((r) => r.status?.code === 'ER_SUCCESS_MATCH')?.values?.[0]?.value?.name
+  const lista = opciones.map((o) => ({ o, p: palabras(o.nombre) })).filter(({ p }) => p.length)
+  for (const dicho of [slot?.value, reconocido].map(palabras).filter((p) => p.length)) {
+    const exacta = lista.filter(({ p }) => p.join(' ') === dicho.join(' '))
+    if (exacta.length === 1) return exacta[0].o
+    const parecidas = lista.filter(({ p }) => p.every((x) => dicho.includes(x)) || dicho.every((x) => p.includes(x)))
+    if (parecidas.length === 1) return parecidas[0].o
+  }
+  return null
+}
+
+const SIN_CATEGORIA = /^(sin|ninguna|no tiene)\b/i
+
+// Pide el dato que falta: Alexa vuelve a llamar la misma intención con lo que ya se dijo.
+const pedirDato = (slot, texto) => {
+  const r = respuesta(texto, { seguir: true })
+  r.response.directives = [{ type: 'Dialog.ElicitSlot', slotToElicit: slot }]
+  return r
+}
+
+async function prepararMovimiento(tipo, slots = {}, deps, t) {
+  const que = tipo === 'egreso' ? 'gasto' : 'ingreso'
+  const monto = Number(slots.monto?.value)
+  if (!(Number.isInteger(monto) && monto > 0 && monto <= MAX_MONTO)) return pedirDato('monto', t.pedirMonto(que))
+
+  const catalogos = await deps.catalogos()
+  if (!catalogos.cuentas.length) return respuesta(t.sinCuentas)
+
+  const categorias = catalogos.categorias.filter((c) => c.tipo === tipo)
+  const dicha = slots.categoria?.value
+  const sinCategoria = !categorias.length || SIN_CATEGORIA.test(dicha ?? '')
+  const categoria = sinCategoria ? null : buscar(slots.categoria, categorias)
+  if (!sinCategoria && !categoria) return pedirDato('categoria', dicha ? t.noEncontrada(categorias.map((c) => c.nombre).join(', ')) : t.pedirCategoria)
+
+  const cuenta = catalogos.cuentas.length === 1 && !slots.cuenta?.value ? catalogos.cuentas[0] : buscar(slots.cuenta, catalogos.cuentas)
+  if (!cuenta) return pedirDato('cuenta', slots.cuenta?.value ? t.noEncontrada(catalogos.cuentas.map((c) => c.nombre).join(', ')) : t.pedirCuenta(que))
+
+  const texto = `un ${que} de ${pesos(monto)}, ${categoria ? `categoría ${categoria.nombre}` : 'sin categoría'}, ${tipo === 'egreso' ? 'desde' : 'en'} ${cuenta.nombre}`
+  return confirmarMovimiento(t, { paso: 'registrar', texto, mov: { tipo, monto, categoria_id: categoria?.id ?? null, cuenta_id: cuenta.id } })
+}
+
+const confirmarMovimiento = (t, atributos) =>
+  respuesta(t.confirmar(atributos.texto), { seguir: true, atributos })
+
+async function registrar({ mov, texto }, deps, t) {
+  try {
+    await deps.registrar(mov)
+  } catch (e) {
+    console.error('alexa/registrar', e)
+    return respuesta(t.falloRegistro)
+  }
+  return respuesta(t.registrado(texto))
 }
 
 export async function atender(cuerpo, deps, inicio = deps.ahora()) {
@@ -132,58 +256,65 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const hoy = new Date(deps.ahora()).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
 
   if (request.type === 'SessionEndedRequest') return { version: '1.0', response: {} }
-  if (request.type === 'LaunchRequest') return respuesta(`Hola. ${AYUDA}`, { seguir: true, repetir: AYUDA })
+  const tono = await deps.tono()
+  const t = textos(tono)
+  if (request.type === 'LaunchRequest') return respuesta(`${t.saludo} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
   if (request.type !== 'IntentRequest') return respuesta('No puedo atender esa solicitud.')
 
   switch (request.intent.name) {
     case 'SaldoIntent': {
       const r = await deps.resumen()
-      const fijos = Number(r.fijos_pendientes) > 0
-        ? ` Tiene ${pesos(r.fijos_pendientes)} en gastos fijos pendientes, así que le quedan disponibles ${pesos(r.saldo_libre)}.`
-        : ''
-      return respuesta(`Su saldo total es ${pesos(r.saldo_total)}.${fijos}`)
+      const fijos = Number(r.fijos_pendientes) > 0 ? t.fijos(pesos(r.fijos_pendientes), pesos(r.saldo_libre)) : ''
+      return respuesta(`${t.saldo(pesos(r.saldo_total))}${fijos}`)
     }
     case 'CuentasIntent': {
       const { cuentas } = await deps.resumen()
-      if (!cuentas.length) return respuesta('No tiene cuentas activas.')
+      if (!cuentas.length) return respuesta(t.sinCuentas)
       return respuesta(`${cuentas.map((c) => `${c.nombre}: ${pesos(c.saldo)}`).join('. ')}.`)
     }
+    case 'GastoIntent':
+      return prepararMovimiento('egreso', request.intent.slots, deps, t)
+    case 'IngresoIntent':
+      return prepararMovimiento('ingreso', request.intent.slots, deps, t)
     case 'AnalisisIntent': {
       // Si ya hay uno en camino (ya autorizado), no se pide permiso ni se envía otra vez.
       const enCurso = await deps.pendiente()
-      if (enCurso) return esperarAnalisis(enCurso.id, inicio, deps, hoy)
-      if ((await deps.enviadosHoy()) >= MAX_ENVIOS_DIA) return respuesta('Ya se alcanzó el máximo de análisis por hoy. Puede pedirme su último análisis.')
-      return preguntarPermiso()
+      if (enCurso) return esperarAnalisis(enCurso.id, inicio, deps, hoy, t)
+      if ((await deps.enviadosHoy()) >= MAX_ENVIOS_DIA) return respuesta(t.limite)
+      return preguntarPermiso(t)
     }
     case 'UltimoAnalisisIntent': {
       const enCurso = await deps.pendiente()
-      if (enCurso) return esperarAnalisis(enCurso.id, inicio, deps, hoy)
+      if (enCurso) return esperarAnalisis(enCurso.id, inicio, deps, hoy, t)
       const a = await deps.ultimo()
-      return a ? leerAnalisis(a, hoy) : respuesta('Todavía no tiene análisis guardados. Pídame un análisis nuevo.', { seguir: true })
+      return a ? leerAnalisis(a, hoy) : respuesta(t.sinAnalisis, { seguir: true, repetir: t.algoMas })
     }
     case 'AMAZON.YesIntent': {
+      if (atributos.paso === 'registrar') return registrar(atributos, deps, t)
       if (atributos.paso === 'permiso') {
         // Un "sí" repetido no debe producir un segundo envío.
         const enCurso = await deps.pendiente()
-        const { id } = enCurso ?? (await deps.iniciar(await deps.datosIA()))
-        return esperarAnalisis(id, inicio, deps, hoy)
+        const { id } = enCurso ?? (await deps.iniciar(await deps.datosIA(), tono))
+        return esperarAnalisis(id, inicio, deps, hoy, t)
       }
-      if (atributos.paso === 'escuchar') return esperarAnalisis(atributos.id, inicio, deps, hoy)
-      return respuesta(AYUDA, { seguir: true, repetir: AYUDA })
+      if (atributos.paso === 'escuchar') return esperarAnalisis(atributos.id, inicio, deps, hoy, t)
+      return respuesta(t.ayuda, { seguir: true, repetir: t.ayuda })
     }
     case 'AMAZON.NoIntent':
-      if (atributos.paso === 'permiso') return respuesta('De acuerdo, no envié ningún dato.')
-      if (atributos.paso === 'escuchar') return respuesta('De acuerdo. Cuando quiera, pídame su último análisis.')
-      return respuesta('De acuerdo. Hasta luego.')
+      if (atributos.paso === 'registrar') return respuesta(t.noRegistrado)
+      if (atributos.paso === 'permiso') return respuesta(t.noEnviado)
+      if (atributos.paso === 'escuchar') return respuesta(t.despues)
+      return respuesta(t.listo)
     case 'AMAZON.StopIntent':
     case 'AMAZON.CancelIntent':
     case 'AMAZON.NavigateHomeIntent':
-      return respuesta('Hasta luego.')
+      return respuesta(t.adios)
     case 'AMAZON.HelpIntent':
-      return respuesta(AYUDA, { seguir: true, repetir: AYUDA })
+      return respuesta(t.ayuda, { seguir: true, repetir: t.ayuda })
     default:
+      if (atributos.paso === 'registrar') return confirmarMovimiento(t, atributos)
       // Si no entendió la respuesta al permiso, vuelve a preguntar: nunca se asume un sí.
-      if (atributos.paso === 'permiso') return preguntarPermiso()
-      return respuesta(`No le entendí. ${AYUDA}`, { seguir: true, repetir: AYUDA })
+      if (atributos.paso === 'permiso') return preguntarPermiso(t)
+      return respuesta(`${t.noEntendi} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
   }
 }

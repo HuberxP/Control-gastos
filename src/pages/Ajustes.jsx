@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getCatalogos, guardarCuenta, guardarCategoria } from '../lib/data'
+import { getCatalogos, guardarCuenta, guardarCategoria, getTonoIA, guardarTonoIA } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
@@ -34,7 +34,7 @@ export default function Ajustes() {
         {seccion === 'cuentas' && <Cuentas cuentas={cat.data.cuentas} recargar={cat.reload} />}
         {seccion === 'categorias' && <Categorias categorias={cat.data.categorias} recargar={cat.reload} />}
       </>}
-      {seccion === 'perfil' && <Perfil />}
+      {seccion === 'perfil' && <><Tono /><Perfil /></>}
       {seccion === 'app' && <><Instalar /><CambiarClave /></>}
     </div>
   )
@@ -172,6 +172,42 @@ function FormCategoria({ inicial, onClose, onSaved }) {
 }
 
 // ---------------- Perfil IA ----------------
+const TONOS = [
+  ['formal', 'Formal', 'Su saldo va bien. Le recomiendo reducir los gastos en restaurantes.'],
+  ['cercano', 'Cercano', 'Quiubo, vas bien de plata. Pero ojo con los restaurantes, por ahí se te está yendo.'],
+]
+
+function Tono() {
+  const actual = useAsync(getTonoIA)
+  const [elegido, setElegido] = useState(null)
+  const [estado, setEstado] = useState('')
+  const [error, setError] = useState('')
+  const tono = elegido ?? actual.data
+  const cambiar = async (nuevo) => {
+    if (nuevo === tono) return
+    setElegido(nuevo); setEstado('guardando'); setError('')
+    try { await guardarTonoIA(nuevo); setEstado('guardado') } catch (e) { setElegido(tono); setEstado(''); setError(e.message) }
+  }
+  return (
+    <section className="tarjeta stack">
+      <div>
+        <h3>Tono de la IA</h3>
+        <p className="tenue">Cómo le hablan el Asesor IA, el análisis de la colilla y Alexa. Se guarda en su cuenta y aplica en todos sus dispositivos.</p>
+      </div>
+      {actual.loading ? <p>Cargando…</p> : (
+        <div className="segmentado" role="group" aria-label="Tono de la IA">
+          {TONOS.map(([id, nombre]) => (
+            <button key={id} type="button" className={tono === id ? 'activo' : ''} aria-pressed={tono === id} disabled={!tono || estado === 'guardando'} onClick={() => cambiar(id)}>{nombre}</button>
+          ))}
+        </div>
+      )}
+      {tono && <p className="tenue">Ejemplo: «{TONOS.find(([id]) => id === tono)[2]}»</p>}
+      {estado === 'guardado' && <span className="pos">Guardado ✓</span>}
+      {(error || actual.error) && <p className="error">{error || actual.error}</p>}
+    </section>
+  )
+}
+
 function Perfil() {
   const [perfil, setPerfil] = useState(leerPerfil)
   const [guardado, setGuardado] = useState(false)
@@ -183,7 +219,6 @@ function Perfil() {
       </div>
       <label>Sobre Mí<textarea rows={3} value={perfil.sobre_mi} onChange={(e) => setPerfil({ ...perfil, sobre_mi: e.target.value })} placeholder="Ej.: Estudiante universitario en Colombia, ingreso por nómina…" /></label>
       <label>Metas Financieras<textarea rows={3} value={perfil.metas} onChange={(e) => setPerfil({ ...perfil, metas: e.target.value })} placeholder="Ej.: Ahorrar $2.000.000 para marzo, reducir el gasto hormiga…" /></label>
-      <label>Tono de las Recomendaciones<input value={perfil.tono} onChange={(e) => setPerfil({ ...perfil, tono: e.target.value })} /></label>
       <div className="fila"><button className="btn" onClick={() => { guardarPerfil(perfil); setGuardado(true); setTimeout(() => setGuardado(false), 2000) }}>Guardar Perfil</button>{guardado && <span className="pos">Guardado ✓</span>}</div>
     </section>
   )

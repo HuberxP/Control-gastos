@@ -18,8 +18,17 @@ const firma = crearVerificador()
 // Una fila que sigue pendiente después de este tiempo se considera perdida.
 const VIGENCIA_MS = 3 * 60_000
 
-const SISTEMA = `Eres un asesor de finanzas personales para una persona en Colombia.
-Tu respuesta se leerá en voz alta por un altavoz. Responde en español, tratando de usted, en máximo 130 palabras.
+// Cómo habla la IA según el tono elegido en la app (Ajustes → Perfil IA).
+const TONOS: Record<string, string> = {
+  formal: 'Trate a la persona de usted, con tono profesional y respetuoso.',
+  cercano: `Háblale de tú, como un amigo colombiano que sabe de plata: cálido, natural y sin tecnicismos.
+Puedes usar una o dos expresiones colombianas suaves, como quiubo, dale, ojo, plata o juicioso.
+Nada de groserías, vulgaridades, burlas ni regaños, y no exageres el acento. No supongas si es hombre o mujer.`,
+}
+
+const sistema = (tono: string) => `Eres un asesor de finanzas personales para una persona en Colombia.
+Tu respuesta se leerá en voz alta por un altavoz. Responde en español, en máximo 130 palabras.
+${TONOS[tono] ?? TONOS.formal}
 Usa frases cortas en texto corrido: sin Markdown, listas, títulos, emojis ni símbolos.
 Escribe los montos como números enteros sin puntos ni comas, seguidos de la palabra pesos.
 Di primero cómo va su dinero, luego la alerta más importante y termina con dos consejos concretos.
@@ -44,7 +53,7 @@ async function datosIA() {
   return anonimizar({ resumen, movimientos: ok(movimientos), categorias: ok(categorias), deudas: ok(deudas), metas: ok(metas) })
 }
 
-async function consultarDeepSeek(id: number, datos: unknown) {
+async function consultarDeepSeek(id: number, datos: unknown, tono: string) {
   try {
     const r = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
@@ -55,8 +64,8 @@ async function consultarDeepSeek(id: number, datos: unknown) {
         temperature: 0.3,
         max_tokens: 500,
         messages: [
-          { role: 'system', content: SISTEMA },
-          { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\nHaga el análisis general.` },
+          { role: 'system', content: sistema(tono) },
+          { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\nHaz el análisis general.` },
         ],
       }),
       signal: AbortSignal.timeout(90_000),
@@ -76,6 +85,12 @@ const deps = {
   ahora: () => Date.now(),
   esperar: (ms: number) => new Promise((r) => setTimeout(r, ms)),
   resumen: async () => ok(await db.rpc('resumen')),
+  // Si la preferencia no se puede leer, Alexa sigue funcionando en tono formal.
+  tono: async () => {
+    const { data, error } = await db.from('ajustes').select('tono_ia').maybeSingle()
+    if (error) console.warn('alexa/tono', error.message)
+    return data?.tono_ia ?? 'formal'
+  },
   datosIA,
   leer: async (id: number) => ok(await db.from('analisis_ia').select('id,creado,estado,resumen').eq('id', id).maybeSingle()),
   ultimo: async () =>
@@ -89,11 +104,21 @@ const deps = {
     if (error) throw new Error(error.message)
     return count ?? 0
   },
-  iniciar: async (datos: unknown) => {
+  catalogos: async () => {
+    const [cuentas, categorias] = await Promise.all([
+      db.from('cuentas').select('id,nombre').eq('activa', true).order('orden'),
+      db.from('categorias').select('id,nombre,tipo').eq('activa', true).order('nombre'),
+    ])
+    return { cuentas: ok(cuentas), categorias: ok(categorias) }
+  },
+  // La fecha la pone la base (hoy en Colombia).
+  registrar: async ({ tipo, monto, categoria_id, cuenta_id }: Record<string, unknown>) =>
+    ok(await db.from('movimientos').insert({ tipo, monto, categoria_id, cuenta_id, origen: 'alexa' }).select('id').single()),
+  iniciar: async (datos: unknown, tono: string) => {
     const fila = ok(await db.from('analisis_ia').insert({ origen: 'alexa', datos_enviados: datos }).select('id').single())
     // Sigue corriendo aunque ya le hayamos respondido a Alexa.
     // @ts-ignore EdgeRuntime solo existe en Supabase
-    EdgeRuntime.waitUntil(consultarDeepSeek(fila.id, datos))
+    EdgeRuntime.waitUntil(consultarDeepSeek(fila.id, datos, tono))
     return fila
   },
 }
@@ -124,6 +149,6 @@ Deno.serve(async (req) => {
     return Response.json(await atender(cuerpo, deps, inicio))
   } catch (e) {
     console.error('alexa', e)
-    return Response.json(decir('No pude consultar sus finanzas en este momento. Inténtelo de nuevo más tarde.'))
+    return Response.json(decir('No pude atender la solicitud en este momento. Inténtelo de nuevo más tarde.'))
   }
 })

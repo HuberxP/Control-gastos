@@ -74,6 +74,12 @@ export const guardarCategoria = async (c) => {
     : check(await supabase.from('categorias').insert(resto).select().single())
 }
 
+// Tono de la IA ('formal' | 'cercano'): lo comparten el Asesor IA, la colilla y Alexa.
+export const getTonoIA = async () => check(await supabase.from('ajustes').select('tono_ia').single()).tono_ia
+
+export const guardarTonoIA = async (tono_ia) =>
+  check(await supabase.from('ajustes').update({ tono_ia }).eq('id', 1).select('tono_ia').single()).tono_ia
+
 export const revisarTope = async (categoria_id, monto) =>
   check(await supabase.rpc('revisar_tope', { p_categoria_id: categoria_id, p_monto: monto }))
 

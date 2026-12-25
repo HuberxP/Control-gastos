@@ -1,7 +1,7 @@
 // Pruebas de la skill de Alexa con datos simulados: npm run test:alexa
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, paraVoz, pesos } from '../supabase/functions/alexa/logica.js'
+import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 
 const RESUMEN = {
   hoy: '2026-12-23', saldo_total: 1500000, fijos_pendientes: 300000, saldo_libre: 1200000, gasto_diario: 40000,
@@ -10,28 +10,36 @@ const RESUMEN = {
 }
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
-function simular({ demora = 1000, falla = false, enviados = 0, filas = [] } = {}) {
+function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
-  const s = { filas, envios: 0 }
+  const s = { filas, envios: 0, tonoEnviado: null, guardados: [] }
   const vista = (f) => f && { ...f, estado: f.lista == null ? f.estado : reloj < f.lista ? 'pendiente' : falla ? 'error' : 'listo' }
   s.avanzar = (ms) => { reloj += ms }
   s.deps = {
     ahora: () => reloj,
     esperar: async (ms) => { reloj += ms },
+    tono: async () => tono,
+    catalogos: async () => ({
+      cuentas: [{ id: 1, nombre: 'Banco A' }, { id: 2, nombre: 'Nu' }],
+      categorias: [{ id: 10, nombre: 'Comidas', tipo: 'egreso' }, { id: 11, nombre: 'Ropa', tipo: 'egreso' }, { id: 20, nombre: 'Nómina', tipo: 'ingreso' }],
+    }),
+    registrar: async (m) => { if (fallaRegistro) throw new Error('simulado'); s.guardados.push(m) },
     resumen: async () => RESUMEN,
     datosIA: async () => ({ saldo_total: 1 }),
     leer: async (id) => vista(s.filas.find((f) => f.id === id)),
     pendiente: async () => s.filas.map(vista).find((f) => f.estado === 'pendiente') ?? null,
     ultimo: async () => s.filas.map(vista).filter((f) => f.estado === 'listo').at(-1) ?? null,
     enviadosHoy: async () => enviados,
-    iniciar: async () => {
+    iniciar: async (_, t) => {
       s.envios++
+      s.tonoEnviado = t
       const f = { id: s.filas.length + 1, creado: new Date(reloj).toISOString(), lista: reloj + demora, resumen: 'Va bien. Ahorre **$1.200.000**.' }
       s.filas.push(f)
       return f
     },
   }
-  s.pedir = (nombre, attributes = {}) => atender({ request: { type: 'IntentRequest', intent: { name: nombre } }, session: { attributes } }, s.deps)
+  // slots: { monto: '20000' } → el formato de Alexa
+  s.pedir = (nombre, attributes = {}, slots = {}) => atender({ request: { type: 'IntentRequest', intent: { name: nombre, slots: Object.fromEntries(Object.entries(slots).map(([k, value]) => [k, { name: k, value }])) } }, session: { attributes } }, s.deps)
   return s
 }
 const voz = (r) => r.response.outputSpeech.text
@@ -131,6 +139,82 @@ const casos = {
     assert.equal(pesos(1), '1 peso')
     assert.equal(paraVoz('## Título\n- Gastó $1.234.567 COP 🎉\n- Subió 12%'), 'Título. Gastó 1234567 pesos. Subió 12 por ciento')
     assert.ok(paraVoz('Una frase corta. '.repeat(200)).length <= 1300)
+  },
+  'tono cercano: tutea, da los mismos montos y pasa el tono a DeepSeek': async () => {
+    const s = simular({ tono: 'cercano' })
+    assert.match(voz(await s.pedir('SaldoIntent')), /tienes 1500000 pesos.*300000 pesos.*1200000 pesos/)
+    await s.pedir('AMAZON.YesIntent', { paso: 'permiso' })
+    assert.equal(s.tonoEnviado, 'cercano')
+    for (const i of ['AnalisisIntent', 'AMAZON.HelpIntent', 'AMAZON.FallbackIntent', 'AMAZON.NoIntent', 'UltimoAnalisisIntent'])
+      assert.doesNotMatch(voz(await simular({ tono: 'cercano' }).pedir(i)), /\b(usted|su|sus|desea|puede|le entendí)\b/i, i)
+  },
+  'el permiso informa lo mismo en los dos tonos y nunca envía sin un sí': async () => {
+    for (const tono of ['formal', 'cercano']) {
+      const s = simular({ tono })
+      const r = await s.pedir('AnalisisIntent')
+      assert.match(voz(r), /DeepSeek (tus|sus) totales de los últimos 3 meses por categoría, (tu|su) saldo, topes, metas y deudas, sin nombres de personas ni descripciones\. ¿.*autoriza/i)
+      assert.deepEqual(r.sessionAttributes, { paso: 'permiso' })
+      await s.pedir('AMAZON.NoIntent', r.sessionAttributes)
+      await s.pedir('AMAZON.FallbackIntent', r.sessionAttributes)
+      assert.equal(s.envios, 0)
+    }
+  },
+  'los dos tonos tienen los mismos textos y uno desconocido usa el formal': () => {
+    assert.deepEqual(Object.keys(textos('cercano')), Object.keys(textos('formal')))
+    assert.equal(textos(undefined), textos('formal'))
+  },
+  'gasto completo: confirma antes de guardar y guarda una sola vez': async () => {
+    const s = simular()
+    const r = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'comida', cuenta: 'nu' })
+    assert.match(voz(r), /un gasto de 20000 pesos, categoría Comidas, desde Nu, con fecha de hoy\. ¿Lo confirma\?/)
+    assert.deepEqual(s.guardados, [])
+    const fin = await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
+    assert.deepEqual(s.guardados, [{ tipo: 'egreso', monto: 20000, categoria_id: 10, cuenta_id: 2 }])
+    assert.equal(fin.response.shouldEndSession, true)
+    assert.deepEqual(fin.sessionAttributes, {})
+    assert.equal(s.envios, 0)
+  },
+  'gasto: pregunta uno por uno lo que falta': async () => {
+    const s = simular()
+    const pide = async (slots) => (await s.pedir('GastoIntent', {}, slots)).response.directives?.[0].slotToElicit
+    assert.equal(await pide({}), 'monto')
+    for (const monto of ['?', '0', '-5', '1.5', '9999999999']) assert.equal(await pide({ monto }), 'monto', monto)
+    assert.equal(await pide({ monto: '5000' }), 'categoria')
+    assert.equal(await pide({ monto: '5000', categoria: 'nómina' }), 'categoria') // es de ingreso
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa' }), 'cuenta')
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'otro banco' }), 'cuenta')
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'banco a' }), undefined)
+    assert.deepEqual(s.guardados, [])
+  },
+  'ingreso y sin categoría': async () => {
+    const s = simular({ tono: 'cercano' })
+    const r = await s.pedir('IngresoIntent', {}, { monto: '900000', categoria: 'nomina', cuenta: 'la cuenta nu' })
+    assert.match(voz(r), /ingreso de 900000 pesos, categoría Nómina, en Nu/)
+    assert.equal(r.sessionAttributes.mov.tipo, 'ingreso')
+    assert.equal((await s.pedir('GastoIntent', {}, { monto: '1000', categoria: 'sin categoría', cuenta: 'nu' })).sessionAttributes.mov.categoria_id, null)
+  },
+  'movimiento: decir no o algo confuso no guarda': async () => {
+    const s = simular()
+    const { sessionAttributes: a } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu' })
+    assert.match(voz(await s.pedir('AMAZON.NoIntent', a)), /no registré nada/)
+    const otra = await s.pedir('AMAZON.FallbackIntent', a)
+    assert.match(voz(otra), /¿Lo confirma\?/)
+    assert.deepEqual(otra.sessionAttributes, a)
+    await s.pedir('AMAZON.StopIntent', a)
+    assert.deepEqual(s.guardados, [])
+  },
+  'si la base falla no dice que quedó guardado': async () => {
+    const s = simular({ fallaRegistro: true })
+    const { sessionAttributes: a } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu' })
+    assert.match(voz(await s.pedir('AMAZON.YesIntent', a)), /No pude guardar/)
+  },
+  'buscar: sinónimos de Alexa y dudas entre varias opciones': () => {
+    const op = [{ id: 1, nombre: 'Ahorro A' }, { id: 2, nombre: 'Ahorro B' }, { id: 3, nombre: 'Alquiler' }]
+    assert.equal(buscar({ value: 'ahorro' }, op), null)
+    assert.equal(buscar({ value: 'ahorros b' }, op).id, 2)
+    const arriendo = { value: 'arriendo', resolutions: { resolutionsPerAuthority: [{ status: { code: 'ER_SUCCESS_MATCH' }, values: [{ value: { name: 'Alquiler' } }] }] } }
+    assert.equal(buscar(arriendo, op).id, 3)
+    assert.equal(buscar(undefined, op), null)
   },
   'cada intención del modelo tiene respuesta': async () => {
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url)))
