@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "mis finanzas",
+      "invocationName": "kaede",
       "intents": [
         {
           "name": "PreguntaIntent",
@@ -281,12 +281,31 @@
           "name": "AMAZON.NoIntent",
           "samples": [
             "no autorizo",
-            "no lo guardes"
+            "no lo guardes",
+            "ya",
+            "ya no",
+            "ya no más",
+            "ya gracias",
+            "no gracias",
+            "gracias",
+            "muchas gracias",
+            "nada más",
+            "no más",
+            "eso es todo",
+            "ya eso es todo"
           ]
         },
         {
           "name": "AMAZON.HelpIntent",
-          "samples": []
+          "samples": [
+            "no recuerdo",
+            "no me acuerdo",
+            "no recuerdo qué preguntar",
+            "se me olvidó",
+            "qué puedes hacer",
+            "qué te puedo preguntar",
+            "qué puedo preguntar"
+          ]
         },
         {
           "name": "AMAZON.StopIntent",
@@ -857,6 +876,71 @@
             {
               "name": {
                 "value": "cuánto me queda libre"
+              }
+            },
+            {
+              "name": {
+                "value": "mi horario"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario de la semana pasada"
+              }
+            },
+            {
+              "name": {
+                "value": "esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "la de esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "de esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "la semana pasada"
+              }
+            },
+            {
+              "name": {
+                "value": "la pasada"
+              }
+            },
+            {
+              "name": {
+                "value": "de la pasada"
+              }
+            },
+            {
+              "name": {
+                "value": "la próxima"
+              }
+            },
+            {
+              "name": {
+                "value": "de la próxima"
+              }
+            },
+            {
+              "name": {
+                "value": "la próxima semana"
+              }
+            },
+            {
+              "name": {
+                "value": "la que viene"
+              }
+            },
+            {
+              "name": {
+                "value": "la semana que viene"
               }
             }
           ]

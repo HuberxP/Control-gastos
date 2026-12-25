@@ -18,7 +18,7 @@
 //   esperar(ms), ahora()
 // }
 
-import { interpretar, mencionadas, numero, palabras, pinDictado, responder } from './preguntas.js'
+import { faltaSemana, interpretar, mencionadas, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
 
 export const MESES = 3
 export const MAX_ENVIOS_DIA = 10
@@ -32,11 +32,13 @@ const DATOS_ENVIADOS = (tus) =>
 // Lo que dice Alexa en cada tono. El permiso informa exactamente lo mismo en los dos.
 const TEXTOS = {
   formal: {
-    saludo: 'Hola.',
+    saludo: 'Hola, soy Kaede. ¿Qué desea?',
+    queDesea: '¿Qué desea?',
+    cualSemana: '¿De esta semana, de la pasada o de la próxima?',
     ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar un gasto o un ingreso, o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
     sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
-    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa', trabajas: 'trabaja', Puedes: 'Puede',
+    te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa', trabajas: 'trabaja', trabajaste: 'trabajó', descansaste: 'descansó', Puedes: 'Puede',
     permiso: `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus')}. ¿Autoriza este envío?`,
     repetirPermiso: '¿Autoriza el envío a DeepSeek? Diga sí o no.',
     saldo: (total) => `Su saldo total es ${total}.`,
@@ -51,7 +53,7 @@ const TEXTOS = {
     despues: 'De acuerdo. Cuando quiera, pídame su último análisis.',
     listo: 'De acuerdo. Hasta luego.',
     adios: 'Hasta luego.',
-    noEntendi: 'No le entendí.',
+    noEntendi: 'No le entendí. ¿Me lo repite?',
     pedirMonto: (que) => `¿De cuánto es el ${que}?`,
     pedirCategoria: '¿En qué categoría?',
     pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió?' : '¿A qué cuenta entró?'),
@@ -66,11 +68,13 @@ const TEXTOS = {
     falloRegistro: 'No pude guardar el movimiento. Revise en la aplicación antes de intentarlo de nuevo.',
   },
   cercano: {
-    saludo: '¡Quiubo!',
+    saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
+    queDesea: '¿Qué hacemos?',
+    cualSemana: '¿La de esta semana, la pasada o la próxima?',
     ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
-    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas', trabajas: 'trabajas', Puedes: 'Puedes',
+    te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas', trabajas: 'trabajas', trabajaste: 'trabajaste', descansaste: 'descansaste', Puedes: 'Puedes',
     permiso: `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus')}. ¿Me autorizas a enviarlos?`,
     repetirPermiso: '¿Me autorizas a enviar los datos a DeepSeek? Dime sí o no.',
     saldo: (total) => `Mira, en total tienes ${total}.`,
@@ -85,7 +89,7 @@ const TEXTOS = {
     despues: 'Dale. Cuando quieras, me pides tu último análisis.',
     listo: 'Listo, hablamos.',
     adios: 'Listo, hablamos. ¡Que te vaya bien!',
-    noEntendi: 'Uy, no te entendí.',
+    noEntendi: 'Uy, no te entendí. ¿Me lo repites?',
     pedirMonto: (que) => `Dale. ¿De cuánto fue el ${que}?`,
     pedirCategoria: '¿Y en qué categoría lo pongo?',
     pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió la plata?' : '¿A qué cuenta entró la plata?'),
@@ -184,6 +188,9 @@ export const decir = (texto) => respuesta(texto)
 
 const preguntarPermiso = (t) =>
   respuesta(t.permiso, { seguir: true, repetir: t.repetirPermiso, atributos: { paso: 'permiso' } })
+
+const preguntarSemana = (t, dato) =>
+  respuesta(t.cualSemana, { seguir: true, atributos: { paso: 'semana', dato } })
 
 function leerAnalisis(a, hoy) {
   const fecha = new Date(a.creado).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
@@ -285,21 +292,31 @@ async function movimientoLibre(tipo, texto, deps, t) {
 
 async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   const texto = cuerpo.request.intent.slots?.texto?.value ?? ''
+  const q = interpretar(texto)
+  const como = (name) => conversar({ ...cuerpo, request: { ...cuerpo.request, intent: { name } } }, deps, inicio)
+  // "No", "ya" o "gracias" cierran, y "no recuerdo" enumera las consultas, aunque Alexa los entregue como texto libre.
+  if (q?.tema === 'cerrar') return como('AMAZON.NoIntent')
   // Con un movimiento por confirmar solo sirve un sí o un no claros.
   if (atributos.paso === 'registrar') return confirmarMovimiento(t, atributos)
   if (atributos.paso === 'dato') {
     const valor = atributos.slot === 'monto' ? numero(texto) : texto
     const r = await prepararMovimiento(atributos.tipo, { ...Object.fromEntries(Object.entries(atributos.dichos).map(([k, value]) => [k, { value }])), [atributos.slot]: { value: valor } }, deps, t)
-    if (r.sessionAttributes.slot !== atributos.slot || !interpretar(texto)?.tema) return r
+    if (r.sessionAttributes.slot !== atributos.slot || !q?.tema) return r
   }
-  const q = interpretar(texto)
+  if (q?.tema === 'ayuda') return como('AMAZON.HelpIntent')
+  if (atributos.paso === 'semana' && (!q?.tema || (q.tema === 'horario' && !q.dato))) {
+    const semana = semanaDicha(texto, deps.hoy())
+    if (semana) return contestar(await responder({ tema: 'horario', dato: atributos.dato }, semana, deps, t, pesos))
+    if (!q?.tema) return preguntarSemana(t, atributos.dato)
+  }
+  if (q?.tema === 'horario' && faltaSemana(q, texto, deps.hoy())) return preguntarSemana(t, q.dato)
   if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
   if (q?.tema === 'analisis' || q?.tema === 'ultimo_analisis')
-    return conversar({ ...cuerpo, request: { ...cuerpo.request, intent: { name: q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent' } } }, deps, inicio)
+    return como(q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent')
   const dicho = q?.tema && (await responder(q, texto, deps, t, pesos))
   if (dicho) return contestar(dicho)
   if (atributos.paso === 'permiso') return preguntarPermiso(t)
-  return respuesta(`${t.noEntendi} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
+  return respuesta(t.noEntendi, { seguir: true })
 }
 
 // ---- PIN ----
@@ -307,9 +324,9 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
 const SIN_PIN = ['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.HelpIntent', 'AMAZON.NoIntent', 'AMAZON.FallbackIntent']
 const textoDe = (intent) => intent.slots?.texto?.value ?? ''
 function esLibre(intent, atributos) {
-  if (atributos.paso) return false
-  if (SIN_PIN.includes(intent.name)) return true
-  return intent.name === 'PreguntaIntent' && ['horario', null, undefined].includes(interpretar(textoDe(intent))?.tema)
+  if (atributos.paso && atributos.paso !== 'semana') return false
+  if (SIN_PIN.includes(intent.name) || (atributos.paso === 'semana' && intent.name === 'AMAZON.YesIntent')) return true
+  return intent.name === 'PreguntaIntent' && ['horario', 'ayuda', 'cerrar', null, undefined].includes(interpretar(textoDe(intent))?.tema)
 }
 
 const pedirPin = (texto, pedido) => {
@@ -360,10 +377,10 @@ async function conversar(cuerpo, deps, inicio) {
   if (request.type === 'SessionEndedRequest') return { version: '1.0', response: {} }
   const tono = await deps.tono()
   const t = textos(tono)
-  if (request.type === 'LaunchRequest') return respuesta(`${t.saludo} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
+  if (request.type === 'LaunchRequest') return respuesta(t.saludo, { seguir: true, repetir: t.queDesea })
   if (request.type !== 'IntentRequest') return respuesta('No puedo atender esa solicitud.')
 
-  // En una conversación abierta se puede seguir preguntando; una pregunta suelta ("dile a mis finanzas…") termina ahí.
+  // En una conversación abierta se puede seguir preguntando; una pregunta suelta ("dile a Kaede…") termina ahí.
   const contestar = (texto) =>
     session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
 
@@ -400,7 +417,8 @@ async function conversar(cuerpo, deps, inicio) {
         return esperarAnalisis(id, inicio, deps, hoy, t)
       }
       if (atributos.paso === 'escuchar') return esperarAnalisis(atributos.id, inicio, deps, hoy, t)
-      return respuesta(t.ayuda, { seguir: true, repetir: t.ayuda })
+      if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)
+      return respuesta(t.queDesea, { seguir: true })
     }
     case 'AMAZON.NoIntent':
       if (atributos.paso === 'registrar') return respuesta(t.noRegistrado)
@@ -412,11 +430,12 @@ async function conversar(cuerpo, deps, inicio) {
     case 'AMAZON.NavigateHomeIntent':
       return respuesta(t.adios)
     case 'AMAZON.HelpIntent':
-      return respuesta(t.ayuda, { seguir: true, repetir: t.ayuda })
+      return respuesta(t.ayuda, { seguir: true, repetir: t.queDesea })
     default:
       if (atributos.paso === 'registrar') return confirmarMovimiento(t, atributos)
       // Si no entendió la respuesta al permiso, vuelve a preguntar: nunca se asume un sí.
       if (atributos.paso === 'permiso') return preguntarPermiso(t)
-      return respuesta(`${t.noEntendi} ${t.ayuda}`, { seguir: true, repetir: t.ayuda })
+      if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)
+      return respuesta(t.noEntendi, { seguir: true })
   }
 }
