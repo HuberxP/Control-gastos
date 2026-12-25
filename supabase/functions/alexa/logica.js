@@ -60,7 +60,7 @@ const TEXTOS = {
   },
   cercano: {
     saludo: '¡Quiubo!',
-    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata cómo van tus metas o tu horario de trabajo. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
+    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas o tu horario de trabajo. También te anoto un gasto o un ingreso, o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
     te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas',
@@ -200,6 +200,7 @@ async function esperarAnalisis(id, inicio, deps, hoy, t) {
 
 // ---- Registrar gastos e ingresos ----
 const MAX_MONTO = 1_000_000_000
+
 // Busca lo dictado entre las opciones reales de la app. Si hay duda entre varias, devuelve null y se pregunta.
 export function buscar(slot, opciones) {
   const reconocido = slot?.resolutions?.resolutionsPerAuthority?.find((r) => r.status?.code === 'ER_SUCCESS_MATCH')?.values?.[0]?.value?.name
