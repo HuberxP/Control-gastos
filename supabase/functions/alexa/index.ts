@@ -10,6 +10,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir, MESES } from './logica.js'
+import { ANALISIS_COLOQUIAL } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
@@ -21,17 +22,15 @@ const VIGENCIA_MS = 3 * 60_000
 // Cómo habla la IA según el tono elegido en la app (Ajustes → Perfil IA).
 const TONOS: Record<string, string> = {
   formal: 'Trate a la persona de usted, con tono profesional y respetuoso.',
-  cercano: `Háblale de tú, como un amigo colombiano que sabe de plata: cálido, natural y sin tecnicismos.
-Puedes usar una o dos expresiones colombianas suaves, como quiubo, dale, ojo, plata o juicioso.
-Nada de groserías, vulgaridades, burlas ni regaños, y no exageres el acento. No supongas si es hombre o mujer.`,
+  cercano: ANALISIS_COLOQUIAL,
 }
 
 const sistema = (tono: string) => `Eres un asesor de finanzas personales para una persona en Colombia.
-Tu respuesta se leerá en voz alta por un altavoz. Responde en español, en máximo 130 palabras.
+Tu respuesta se leerá en voz alta por un altavoz. Responde en español, en máximo ${tono === 'cercano' ? 170 : 130} palabras.
 ${TONOS[tono] ?? TONOS.formal}
 Usa frases cortas en texto corrido: sin Markdown, listas, títulos, emojis ni símbolos.
 Escribe los montos como números enteros sin puntos ni comas, seguidos de la palabra pesos.
-Di primero cómo va su dinero, luego la alerta más importante y termina con dos consejos concretos.
+Di primero cómo va su dinero, luego la alerta más importante y después dos consejos concretos.
 Usa solo las cifras de los datos; no inventes ni recalcules.`
 
 // deno-lint-ignore no-explicit-any
@@ -100,7 +99,7 @@ const deps = {
       .gte('creado', new Date(Date.now() - VIGENCIA_MS).toISOString()).order('creado', { ascending: false }).limit(1).maybeSingle()),
   enviadosHoy: async () => {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
-    const { count, error } = await db.from('analisis_ia').select('id', { count: 'exact', head: true }).gte('creado', `${hoy}T00:00:00-05:00`)
+    const { count, error } = await db.from('analisis_ia').select('id', { count: 'exact', head: true }).eq('origen', 'alexa').gte('creado', `${hoy}T00:00:00-05:00`)
     if (error) throw new Error(error.message)
     return count ?? 0
   },
@@ -143,8 +142,9 @@ const deps = {
       if (pagina.length < 1000) return filas
     }
   },
-  ultimosMovimientos: async (tipo: string | null) => {
-    let q = db.from('v_movimientos').select('fecha,tipo,monto,categoria').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(5)
+  ultimosMovimientos: async (tipo: string | null, cuantos: number, rango: { desde: string; hasta: string } | null) => {
+    let q = db.from('v_movimientos').select('fecha,tipo,monto,categoria,cuenta,cuenta_destino,tercero').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(cuantos)
+    if (rango) q = q.gte('fecha', rango.desde).lte('fecha', rango.hasta)
     if (tipo) q = q.eq('tipo', tipo).is('deuda_id', null)
     return ok(await q)
   },

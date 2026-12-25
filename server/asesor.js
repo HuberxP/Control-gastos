@@ -10,6 +10,8 @@
 //
 // `env(nombre)` es una función que lee una variable de entorno del hosting.
 
+import { ANALISIS_COLOQUIAL } from '../supabase/functions/alexa/regano.js'
+
 async function esPropietario(token, env) {
   const url = env('SUPABASE_URL') || env('VITE_SUPABASE_URL')
   const key = env('SUPABASE_PUBLISHABLE_KEY') || env('VITE_SUPABASE_PUBLISHABLE_KEY')
@@ -23,6 +25,7 @@ async function esPropietario(token, env) {
 }
 
 // Tono elegido en Ajustes → Perfil IA. Solo cambia la forma de hablar, no el contenido.
+// El regaño del tono cercano va solo en el análisis de finanzas, no en la colilla.
 const TONOS = {
   formal: 'Tono: profesional y respetuoso, tratando a la persona de usted.',
   cercano: `Tono: háblale de tú, como un amigo colombiano que sabe de plata: cálido, natural y sin tecnicismos.
@@ -84,11 +87,12 @@ export async function manejarAsesor(req, env) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: env('DEEPSEEK_MODEL') || 'deepseek-chat',
+      model: env('DEEPSEEK_MODEL') || 'deepseek-flash',
+      thinking: { type: 'disabled' },
       temperature: colilla ? 0.2 : 0.4,
       max_tokens: 1800,
       messages: [
-        { role: 'system', content: `${colilla ? SISTEMA_COLILLA : SISTEMA}\n\n${tono === 'cercano' ? TONOS.cercano : TONOS.formal}` },
+        { role: 'system', content: `${colilla ? SISTEMA_COLILLA : SISTEMA}\n\n${tono !== 'cercano' ? TONOS.formal : colilla ? TONOS.cercano : ANALISIS_COLOQUIAL}` },
         { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\n${pregunta ? `Pregunta específica: ${String(pregunta).slice(0, 1000)}` : colilla ? 'Analiza esta colilla de pago.' : 'Haz el análisis general.'}` },
       ],
     }),

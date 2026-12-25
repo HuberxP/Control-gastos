@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { getHistorialMensual, getCatalogos, getResumen, getDeudas, getMetas, getTonoIA } from '../lib/data'
+import { getHistorialMensual, getCatalogos, getResumen, getDeudas, getMetas, getTonoIA, getUltimoAnalisis, guardarAnalisis } from '../lib/data'
+import { useAsync } from '../lib/useAsync'
 import { leerPerfil } from '../lib/perfil'
 import Markdown from '../lib/Markdown'
 
@@ -45,15 +46,17 @@ export default function Asesor() {
   const [estado, setEstado] = useState('')
   const [respuesta, setRespuesta] = useState(null)
   const [error, setError] = useState('')
+  const [avisoGuardado, setAvisoGuardado] = useState('')
+  const ultimo = useAsync(getUltimoAnalisis)
 
   const preparar = async () => {
-    setError(''); setRespuesta(null); setAcepto(false); setEstado('preparando')
+    setError(''); setAvisoGuardado(''); setRespuesta(null); setAcepto(false); setEstado('preparando')
     try { setDatos(await armarDatos(meses)) } catch (e) { setError(e.message) }
     setEstado('')
   }
 
   const enviar = async () => {
-    setEstado('enviando'); setError('')
+    setEstado('enviando'); setError(''); setAvisoGuardado('')
     try {
       const [{ data }, tono] = await Promise.all([supabase.auth.getSession(), getTonoIA()])
       const r = await fetch('/api/asesor', {
@@ -64,6 +67,11 @@ export default function Asesor() {
       const j = await r.json().catch(() => ({ error: `Error ${r.status}` }))
       if (!r.ok) throw new Error(j.error)
       setRespuesta(j)
+      // El análisis ya se pagó y se ve en pantalla: si no se puede guardar, se avisa sin perderlo.
+      try {
+        await guardarAnalisis({ datos: { ...datos, ...(pregunta && { pregunta }) }, resumen: j.texto, modelo: j.modelo })
+        setAvisoGuardado('Guardado como su último análisis. También puede pedírselo a Alexa.')
+      } catch (e) { setAvisoGuardado(`No se pudo guardar este análisis: ${e.message}`) }
     } catch (e) { setError(e.message) }
     setEstado('')
   }
@@ -96,9 +104,19 @@ export default function Asesor() {
         <section className="tarjeta">
           <h3>Resultado del Análisis</h3>
           <Markdown texto={respuesta.texto} />
+          {avisoGuardado && <p className="tenue">{avisoGuardado}</p>}
           {respuesta.uso && <small className="tenue">Modelo {respuesta.modelo} · {respuesta.uso.total_tokens} tokens</small>}
         </section>
       )}
+
+      {!respuesta && ultimo.data && (
+        <section className="tarjeta">
+          <h3>Último Análisis Guardado</h3>
+          <p className="tenue">{new Date(ultimo.data.creado).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' })} · {ultimo.data.origen === 'alexa' ? 'Pedido por Alexa' : 'Pedido en la Aplicación'}</p>
+          <Markdown texto={ultimo.data.resumen} />
+        </section>
+      )}
+      {ultimo.error && <p className="error">No se pudo cargar el último análisis: {ultimo.error}</p>}
     </div>
   )
 }
