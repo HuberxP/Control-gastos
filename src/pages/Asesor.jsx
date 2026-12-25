@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { getHistorialMensual, getCatalogos, getResumen, getDeudas, getMetas } from '../lib/data'
+import { getHistorialMensual, getCatalogos, getResumen, getDeudas, getMetas, getTonoIA } from '../lib/data'
 import { leerPerfil } from '../lib/perfil'
 import Markdown from '../lib/Markdown'
 
@@ -55,11 +55,11 @@ export default function Asesor() {
   const enviar = async () => {
     setEstado('enviando'); setError('')
     try {
-      const { data } = await supabase.auth.getSession()
+      const [{ data }, tono] = await Promise.all([supabase.auth.getSession(), getTonoIA()])
       const r = await fetch('/api/asesor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
-        body: JSON.stringify({ datos, pregunta }),
+        body: JSON.stringify({ datos, pregunta, tono }),
       })
       const j = await r.json().catch(() => ({ error: `Error ${r.status}` }))
       if (!r.ok) throw new Error(j.error)

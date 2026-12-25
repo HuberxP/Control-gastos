@@ -1,0 +1,177 @@
+// Skill privada de Alexa para ESX (Supabase Edge Function).
+// Desplegar con verify_jwt = false: Alexa no envía un token de Supabase. En su lugar se exige
+// la firma de Amazon, la hora, el Skill ID y el usuario de Amazon del propietario.
+//
+// Secretos (Supabase → Edge Functions → Secrets):
+//   ALEXA_SKILL_ID    → amzn1.ask.skill.…
+//   ALEXA_USER_ID     → amzn1.ask.account.… (cambia si se desactiva y reactiva la skill)
+//   DEEPSEEK_API_KEY  → clave de DeepSeek (también acepta DEEPSEEK_KEY, la del bot)
+//   DEEPSEEK_MODEL    → opcional
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { crearVerificador } from './firma.ts'
+import { anonimizar, atender, autorizada, decir, MESES } from './logica.js'
+
+const env = (k: string) => Deno.env.get(k) ?? ''
+const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+const firma = crearVerificador()
+
+// Una fila que sigue pendiente después de este tiempo se considera perdida.
+const VIGENCIA_MS = 3 * 60_000
+
+// Cómo habla la IA según el tono elegido en la app (Ajustes → Perfil IA).
+const TONOS: Record<string, string> = {
+  formal: 'Trate a la persona de usted, con tono profesional y respetuoso.',
+  cercano: `Háblale de tú, como un amigo colombiano que sabe de plata: cálido, natural y sin tecnicismos.
+Puedes usar una o dos expresiones colombianas suaves, como quiubo, dale, ojo, plata o juicioso.
+Nada de groserías, vulgaridades, burlas ni regaños, y no exageres el acento. No supongas si es hombre o mujer.`,
+}
+
+const sistema = (tono: string) => `Eres un asesor de finanzas personales para una persona en Colombia.
+Tu respuesta se leerá en voz alta por un altavoz. Responde en español, en máximo 130 palabras.
+${TONOS[tono] ?? TONOS.formal}
+Usa frases cortas en texto corrido: sin Markdown, listas, títulos, emojis ni símbolos.
+Escribe los montos como números enteros sin puntos ni comas, seguidos de la palabra pesos.
+Di primero cómo va su dinero, luego la alerta más importante y termina con dos consejos concretos.
+Usa solo las cifras de los datos; no inventes ni recalcules.`
+
+// deno-lint-ignore no-explicit-any
+const ok = ({ data, error }: any) => {
+  if (error) throw new Error(error.message)
+  return data
+}
+
+async function datosIA() {
+  const resumen = ok(await db.rpc('resumen'))
+  const [anio, mes] = resumen.hoy.split('-').map(Number)
+  const desde = new Date(Date.UTC(anio, mes - MESES, 1)).toISOString().slice(0, 10)
+  const [movimientos, categorias, deudas, metas] = await Promise.all([
+    db.from('movimientos').select('fecha,tipo,monto,categoria_id,deuda_id').gte('fecha', desde).lte('fecha', resumen.hoy).is('deuda_id', null),
+    db.from('categorias').select('id,nombre'),
+    db.from('v_deudas').select('direccion,pendiente,estado,fecha_limite'),
+    db.from('metas').select('objetivo,ahorrado,fecha_limite,activa'),
+  ])
+  return anonimizar({ resumen, movimientos: ok(movimientos), categorias: ok(categorias), deudas: ok(deudas), metas: ok(metas) })
+}
+
+async function consultarDeepSeek(id: number, datos: unknown, tono: string) {
+  try {
+    const r = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY')}` },
+      body: JSON.stringify({
+        model: env('DEEPSEEK_MODEL') || 'deepseek-flash',
+        thinking: { type: 'disabled' },
+        temperature: 0.3,
+        max_tokens: 500,
+        messages: [
+          { role: 'system', content: sistema(tono) },
+          { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\nHaz el análisis general.` },
+        ],
+      }),
+      signal: AbortSignal.timeout(90_000),
+    })
+    const j = await r.json().catch(() => null)
+    const texto = j?.choices?.[0]?.message?.content
+    if (!r.ok || !texto) throw new Error(`DeepSeek respondió ${r.status}: ${JSON.stringify(j?.error ?? null).slice(0, 200)}`)
+    ok(await db.from('analisis_ia').update({ estado: 'listo', resumen: texto, modelo: j.model }).eq('id', id))
+  } catch (e) {
+    console.error('alexa/deepseek', e)
+    const { error } = await db.from('analisis_ia').update({ estado: 'error', error: String((e as Error).message).slice(0, 300) }).eq('id', id)
+    if (error) console.error('alexa/analisis_ia', error.message)
+  }
+}
+
+const deps = {
+  ahora: () => Date.now(),
+  esperar: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+  resumen: async () => ok(await db.rpc('resumen')),
+  // Si la preferencia no se puede leer, Alexa sigue funcionando en tono formal.
+  tono: async () => {
+    const { data, error } = await db.from('ajustes').select('tono_ia').maybeSingle()
+    if (error) console.warn('alexa/tono', error.message)
+    return data?.tono_ia ?? 'formal'
+  },
+  datosIA,
+  leer: async (id: number) => ok(await db.from('analisis_ia').select('id,creado,estado,resumen').eq('id', id).maybeSingle()),
+  ultimo: async () =>
+    ok(await db.from('analisis_ia').select('id,creado,resumen').eq('estado', 'listo').order('creado', { ascending: false }).limit(1).maybeSingle()),
+  pendiente: async () =>
+    ok(await db.from('analisis_ia').select('id').eq('estado', 'pendiente')
+      .gte('creado', new Date(Date.now() - VIGENCIA_MS).toISOString()).order('creado', { ascending: false }).limit(1).maybeSingle()),
+  enviadosHoy: async () => {
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    const { count, error } = await db.from('analisis_ia').select('id', { count: 'exact', head: true }).gte('creado', `${hoy}T00:00:00-05:00`)
+    if (error) throw new Error(error.message)
+    return count ?? 0
+  },
+  catalogos: async () => {
+    const [cuentas, categorias] = await Promise.all([
+      db.from('cuentas').select('id,nombre').eq('activa', true).order('orden'),
+      db.from('categorias').select('id,nombre,tipo').eq('activa', true).order('nombre'),
+    ])
+    return { cuentas: ok(cuentas), categorias: ok(categorias) }
+  },
+  hoy: () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }),
+  hora: () => new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' }),
+  horario: async (desde: string, hasta: string) =>
+    ok(await db.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
+      .map((d: Record<string, string>) => ({ ...d, entrada: d.entrada?.slice(0, 5), salida: d.salida?.slice(0, 5) })),
+  deudas: async () => ok(await db.from('v_deudas').select('tercero,direccion,pendiente,estado,fecha_limite')),
+  terceros: async () => ok(await db.from('terceros').select('nombre')),
+  metas: async () => ok(await db.from('metas').select('nombre,objetivo,ahorrado,activa')),
+  // Igual que la app: los movimientos de deudas y las transferencias no cuentan como ingresos ni gastos.
+  movimientos: async (desde: string, hasta: string) => {
+    const filas = []
+    for (let i = 0; ; i += 1000) {
+      const pagina = ok(await db.from('movimientos').select('tipo,monto,categoria_id').is('deuda_id', null).neq('tipo', 'transferencia')
+        .gte('fecha', desde).lte('fecha', hasta).order('id').range(i, i + 999))
+      filas.push(...pagina)
+      if (pagina.length < 1000) return filas
+    }
+  },
+  ultimosMovimientos: async (tipo: string | null) => {
+    let q = db.from('v_movimientos').select('fecha,tipo,monto,categoria').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(5)
+    if (tipo) q = q.eq('tipo', tipo).is('deuda_id', null)
+    return ok(await q)
+  },
+  // La fecha la pone la base (hoy en Colombia).
+  registrar: async ({ tipo, monto, categoria_id, cuenta_id }: Record<string, unknown>) =>
+    ok(await db.from('movimientos').insert({ tipo, monto, categoria_id, cuenta_id, origen: 'alexa' }).select('id').single()),
+  iniciar: async (datos: unknown, tono: string) => {
+    const fila = ok(await db.from('analisis_ia').insert({ origen: 'alexa', datos_enviados: datos }).select('id').single())
+    // Sigue corriendo aunque ya le hayamos respondido a Alexa.
+    // @ts-ignore EdgeRuntime solo existe en Supabase
+    EdgeRuntime.waitUntil(consultarDeepSeek(fila.id, datos, tono))
+    return fila
+  },
+}
+
+Deno.serve(async (req) => {
+  const inicio = Date.now()
+  if (req.method !== 'POST') return new Response('Método no permitido', { status: 405 })
+  const texto = await req.text()
+
+  let cuerpo
+  try {
+    await firma.verify(texto, Object.fromEntries(req.headers))
+    cuerpo = JSON.parse(texto)
+  } catch (e) {
+    console.warn('alexa: firma rechazada', (e as Error).message)
+    return new Response('Solicitud no válida', { status: 400 })
+  }
+
+  const permiso = autorizada(cuerpo, { skillId: env('ALEXA_SKILL_ID'), userId: env('ALEXA_USER_ID') })
+  if (!permiso.ok) {
+    if (permiso.motivo !== 'usuario') return new Response('Solicitud no válida', { status: 400 })
+    // La firma y la skill ya son válidas: se registra el identificador para poder autorizarlo a mano.
+    console.warn('alexa: usuario sin autorizar', cuerpo.context?.System?.user?.userId)
+    return Response.json(decir('Esta cuenta de Amazon no está autorizada para consultar ESX.'))
+  }
+
+  try {
+    return Response.json(await atender(cuerpo, deps, inicio))
+  } catch (e) {
+    console.error('alexa', e)
+    return Response.json(decir('No pude atender la solicitud en este momento. Inténtelo de nuevo más tarde.'))
+  }
+})

@@ -12,6 +12,7 @@ const Ajustes = lazy(() => import('./pages/Ajustes'))
 const Planificacion = lazy(() => import('./pages/Planificacion'))
 const Jornada = lazy(() => import('./pages/Jornada'))
 const Colilla = lazy(() => import('./pages/Colilla'))
+const Horario = lazy(() => import('./pages/Horario'))
 
 // [ruta, etiqueta, ícono, visible en la barra inferior del celular]
 const NAV = [
@@ -94,6 +95,7 @@ export default function App() {
           <Route path="/planificacion" element={<Planificacion />} />
           <Route path="/jornada" element={<Jornada />} />
           <Route path="/jornada/colilla" element={<Colilla />} />
+          <Route path="/jornada/horario" element={<Horario />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         </Suspense>

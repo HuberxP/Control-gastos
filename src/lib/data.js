@@ -74,6 +74,12 @@ export const guardarCategoria = async (c) => {
     : check(await supabase.from('categorias').insert(resto).select().single())
 }
 
+// Tono de la IA ('formal' | 'cercano'): lo comparten el Asesor IA, la colilla y Alexa.
+export const getTonoIA = async () => check(await supabase.from('ajustes').select('tono_ia').single()).tono_ia
+
+export const guardarTonoIA = async (tono_ia) =>
+  check(await supabase.from('ajustes').update({ tono_ia }).eq('id', 1).select('tono_ia').single()).tono_ia
+
 export const revisarTope = async (categoria_id, monto) =>
   check(await supabase.rpc('revisar_tope', { p_categoria_id: categoria_id, p_monto: monto }))
 
@@ -156,3 +162,9 @@ export const guardarConfigLaboral = async (c) => {
   const { actualizado, ...resto } = c
   return check(await supabase.from('jornada_config').upsert({ ...resto, id: 1, actualizado: new Date().toISOString() }).select().single())
 }
+
+// ---------- Horario planeado (un registro por día) ----------
+export const getHorario = async (desde, hasta) =>
+  check(await supabase.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))
+export const guardarHorario = async (dias) => check(await supabase.from('horario').upsert(dias, { onConflict: 'fecha' }).select('fecha'))
+export const borrarHorario = async (fechas) => check(await supabase.from('horario').delete().in('fecha', fechas))

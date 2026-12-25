@@ -1,0 +1,1031 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "mis finanzas",
+      "intents": [
+        {
+          "name": "PreguntaIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO"
+            }
+          ],
+          "samples": [
+            "{texto}"
+          ]
+        },
+        {
+          "name": "SaldoIntent",
+          "slots": [],
+          "samples": [
+            "mi saldo",
+            "cuál es mi saldo",
+            "dime mi saldo",
+            "cuánto dinero tengo",
+            "cuánta plata tengo",
+            "cómo está mi saldo",
+            "el saldo total",
+            "cuánto tengo disponible"
+          ]
+        },
+        {
+          "name": "CuentasIntent",
+          "slots": [],
+          "samples": [
+            "el saldo por cuenta",
+            "saldo de mis cuentas",
+            "cuánto tengo en cada cuenta",
+            "dime el saldo de cada cuenta",
+            "cómo están mis cuentas",
+            "el detalle de mis cuentas"
+          ]
+        },
+        {
+          "name": "GastoIntent",
+          "slots": [
+            {
+              "name": "monto",
+              "type": "AMAZON.NUMBER",
+              "samples": [
+                "{monto}",
+                "{monto} pesos",
+                "de {monto}",
+                "de {monto} pesos",
+                "fueron {monto} pesos"
+              ]
+            },
+            {
+              "name": "categoria",
+              "type": "CATEGORIA",
+              "samples": [
+                "{categoria}",
+                "en {categoria}",
+                "en la categoría {categoria}",
+                "por {categoria}"
+              ]
+            },
+            {
+              "name": "cuenta",
+              "type": "CUENTA",
+              "samples": [
+                "{cuenta}",
+                "de {cuenta}",
+                "en {cuenta}",
+                "a {cuenta}",
+                "desde {cuenta}",
+                "con {cuenta}",
+                "la cuenta {cuenta}"
+              ]
+            }
+          ],
+          "samples": [
+            "un gasto",
+            "registra un gasto",
+            "anota un gasto",
+            "agrega un gasto",
+            "quiero registrar un gasto",
+            "añade un gasto",
+            "registre un gasto",
+            "registra un gasto de {monto} pesos",
+            "registra un gasto de {monto}",
+            "registra un gasto de {monto} pesos en {categoria}",
+            "registra un gasto de {monto} en {categoria}",
+            "registra un gasto de {monto} pesos en {categoria} con {cuenta}",
+            "registra un gasto de {monto} en {categoria} desde {cuenta}",
+            "anota un gasto de {monto} pesos",
+            "anota un gasto de {monto}",
+            "anota un gasto de {monto} pesos en {categoria}",
+            "anota un gasto de {monto} en {categoria}",
+            "anota un gasto de {monto} pesos en {categoria} con {cuenta}",
+            "anota un gasto de {monto} en {categoria} desde {cuenta}",
+            "agrega un gasto de {monto} pesos",
+            "agrega un gasto de {monto}",
+            "agrega un gasto de {monto} pesos en {categoria}",
+            "agrega un gasto de {monto} en {categoria}",
+            "agrega un gasto de {monto} pesos en {categoria} con {cuenta}",
+            "agrega un gasto de {monto} en {categoria} desde {cuenta}",
+            "añade un gasto de {monto} pesos",
+            "añade un gasto de {monto}",
+            "añade un gasto de {monto} pesos en {categoria}",
+            "añade un gasto de {monto} en {categoria}",
+            "añade un gasto de {monto} pesos en {categoria} con {cuenta}",
+            "añade un gasto de {monto} en {categoria} desde {cuenta}",
+            "registre un gasto de {monto} pesos",
+            "registre un gasto de {monto}",
+            "registre un gasto de {monto} pesos en {categoria}",
+            "registre un gasto de {monto} en {categoria}",
+            "registre un gasto de {monto} pesos en {categoria} con {cuenta}",
+            "registre un gasto de {monto} en {categoria} desde {cuenta}",
+            "anote un gasto de {monto} pesos",
+            "anote un gasto de {monto}",
+            "anote un gasto de {monto} pesos en {categoria}",
+            "anote un gasto de {monto} en {categoria}",
+            "anote un gasto de {monto} pesos en {categoria} con {cuenta}",
+            "anote un gasto de {monto} en {categoria} desde {cuenta}",
+            "gasté {monto}",
+            "gasté {monto} pesos",
+            "gasté {monto} en {categoria}",
+            "gasté {monto} pesos en {categoria}",
+            "gasté {monto} pesos en {categoria} con {cuenta}",
+            "gasté {monto} en {categoria} desde {cuenta}",
+            "pagué {monto} pesos de {categoria}",
+            "pagué {monto} de {categoria} con {cuenta}"
+          ]
+        },
+        {
+          "name": "IngresoIntent",
+          "slots": [
+            {
+              "name": "monto",
+              "type": "AMAZON.NUMBER",
+              "samples": [
+                "{monto}",
+                "{monto} pesos",
+                "de {monto}",
+                "de {monto} pesos",
+                "fueron {monto} pesos"
+              ]
+            },
+            {
+              "name": "categoria",
+              "type": "CATEGORIA",
+              "samples": [
+                "{categoria}",
+                "en {categoria}",
+                "en la categoría {categoria}",
+                "por {categoria}"
+              ]
+            },
+            {
+              "name": "cuenta",
+              "type": "CUENTA",
+              "samples": [
+                "{cuenta}",
+                "de {cuenta}",
+                "en {cuenta}",
+                "a {cuenta}",
+                "desde {cuenta}",
+                "con {cuenta}",
+                "la cuenta {cuenta}"
+              ]
+            }
+          ],
+          "samples": [
+            "un ingreso",
+            "registra un ingreso",
+            "anota un ingreso",
+            "agrega un ingreso",
+            "quiero registrar un ingreso",
+            "añade un ingreso",
+            "registre un ingreso",
+            "registra un ingreso de {monto} pesos",
+            "registra un ingreso de {monto}",
+            "registra un ingreso de {monto} pesos por {categoria}",
+            "registra un ingreso de {monto} por {categoria} en {cuenta}",
+            "registra un ingreso de {monto} pesos en {cuenta}",
+            "anota un ingreso de {monto} pesos",
+            "anota un ingreso de {monto}",
+            "anota un ingreso de {monto} pesos por {categoria}",
+            "anota un ingreso de {monto} por {categoria} en {cuenta}",
+            "anota un ingreso de {monto} pesos en {cuenta}",
+            "agrega un ingreso de {monto} pesos",
+            "agrega un ingreso de {monto}",
+            "agrega un ingreso de {monto} pesos por {categoria}",
+            "agrega un ingreso de {monto} por {categoria} en {cuenta}",
+            "agrega un ingreso de {monto} pesos en {cuenta}",
+            "añade un ingreso de {monto} pesos",
+            "añade un ingreso de {monto}",
+            "añade un ingreso de {monto} pesos por {categoria}",
+            "añade un ingreso de {monto} por {categoria} en {cuenta}",
+            "añade un ingreso de {monto} pesos en {cuenta}",
+            "registre un ingreso de {monto} pesos",
+            "registre un ingreso de {monto}",
+            "registre un ingreso de {monto} pesos por {categoria}",
+            "registre un ingreso de {monto} por {categoria} en {cuenta}",
+            "registre un ingreso de {monto} pesos en {cuenta}",
+            "anote un ingreso de {monto} pesos",
+            "anote un ingreso de {monto}",
+            "anote un ingreso de {monto} pesos por {categoria}",
+            "anote un ingreso de {monto} por {categoria} en {cuenta}",
+            "anote un ingreso de {monto} pesos en {cuenta}",
+            "recibí {monto}",
+            "recibí {monto} pesos",
+            "recibí {monto} pesos en {cuenta}",
+            "recibí {monto} por {categoria}",
+            "recibí {monto} pesos de {categoria} en {cuenta}",
+            "me pagaron {monto} pesos",
+            "me entraron {monto} pesos a {cuenta}"
+          ]
+        },
+        {
+          "name": "AnalisisIntent",
+          "slots": [],
+          "samples": [
+            "un análisis",
+            "analiza mis finanzas",
+            "haz un análisis",
+            "un análisis nuevo",
+            "un nuevo análisis",
+            "pide un análisis a deepseek",
+            "quiero un análisis",
+            "envía mis datos a deepseek"
+          ]
+        },
+        {
+          "name": "UltimoAnalisisIntent",
+          "slots": [],
+          "samples": [
+            "mi último análisis",
+            "el último análisis",
+            "lee mi último análisis",
+            "léeme el último análisis",
+            "repite el análisis",
+            "ya está listo el análisis"
+          ]
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": [
+            "autorizo",
+            "sí autorizo",
+            "lo autorizo",
+            "confirmo",
+            "sí confirmo",
+            "guárdalo",
+            "sí guárdalo"
+          ]
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": [
+            "no autorizo",
+            "no lo guardes"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "TEXTO",
+          "values": [
+            {
+              "name": {
+                "value": "quién me debe"
+              }
+            },
+            {
+              "name": {
+                "value": "quiénes me deben"
+              }
+            },
+            {
+              "name": {
+                "value": "dame quién me debe"
+              }
+            },
+            {
+              "name": {
+                "value": "dime quién me debe plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me deben"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me deben en total"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata me deben"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me debe Juan"
+              }
+            },
+            {
+              "name": {
+                "value": "me debe algo Carlos"
+              }
+            },
+            {
+              "name": {
+                "value": "a quién le debo"
+              }
+            },
+            {
+              "name": {
+                "value": "a quiénes les debo plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto debo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto le debo a María"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto estoy debiendo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis deudas"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo van mis deudas"
+              }
+            },
+            {
+              "name": {
+                "value": "qué deudas tengo vencidas"
+              }
+            },
+            {
+              "name": {
+                "value": "a quién le presté plata"
+              }
+            },
+            {
+              "name": {
+                "value": "quién me prestó"
+              }
+            },
+            {
+              "name": {
+                "value": "qué tengo por cobrar"
+              }
+            },
+            {
+              "name": {
+                "value": "qué tengo por pagar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata tengo en total"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata me queda"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo en nequi"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto hay en bancolombia"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo en nu"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo en efectivo"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto puedo gastar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto tengo disponible después de pagar todo"
+              }
+            },
+            {
+              "name": {
+                "value": "para cuántos días me alcanza la plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasto al día"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto he ganado este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis ingresos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuántos son los ingresos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me ha entrado este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta plata recibí el mes pasado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto he gastado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté ayer"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto llevo gastado esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté el mes pasado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto gasté en noviembre"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto he gastado en comida"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto se me ha ido en arriendo"
+              }
+            },
+            {
+              "name": {
+                "value": "en qué gasto más"
+              }
+            },
+            {
+              "name": {
+                "value": "en qué se me está yendo la plata"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis gastos por categoría"
+              }
+            },
+            {
+              "name": {
+                "value": "ingresos y gastos de este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo va el balance del mes"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis últimos movimientos"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál fue mi último gasto"
+              }
+            },
+            {
+              "name": {
+                "value": "qué fue lo último que compré"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo van mis metas"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto llevo ahorrado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto me falta para la meta"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo voy con el presupuesto"
+              }
+            },
+            {
+              "name": {
+                "value": "me pasé de algún tope"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me falta por pagar este mes"
+              }
+            },
+            {
+              "name": {
+                "value": "qué gastos fijos tengo pendientes"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo voy"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo están mis finanzas"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un resumen"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un resumen de todo"
+              }
+            },
+            {
+              "name": {
+                "value": "dime cómo estoy de plata"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me recomiendas para ahorrar"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un consejo"
+              }
+            },
+            {
+              "name": {
+                "value": "gasté veinte mil pesos en comida"
+              }
+            },
+            {
+              "name": {
+                "value": "pagué cincuenta mil de internet con nequi"
+              }
+            },
+            {
+              "name": {
+                "value": "recibí un millón de pesos"
+              }
+            },
+            {
+              "name": {
+                "value": "me pagaron la quincena"
+              }
+            },
+            {
+              "name": {
+                "value": "anótame un gasto de diez mil"
+              }
+            },
+            {
+              "name": {
+                "value": "quiero agregar un ingreso"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario para esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi horario de la próxima semana"
+              }
+            },
+            {
+              "name": {
+                "value": "a qué hora entro mañana"
+              }
+            },
+            {
+              "name": {
+                "value": "a qué hora salgo hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "a qué hora entro"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo entro a trabajar"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo salgo del trabajo"
+              }
+            },
+            {
+              "name": {
+                "value": "qué turno tengo el lunes"
+              }
+            },
+            {
+              "name": {
+                "value": "trabajo el domingo"
+              }
+            },
+            {
+              "name": {
+                "value": "qué días descanso esta semana"
+              }
+            },
+            {
+              "name": {
+                "value": "cuándo descanso"
+              }
+            },
+            {
+              "name": {
+                "value": "qué horario tengo mañana"
+              }
+            }
+          ]
+        },
+        {
+          "name": "CATEGORIA",
+          "values": [
+            {
+              "name": {
+                "value": "Comidas",
+                "synonyms": [
+                  "comida",
+                  "almuerzo",
+                  "restaurante",
+                  "mercado"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Alquiler",
+                "synonyms": [
+                  "arriendo"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Internet",
+                "synonyms": []
+              }
+            },
+            {
+              "name": {
+                "value": "Familia",
+                "synonyms": []
+              }
+            },
+            {
+              "name": {
+                "value": "Padres",
+                "synonyms": [
+                  "mis papás",
+                  "papás",
+                  "mis padres"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Universidad",
+                "synonyms": [
+                  "la universidad",
+                  "la u"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Ropa",
+                "synonyms": []
+              }
+            },
+            {
+              "name": {
+                "value": "Aseo",
+                "synonyms": [
+                  "productos de aseo"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Muebles",
+                "synonyms": []
+              }
+            },
+            {
+              "name": {
+                "value": "Juegos",
+                "synonyms": [
+                  "videojuegos"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Ocio",
+                "synonyms": [
+                  "salidas",
+                  "entretenimiento"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Hormiga",
+                "synonyms": [
+                  "gasto hormiga",
+                  "gastos hormiga"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "IA",
+                "synonyms": [
+                  "inteligencia artificial"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Nómina",
+                "synonyms": [
+                  "sueldo",
+                  "salario",
+                  "quincena"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Ingreso propio",
+                "synonyms": [
+                  "ingresos propios"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Sin categoría",
+                "synonyms": [
+                  "ninguna",
+                  "ninguna categoría"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CUENTA",
+          "values": [
+            {
+              "name": {
+                "value": "Nequi",
+                "synonyms": [
+                  "mi nequi"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Bancolombia",
+                "synonyms": [
+                  "banco colombia"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Nu",
+                "synonyms": [
+                  "nubank",
+                  "nu bank",
+                  "banco nu"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Efectivo",
+                "synonyms": [
+                  "en efectivo",
+                  "la billetera"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "dialog": {
+      "delegationStrategy": "SKILL_RESPONSE",
+      "intents": [
+        {
+          "name": "GastoIntent",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "monto",
+              "type": "AMAZON.NUMBER",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.monto"
+              }
+            },
+            {
+              "name": "categoria",
+              "type": "CATEGORIA",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.categoria"
+              }
+            },
+            {
+              "name": "cuenta",
+              "type": "CUENTA",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.cuenta"
+              }
+            }
+          ]
+        },
+        {
+          "name": "IngresoIntent",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "monto",
+              "type": "AMAZON.NUMBER",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.IngresoIntent.monto"
+              }
+            },
+            {
+              "name": "categoria",
+              "type": "CATEGORIA",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.IngresoIntent.categoria"
+              }
+            },
+            {
+              "name": "cuenta",
+              "type": "CUENTA",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.IngresoIntent.cuenta"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "prompts": [
+      {
+        "id": "Elicit.GastoIntent.monto",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿De cuánto es el gasto?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.GastoIntent.categoria",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿En qué categoría?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.GastoIntent.cuenta",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿De qué cuenta salió?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.IngresoIntent.monto",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿De cuánto es el ingreso?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.IngresoIntent.categoria",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿En qué categoría?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.IngresoIntent.cuenta",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿A qué cuenta entró?"
+          }
+        ]
+      }
+    ]
+  }
+}
