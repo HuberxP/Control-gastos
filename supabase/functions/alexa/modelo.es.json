@@ -54,6 +54,35 @@
           ]
         },
         {
+          "name": "SaldoCuentaIntent",
+          "slots": [
+            {
+              "name": "cuenta",
+              "type": "CUENTA"
+            }
+          ],
+          "samples": [
+            "cuánto tengo en {cuenta}",
+            "cuánta plata tengo en {cuenta}",
+            "cuánto dinero tengo en {cuenta}",
+            "cuánto hay en {cuenta}",
+            "cuánta plata hay en {cuenta}",
+            "cuánto me queda en {cuenta}",
+            "cuál es mi saldo en {cuenta}",
+            "cuál es el saldo de {cuenta}",
+            "mi saldo en {cuenta}",
+            "el saldo de {cuenta}",
+            "saldo de {cuenta}",
+            "saldo en {cuenta}",
+            "dime cuánto tengo en {cuenta}",
+            "dime cuánta plata tengo en {cuenta}",
+            "dime el saldo de {cuenta}",
+            "dame el saldo de {cuenta}",
+            "cuánto tengo en la cuenta de {cuenta}",
+            "y en {cuenta}"
+          ]
+        },
+        {
           "name": "GastoIntent",
           "slots": [
             {
@@ -1328,7 +1357,10 @@
               "name": {
                 "value": "Nequi",
                 "synonyms": [
-                  "mi nequi"
+                  "mi nequi",
+                  "neki",
+                  "la nequi",
+                  "el nequi"
                 ]
               }
             },
@@ -1346,7 +1378,11 @@
                 "synonyms": [
                   "nubank",
                   "nu bank",
-                  "banco nu"
+                  "banco nu",
+                  "new",
+                  "niu",
+                  "la nu",
+                  "mi nu"
                 ]
               }
             },

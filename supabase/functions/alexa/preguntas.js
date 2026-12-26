@@ -8,7 +8,9 @@ export const normalizar = (s) =>
   String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim()
 
 // Palabras sin tildes ni plural simple: "Comidas" y "comida" son la misma.
-export const palabras = (s) => normalizar(s).split(' ').filter(Boolean).map((p) => (p.length > 3 ? p.replace(/s$/, '') : p))
+// Los nombres de las cuentas a veces llegan como Alexa los oye: "new" o "neki".
+const OIDO = { new: 'nu', niu: 'nu', nou: 'nu', nubank: 'nu', newbank: 'nu', neki: 'nequi', nequy: 'nequi', neky: 'nequi', nekki: 'nequi', enequi: 'nequi' }
+export const palabras = (s) => normalizar(s).split(' ').filter(Boolean).map((p) => OIDO[p] ?? (p.length > 3 ? p.replace(/s$/, '') : p))
 
 // ---- Montos dictados: "veinte mil", "20 mil", "20.000", "un millón y medio", "20 lucas" ----
 const NUM = {
@@ -173,6 +175,9 @@ export const fechaVoz = (f) => { const [, m, d] = f.split('-').map(Number); retu
 const detalleMov = (m) => m.tipo === 'transferencia'
   ? ` de ${m.cuenta} a ${m.cuenta_destino}`
   : `${m.categoria ? ` en ${m.categoria}` : ''}${m.tercero ? ` con ${m.tercero}` : ''}${m.cuenta ? `, ${m.tipo === 'egreso' ? 'desde' : 'a'} ${m.cuenta}` : ''}`
+
+// "cuánto tengo en X", "saldo de X", salvo "en total", "en este momento" y parecidos.
+const CUENTA_NOMBRADA = /\b(tengo|hay|queda|saldo|plata|dinero)( \w+)? (en|de) (?!(total|general|todo|todas|todos|este|esta|estos|mi|mis|la|las|el|los|plata|dinero|cuentas?|bancos?|hoy|ahora|conjunto|fondos|saldo)\b)\w+/
 
 // ---- Horario ----
 const DIAS_NOMBRE = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
@@ -354,6 +359,8 @@ export async function responder(q, texto, deps, v, pesos) {
       const pedidas = mencionadas(texto, r.cuentas)
       const detalle = (xs) => `${lista(xs.map((c) => `${c.nombre}: ${pesos(c.saldo)}`), 12)}.`
       if (pedidas.length) return detalle(pedidas)
+      // Nombró una cuenta que no se reconoce: mejor decir todas que contestar el total como si fuera esa.
+      if (q.tema === 'saldo' && CUENTA_NOMBRADA.test(normalizar(texto))) return `${v.sinCuenta} ${detalle(r.cuentas)}`
       if (q.tema === 'cuentas') return `${detalle(r.cuentas)}${r.cuentas.length > 1 ? ` En total, ${pesos(r.saldo_total)}.` : ''}`
       return v.saldo(pesos(r.saldo_total)) + (Number(r.fijos_pendientes) > 0 ? v.fijos(pesos(r.fijos_pendientes), pesos(r.saldo_libre)) : '')
     }

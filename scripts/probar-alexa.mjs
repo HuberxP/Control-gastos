@@ -99,6 +99,20 @@ const casos = {
   },
   'saldo por cuenta con negativo': async () =>
     assert.equal(voz(await simular().pedir('CuentasIntent')), 'Banco A: 1600000 pesos. Efectivo: menos 100000 pesos. En total, 1500000 pesos.'),
+  'saldo de una sola cuenta': async () => {
+    const s = simular()
+    const cuentas = [{ id: 1, nombre: 'Nequi', saldo: 81000 }, { id: 2, nombre: 'Nu', saldo: 2900000 }, { id: 3, nombre: 'Efectivo', saldo: 5000 }]
+    s.deps.resumen = async () => ({ ...RESUMEN, cuentas })
+    s.deps.catalogos = async () => ({ cuentas, categorias: [] })
+    for (const t of ['Nu', 'nu', 'new', 'nubank', 'mi nu']) assert.equal(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: t })), 'Nu: 2900000 pesos.', t)
+    for (const t of ['nequi', 'neki', 'el nequi']) assert.equal(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: t })), 'Nequi: 81000 pesos.', t)
+    for (const t of ['cuánto tengo en nu', 'cuánta plata tengo en nu', 'cuál es mi saldo en nu', 'y en nu', 'nu', 'cuánto tengo ahorrado en nu', 'cuánto hay en la cuenta de nu']) assert.equal(voz(await s.preguntar(t)), 'Nu: 2900000 pesos.', t)
+    // Una cuenta que no existe no se contesta con el total.
+    assert.match(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: 'daviplata' })), /^No reconocí esa cuenta\..*Nequi: 81000 pesos\. Nu: 2900000/)
+    assert.match(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: 'cada cuenta' })), /En total/)
+    for (const t of ['cuánto tengo', 'cuánto tengo en total', 'cuánta plata tengo en este momento', 'cuánto tengo de saldo', 'cuál es mi saldo']) assert.match(voz(await s.preguntar(t)), /saldo total/, t)
+    assert.match(voz(await s.preguntar('cómo van mis metas')), /Viaje/)
+  },
   'pedir análisis pregunta y no envía': async () => {
     const s = simular()
     const r = await s.pedir('AnalisisIntent')
