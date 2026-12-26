@@ -107,6 +107,9 @@ const casos = {
     s.deps.resumen = async () => ({ ...RESUMEN, cuentas })
     s.deps.catalogos = async () => ({ cuentas, categorias: [] })
     for (const t of ['Nu', 'nu', 'new', 'nubank', 'mi nu']) assert.equal(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: t })), 'Nu: 2900000 pesos.', t)
+    for (const t of ['cuánto tengo en ne qui', 'cuánto tengo en aquí', 'cuánto tengo en el que', 'cuánta plata tengo en mequi']) assert.equal(voz(await s.preguntar(t)), 'Nequi: 81000 pesos.', t)
+    assert.match(voz(await s.pedir('AMAZON.YesIntent')), /^Lo escucho\. Diga la pregunta completa/)
+    for (const t of ['aquí', 'ne qui']) assert.equal(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: t })), 'Nequi: 81000 pesos.', t)
     for (const t of ['nequi', 'neki', 'el nequi']) assert.equal(voz(await s.pedir('SaldoCuentaIntent', {}, { cuenta: t })), 'Nequi: 81000 pesos.', t)
     for (const t of ['cuánto tengo en nu', 'cuánta plata tengo en nu', 'cuál es mi saldo en nu', 'y en nu', 'nu', 'cuánto tengo ahorrado en nu', 'cuánto hay en la cuenta de nu']) assert.equal(voz(await s.preguntar(t)), 'Nu: 2900000 pesos.', t)
     // Una cuenta que no existe no se contesta con el total.
