@@ -1,5 +1,5 @@
 // Entiende preguntas libres sobre las finanzas ("¿quién me debe?", "¿en qué se me va la plata?").
-// Todo ocurre aquí con palabras clave: el texto y los datos no salen a ninguna IA, y responde al instante.
+// Todo ocurre aquí con palabras clave, al instante y sin IA. Lo que no se entienda aquí pasa a ia.js.
 // Sin red ni base de datos, para poder probarlo en Node (scripts/probar-alexa.mjs).
 
 import { horasVoz, responderNomina } from './nomina.js'

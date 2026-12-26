@@ -18,10 +18,12 @@
 //   cierre(atras): resultado de cierre_quincena(), o null si esa función no existe todavía
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id, descripcion } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
+//   interpretarIA(texto): el JSON con que DeepSeek identifica la pregunta, o null si falla o está apagado
 //   esperar(ms), ahora()
 // }
 
 import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, mesesDichos, montoNuevo, numero, palabras, pinDictado, quiereGuardado, quiereNuevo, responder, semanaDicha } from './preguntas.js'
+import { leerInterpretacion, sePuedeEnviar } from './ia.js'
 import { separarRegano } from './regano.js'
 
 // Periodos que se pueden analizar: 1 son los últimos 30 días; 3 y 6 cuentan el mes en curso.
@@ -65,6 +67,8 @@ const TEXTOS = {
     listo: 'De acuerdo. Hasta luego.',
     adios: 'Hasta luego.',
     noEntendi: 'No le entendí. ¿Me lo repite?',
+    entendi: (pregunta) => `Le entendí: ${pregunta}.`,
+    sinNombre: (nombre, donde) => `No encontré ${nombre} entre sus ${donde}. ¿Me lo repite?`,
     pedirMonto: (que) => `¿De cuánto es el ${que}?`,
     pedirCategoria: '¿En qué categoría?',
     pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió?' : '¿A qué cuenta entró?'),
@@ -115,6 +119,8 @@ const TEXTOS = {
     listo: 'Listo, hablamos.',
     adios: 'Listo, hablamos. ¡Que te vaya bien!',
     noEntendi: 'Uy, no te entendí. ¿Me lo repites?',
+    entendi: (pregunta) => `Te entendí: ${pregunta}.`,
+    sinNombre: (nombre, donde) => `Uy, no encontré ${nombre} entre tus ${donde}. ¿Me lo repites?`,
     pedirMonto: (que) => `Dale. ¿De cuánto fue el ${que}?`,
     pedirCategoria: '¿Y en qué categoría lo pongo?',
     pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió la plata?' : '¿A qué cuenta entró la plata?'),
@@ -465,6 +471,34 @@ const pedirPin = (texto, pedido) => {
 // Alexa separa el verbo del resto de la frase: aquí se vuelve a unir y sigue como pregunta libre.
 const VERBOS = { BorrarIntent: 'borra', CorregirIntent: 'corrige' }
 
+// Dónde buscar el nombre que se dijo, según la pregunta.
+async function nombresDe(q, deps) {
+  if (q.tema === 'deudas') return ['personas', await deps.terceros()]
+  if (q.tema === 'metas') return ['metas', await deps.metas()]
+  if (['saldo', 'cuentas'].includes(q.tema)) return ['cuentas', (await deps.catalogos()).cuentas]
+  if (['totales', 'topes', 'cierre'].includes(q.tema)) return ['categorías', (await deps.catalogos()).categorias.filter((c) => c.tipo === (q.tipo ?? 'egreso'))]
+  return null
+}
+
+// Lo que las reglas no entienden se le pregunta a la IA, antes de decidir si hace falta el PIN.
+// Devuelve la misma intención, la pregunta ya identificada, o una respuesta si nombró algo que no existe.
+async function aclarar(intent, libre, deps) {
+  const texto = textoDe(intent)
+  if (intent.name !== 'PreguntaIntent' || interpretar(texto)?.tema !== null) return { intent }
+  // "¿Y en Nu?" o solo "Nequi": el saldo de esa cuenta.
+  const cuentas = mencionadas(texto, (await deps.catalogos()).cuentas)
+  if (cuentas.length) return { intent: libre(`cuánto tengo en ${cuentas.map((c) => c.nombre).join(' y ')}`) }
+  const leido = sePuedeEnviar(texto) ? leerInterpretacion(await deps.interpretarIA(texto)) : null
+  if (!leido) return { intent }
+  const { pregunta, nombre } = leido
+  const buscados = nombre && (await nombresDe(interpretar(pregunta), deps))
+  // Sin esto, "¿cuánto me bajé en X?" contestaría el total como si fuera lo de X.
+  if (buscados && !mencionadas(pregunta, buscados[1]).length) return { respuesta: respuesta(textos(await deps.tono()).sinNombre(nombre, buscados[0]), { seguir: true }) }
+  const nueva = libre(pregunta)
+  nueva.slots.entendido = { name: 'entendido', value: pregunta }
+  return { intent: nueva }
+}
+
 // Pide el PIN una vez por conversación y después atiende lo que se había preguntado.
 export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const { request, session } = cuerpo
@@ -477,9 +511,14 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   // Fuera del paso del PIN, cuatro cifras sueltas son una respuesta cualquiera (por ejemplo, el monto de un gasto).
   const libre = (value) => ({ name: 'PreguntaIntent', slots: { texto: { name: 'texto', value } } })
   const { name, slots: dichos } = request.intent
-  const intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
+  let intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
     : name === 'SaldoCuentaIntent' ? libre(dichos?.cuenta?.value ? `cuánto tengo en ${reconocido(dichos.cuenta) ?? dichos.cuenta.value}` : 'saldo por cuentas')
     : VERBOS[name] ? libre(`${VERBOS[name]} ${dichos?.texto?.value ?? 'el último movimiento'}`) : request.intent
+  if (!atributos.paso) {
+    const r = await aclarar(intent, libre, deps)
+    if (r.respuesta) return pinOk ? { ...r.respuesta, sessionAttributes: { pinOk } } : r.respuesta
+    intent = r.intent
+  }
   if (pinOk) return seguir(intent, atributos, true)
 
   if (atributos.paso === 'pin') {
@@ -518,8 +557,11 @@ async function conversar(cuerpo, deps, inicio) {
     session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
 
   switch (request.intent.name) {
-    case 'PreguntaIntent':
-      return atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar)
+    case 'PreguntaIntent': {
+      // Si la interpretó la IA, dice qué entendió: así se nota cuando se equivoca.
+      const entendido = request.intent.slots?.entendido?.value
+      return atenderPregunta(cuerpo, atributos, deps, inicio, t, entendido ? (x) => contestar(`${t.entendi(entendido)} ${x}`) : contestar)
+    }
     case 'SaldoIntent':
       return contestar(await responder({ tema: 'saldo' }, '', deps, t, pesos))
     case 'CuentasIntent':

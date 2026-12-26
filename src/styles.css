@@ -310,15 +310,27 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .btn-resumen { width:100%; }
 .turno-total { display:flex; flex-direction:column; align-items:flex-end; }
 .turno-real { font-size:.72rem; }
-.bloque-marca { border:1px solid var(--borde2); border-radius:12px; padding:.6rem .8rem .8rem; margin:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:.6rem; }
-.bloque-marca legend { padding:0 .35rem; font-weight:700; font-size:.9rem; }
+.form-turno { width:min(420px, 100%); gap:.7rem; }
+.bloque-marca { border:0; padding:0; margin:0; min-width:0; display:flex; flex-wrap:wrap; gap:.4rem; }
+.bloque-marca legend { padding:0 0 .3rem; font-weight:700; font-size:.85rem; }
 .bloque-marca.entrada legend { color:#4ade80; } .bloque-marca.salida legend { color:#fb923c; }
-.campo-fecha { min-width:0; }
-.hora-fila { display:flex; align-items:center; gap:.3rem; }
-.hora-fila select { width:auto; flex:1; min-width:0; padding:.55rem .3rem; }
+.campo-fecha { position:relative; flex:1 1 8.2rem; min-width:0; }
+.campo-fecha input { height:42px; padding:0 1.9rem 0 .45rem; font-variant-numeric:tabular-nums; }
+.campo-fecha .fecha-nativa { position:absolute; inset:auto 0 0 auto; width:1px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }
+.fecha-boton { position:absolute; inset:0 0 0 auto; width:2rem; display:grid; place-items:center; padding:0; border:0; border-radius:8px; background:none; color:var(--acento); cursor:pointer; }
+.hora-fila { display:flex; align-items:center; gap:.2rem; }
+.hora-boton { display:flex; align-items:center; justify-content:center; gap:.15rem; min-width:2.9rem; height:42px; padding:0 .3rem; background:var(--hundido); color:var(--txt); border:1px solid var(--borde); border-radius:8px; font:inherit; font-size:16px; font-variant-numeric:tabular-nums; cursor:pointer; }
+.hora-boton:hover:not(:disabled) { border-color:var(--acento); } .hora-boton:disabled { opacity:.45; cursor:default; } .hora-boton svg { color:var(--tenue); flex:none; }
+.rejilla { position:fixed; margin:0; padding:0; width:212px; background:var(--card); color:var(--txt); border:1px solid var(--borde2); border-radius:12px; box-shadow:0 12px 32px #000c; }
+.rejilla::backdrop { background:none; }
+.rejilla-panel { display:flex; flex-direction:column; gap:.4rem; padding:.5rem; }
+.rejilla-opciones { display:grid; grid-template-columns:repeat(4, 1fr); gap:.3rem; }
+.rejilla button { min-height:40px; padding:0; display:grid; place-items:center; background:var(--hundido); color:var(--txt); border:1px solid transparent; border-radius:8px; font:inherit; font-variant-numeric:tabular-nums; cursor:pointer; }
+.rejilla button:hover { background:var(--hover); } .rejilla button.activo { background:var(--acento); color:#04121f; font-weight:700; }
+.rejilla-ajuste { display:grid; grid-template-columns:44px 1fr 44px; align-items:center; text-align:center; font-size:.9rem; }
 .hora-sep { color:var(--tenue); }
-.ampm { display:flex; border:1px solid var(--borde2); border-radius:8px; overflow:hidden; flex-shrink:0; }
-.ampm button { border:0; background:var(--hundido); color:var(--tenue); padding:.55rem .55rem; font:inherit; font-weight:600; cursor:pointer; }
+.ampm { display:flex; height:42px; border:1px solid var(--borde2); border-radius:8px; overflow:hidden; flex-shrink:0; }
+.ampm button { border:0; background:var(--hundido); color:var(--tenue); padding:0 .5rem; font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; }
 .ampm button.activo { background:var(--acento); color:#04121f; }
 .grid-config { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.75rem; }
 .grid-config > * { min-width:0; }
@@ -327,7 +339,6 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .input-dinero { min-width:0; }
 .resumen-periodo .tabla-recargos td:last-child, .resumen-periodo .tabla-recargos th:last-child { text-align:right; }
 @media (max-width:760px) {
-  .bloque-marca { grid-template-columns:1fr; }
   .grid-config { grid-template-columns:1fr; }
   .form-config .input-dinero.input-monto input { font-size:1.2rem; }
 }
