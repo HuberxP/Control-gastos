@@ -9,7 +9,7 @@
 //   DEEPSEEK_MODEL    → opcional
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
-import { anonimizar, atender, autorizada, decir, MESES } from './logica.js'
+import { anonimizar, atender, autorizada, decir } from './logica.js'
 import { ANALISIS_COLOQUIAL } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -31,6 +31,7 @@ ${TONOS[tono] ?? TONOS.formal}
 Usa frases cortas en texto corrido: sin Markdown, listas, títulos, emojis ni símbolos.
 Escribe los montos como números enteros sin puntos ni comas, seguidos de la palabra pesos.
 Di primero cómo va su dinero, luego la alerta más importante y después dos consejos concretos.
+Los totales por mes son del periodo indicado en los datos; menciónalo al empezar.
 Usa solo las cifras de los datos; no inventes ni recalcules.`
 
 // deno-lint-ignore no-explicit-any
@@ -39,17 +40,17 @@ const ok = ({ data, error }: any) => {
   return data
 }
 
-async function datosIA() {
+async function datosIA(meses: number) {
   const resumen = ok(await db.rpc('resumen'))
-  const [anio, mes] = resumen.hoy.split('-').map(Number)
-  const desde = new Date(Date.UTC(anio, mes - MESES, 1)).toISOString().slice(0, 10)
+  const [anio, mes, dia] = resumen.hoy.split('-').map(Number)
+  const desde = new Date(meses === 1 ? Date.UTC(anio, mes - 1, dia - 29) : Date.UTC(anio, mes - meses, 1)).toISOString().slice(0, 10)
   const [movimientos, categorias, deudas, metas] = await Promise.all([
     db.from('movimientos').select('fecha,tipo,monto,categoria_id,deuda_id').gte('fecha', desde).lte('fecha', resumen.hoy).is('deuda_id', null),
     db.from('categorias').select('id,nombre'),
     db.from('v_deudas').select('direccion,pendiente,estado,fecha_limite'),
     db.from('metas').select('objetivo,ahorrado,fecha_limite,activa'),
   ])
-  return anonimizar({ resumen, movimientos: ok(movimientos), categorias: ok(categorias), deudas: ok(deudas), metas: ok(metas) })
+  return anonimizar({ periodo: meses, resumen, movimientos: ok(movimientos), categorias: ok(categorias), deudas: ok(deudas), metas: ok(metas) })
 }
 
 async function consultarDeepSeek(id: number, datos: unknown, tono: string) {
@@ -149,8 +150,8 @@ const deps = {
     return ok(await q)
   },
   // La fecha la pone la base (hoy en Colombia).
-  registrar: async ({ tipo, monto, categoria_id, cuenta_id }: Record<string, unknown>) =>
-    ok(await db.from('movimientos').insert({ tipo, monto, categoria_id, cuenta_id, origen: 'alexa' }).select('id').single()),
+  registrar: async ({ tipo, monto, categoria_id, cuenta_id, descripcion = null }: Record<string, unknown>) =>
+    ok(await db.from('movimientos').insert({ tipo, monto, categoria_id, cuenta_id, descripcion, origen: 'alexa' }).select('id').single()),
   // El más nuevo es el último que se registró, aunque tenga otra fecha.
   recientes: async (tipo: string | null) => {
     const q = db.from('v_movimientos').select('id,fecha,tipo,monto,categoria,cuenta').is('deuda_id', null).order('id', { ascending: false }).limit(20)

@@ -118,6 +118,13 @@
                 "con {cuenta}",
                 "la cuenta {cuenta}"
               ]
+            },
+            {
+              "name": "descripcion",
+              "type": "TEXTO",
+              "samples": [
+                "{descripcion}"
+              ]
             }
           ],
           "samples": [
@@ -320,16 +327,45 @@
         },
         {
           "name": "AnalisisIntent",
-          "slots": [],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO"
+            }
+          ],
           "samples": [
             "un análisis",
             "analiza mis finanzas",
             "haz un análisis",
-            "un análisis nuevo",
-            "un nuevo análisis",
             "pide un análisis a deepseek",
             "quiero un análisis",
-            "envía mis datos a deepseek"
+            "envía mis datos a deepseek",
+            "hazme un análisis",
+            "un análisis {texto}",
+            "hazme un análisis {texto}",
+            "haz un análisis {texto}",
+            "quiero un análisis {texto}"
+          ]
+        },
+        {
+          "name": "AnalisisNuevoIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "TEXTO"
+            }
+          ],
+          "samples": [
+            "un análisis nuevo",
+            "un nuevo análisis",
+            "otro análisis",
+            "hazme un análisis nuevo",
+            "uno nuevo",
+            "hazme uno nuevo",
+            "haz uno nuevo",
+            "un análisis nuevo {texto}",
+            "un nuevo análisis {texto}",
+            "uno nuevo {texto}"
           ]
         },
         {
@@ -1211,6 +1247,96 @@
               "name": {
                 "value": "los últimos ingresos"
               }
+            },
+            {
+              "name": {
+                "value": "el último mes"
+              }
+            },
+            {
+              "name": {
+                "value": "del último mes"
+              }
+            },
+            {
+              "name": {
+                "value": "de los últimos tres meses"
+              }
+            },
+            {
+              "name": {
+                "value": "los últimos tres meses"
+              }
+            },
+            {
+              "name": {
+                "value": "de los últimos seis meses"
+              }
+            },
+            {
+              "name": {
+                "value": "los últimos seis meses"
+              }
+            },
+            {
+              "name": {
+                "value": "tres meses"
+              }
+            },
+            {
+              "name": {
+                "value": "seis meses"
+              }
+            },
+            {
+              "name": {
+                "value": "un mes"
+              }
+            },
+            {
+              "name": {
+                "value": "el guardado"
+              }
+            },
+            {
+              "name": {
+                "value": "el que ya hiciste"
+              }
+            },
+            {
+              "name": {
+                "value": "léeme ese"
+              }
+            },
+            {
+              "name": {
+                "value": "el último"
+              }
+            },
+            {
+              "name": {
+                "value": "almuerzo con los compañeros"
+              }
+            },
+            {
+              "name": {
+                "value": "mercado de la semana"
+              }
+            },
+            {
+              "name": {
+                "value": "ninguna"
+              }
+            },
+            {
+              "name": {
+                "value": "ninguna descripción"
+              }
+            },
+            {
+              "name": {
+                "value": "sin descripción"
+              }
             }
           ]
         },
@@ -1433,6 +1559,15 @@
               "prompts": {
                 "elicitation": "Elicit.GastoIntent.cuenta"
               }
+            },
+            {
+              "name": "descripcion",
+              "type": "TEXTO",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.GastoIntent.descripcion"
+              }
             }
           ]
         },
@@ -1513,6 +1648,15 @@
           {
             "type": "PlainText",
             "value": "¿De qué cuenta salió?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.GastoIntent.descripcion",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿Qué descripción le pongo?"
           }
         ]
       },

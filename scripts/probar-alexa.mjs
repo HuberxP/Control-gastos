@@ -71,7 +71,7 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
       { fecha: '2026-12-20', tipo: 'transferencia', monto: 100, cuenta: 'Nu', cuenta_destino: 'Banco A' }].filter((m) => !tipo || m.tipo === tipo).slice(0, cuantos) },
     registrar: async (m) => { if (fallaRegistro) throw new Error('simulado'); s.guardados.push(m) },
     resumen: async () => RESUMEN,
-    datosIA: async () => ({ saldo_total: 1 }),
+    datosIA: async (meses) => { s.meses = meses; return { saldo_total: 1 } },
     leer: async (id) => vista(s.filas.find((f) => f.id === id)),
     pendiente: async () => s.filas.map(vista).find((f) => f.estado === 'pendiente') ?? null,
     ultimo: async () => s.filas.map(vista).filter((f) => f.estado === 'listo').at(-1) ?? null,
@@ -115,9 +115,9 @@ const casos = {
   },
   'pedir análisis pregunta y no envía': async () => {
     const s = simular()
-    const r = await s.pedir('AnalisisIntent')
+    const r = await s.pedir('AnalisisIntent', {}, { texto: 'de los últimos tres meses' })
     assert.match(voz(r), /¿Autoriza este envío\?/)
-    assert.deepEqual(r.sessionAttributes, { paso: 'permiso' })
+    assert.deepEqual(r.sessionAttributes, { paso: 'permiso', meses: 3 })
     assert.equal(s.envios, 0)
   },
   'decir no: no envía': async () => {
@@ -232,9 +232,9 @@ const casos = {
   'el permiso informa lo mismo en los dos tonos y nunca envía sin un sí': async () => {
     for (const tono of ['formal', 'cercano']) {
       const s = simular({ tono })
-      const r = await s.pedir('AnalisisIntent')
+      const r = await s.pedir('AnalisisIntent', {}, { texto: 'de los últimos tres meses' })
       assert.match(voz(r), /DeepSeek (tus|sus) totales de los últimos 3 meses por categoría, (tu|su) saldo, topes, metas y deudas, sin nombres de personas ni descripciones\. ¿.*autoriza/i)
-      assert.deepEqual(r.sessionAttributes, { paso: 'permiso' })
+      assert.deepEqual(r.sessionAttributes, { paso: 'permiso', meses: 3 })
       await s.pedir('AMAZON.NoIntent', r.sessionAttributes)
       await s.pedir('AMAZON.FallbackIntent', r.sessionAttributes)
       assert.equal(s.envios, 0)
@@ -246,7 +246,7 @@ const casos = {
   },
   'gasto completo: confirma antes de guardar y guarda una sola vez': async () => {
     const s = simular()
-    const r = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'comida', cuenta: 'nu' })
+    const r = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'comida', cuenta: 'nu', descripcion: 'ninguna' })
     assert.match(voz(r), /un gasto de 20000 pesos, categoría Comidas, desde Nu, con fecha de hoy\. ¿Lo confirma\?/)
     assert.deepEqual(s.guardados, [])
     const fin = await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
@@ -262,9 +262,10 @@ const casos = {
     for (const monto of ['?', '0', '-5', '1.5', '9999999999']) assert.equal(await pide({ monto }), 'monto', monto)
     assert.equal(await pide({ monto: '5000' }), 'categoria')
     assert.equal(await pide({ monto: '5000', categoria: 'nómina' }), 'categoria') // es de ingreso
-    assert.equal(await pide({ monto: '5000', categoria: 'ropa' }), 'cuenta')
-    assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'otro banco' }), 'cuenta')
-    assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'banco a' }), undefined)
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa' }), 'descripcion')
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa', descripcion: 'camisa' }), 'cuenta')
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'otro banco', descripcion: 'x' }), 'cuenta')
+    assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'banco a', descripcion: 'x' }), undefined)
     assert.deepEqual(s.guardados, [])
   },
   'ingreso y sin categoría': async () => {
@@ -272,11 +273,11 @@ const casos = {
     const r = await s.pedir('IngresoIntent', {}, { monto: '900000', categoria: 'nomina', cuenta: 'la cuenta nu' })
     assert.match(voz(r), /ingreso de 900000 pesos, categoría Nómina, en Nu/)
     assert.equal(r.sessionAttributes.mov.tipo, 'ingreso')
-    assert.equal((await s.pedir('GastoIntent', {}, { monto: '1000', categoria: 'sin categoría', cuenta: 'nu' })).sessionAttributes.mov.categoria_id, null)
+    assert.equal((await s.pedir('GastoIntent', {}, { monto: '1000', categoria: 'sin categoría', cuenta: 'nu', descripcion: 'ninguna' })).sessionAttributes.mov.categoria_id, null)
   },
   'movimiento: decir no o algo confuso no guarda': async () => {
     const s = simular()
-    const { sessionAttributes: a } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu' })
+    const { sessionAttributes: a } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu', descripcion: 'ninguna' })
     assert.match(voz(await s.pedir('AMAZON.NoIntent', a)), /no registré nada/)
     const otra = await s.pedir('AMAZON.FallbackIntent', a)
     assert.match(voz(otra), /¿Lo confirma\?/)
@@ -286,7 +287,7 @@ const casos = {
   },
   'si la base falla no dice que quedó guardado': async () => {
     const s = simular({ fallaRegistro: true })
-    const { sessionAttributes: a } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu' })
+    const { sessionAttributes: a } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu', descripcion: 'ninguna' })
     assert.match(voz(await s.pedir('AMAZON.YesIntent', a)), /No pude guardar/)
   },
   'buscar: sinónimos de Alexa y dudas entre varias opciones': () => {
@@ -296,6 +297,54 @@ const casos = {
     const arriendo = { value: 'arriendo', resolutions: { resolutionsPerAuthority: [{ status: { code: 'ER_SUCCESS_MATCH' }, values: [{ value: { name: 'Alquiler' } }] }] } }
     assert.equal(buscar(arriendo, op).id, 3)
     assert.equal(buscar(undefined, op), null)
+  },
+  'análisis: ofrece el guardado, y uno nuevo pide periodo y permiso': async () => {
+    const con = () => simular({ filas: [{ id: 1, creado: '2026-12-21T03:00:00Z', estado: 'listo', resumen: 'Todo bien.' }] })
+    let s = con()
+    const p = await s.pedir('AnalisisIntent')
+    assert.match(voz(p), /guardado del 20 de diciembre\. ¿Quiere ese o uno nuevo\?/)
+    assert.deepEqual(p.sessionAttributes, { paso: 'analisis' })
+    for (const t of ['el último', 'ese', 'el guardado', 'el que ya hiciste', 'léeme el último']) assert.match(voz(await s.preguntar(t, p.sessionAttributes)), /Análisis del 20 de diciembre\. Todo bien/, t)
+    for (const i of ['AMAZON.YesIntent', 'AMAZON.FallbackIntent']) assert.deepEqual((await s.pedir(i, p.sessionAttributes)).sessionAttributes, { paso: 'analisis' }, i)
+    for (const t of ['uno nuevo', 'el nuevo', 'hazme otro']) assert.deepEqual((await s.preguntar(t, p.sessionAttributes)).sessionAttributes, { paso: 'periodo' }, t)
+    const n = await s.pedir('AnalisisNuevoIntent', p.sessionAttributes)
+    assert.match(voz(n), /último mes, de los últimos tres meses o de los últimos seis/)
+    for (const [t, meses] of [['el último mes', 1], ['un mes', 1], ['los últimos tres meses', 3], ['tres', 3], ['de los últimos 6 meses', 6], ['seis', 6]])
+      assert.deepEqual((await s.preguntar(t, n.sessionAttributes)).sessionAttributes, { paso: 'permiso', meses }, t)
+    assert.deepEqual((await s.preguntar('no sé', n.sessionAttributes)).sessionAttributes, { paso: 'periodo' })
+    assert.equal((await s.pedir('AMAZON.NoIntent', n.sessionAttributes)).response.shouldEndSession, true)
+    const permiso = await s.preguntar('último mes', n.sessionAttributes)
+    assert.match(voz(permiso), /totales del último mes por categoría/)
+    assert.equal(s.envios, 0)
+    await s.pedir('AMAZON.YesIntent', permiso.sessionAttributes)
+    assert.deepEqual([s.envios, s.meses], [1, 1])
+    // Con el periodo dicho no pregunta más; sin nada guardado va directo al periodo.
+    s = con()
+    assert.deepEqual((await s.preguntar('hazme un análisis de los últimos seis meses')).sessionAttributes, { paso: 'permiso', meses: 6 })
+    assert.deepEqual((await simular().pedir('AnalisisIntent')).sessionAttributes, { paso: 'periodo' })
+    assert.match(voz(await s.preguntar('mi último análisis')), /Todo bien/)
+    const base = { resumen: RESUMEN, categorias: [{ id: 1, nombre: 'Ropa' }], deudas: [], metas: [], movimientos: ['2026-11-28', '2026-12-02'].map((fecha) => ({ fecha, tipo: 'egreso', monto: 10, categoria_id: 1 })) }
+    assert.deepEqual(anonimizar({ ...base, periodo: 1 }).meses, { ultimos_30_dias: { ingresos: 0, egresos: 20, por_categoria: { Ropa: 20 } } })
+    assert.deepEqual(Object.keys(anonimizar({ ...base, periodo: 6 }).meses), ['2026-11', '2026-12'])
+  },
+  'gasto: pregunta la descripción después de la categoría': async () => {
+    const s = simular()
+    const p = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'comida', cuenta: 'nu' })
+    assert.match(voz(p), /¿Qué descripción le pongo\?/)
+    assert.ok(p.response.directives[0].updatedIntent.slots.descripcion)
+    const a = p.sessionAttributes
+    const mov = { tipo: 'egreso', monto: 20000, categoria_id: 10, cuenta_id: 2 }
+    const r = await s.preguntar('almuerzo con los compañeros', a)
+    assert.match(voz(r), /desde Nu, descripción: Almuerzo con los compañeros, con fecha de hoy/)
+    await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
+    assert.deepEqual(s.guardados, [{ ...mov, descripcion: 'Almuerzo con los compañeros' }])
+    for (const t of ['ninguna', 'no', 'sin descripción', 'nada', 'ninguna descripción', 'no gracias']) assert.deepEqual((await s.preguntar(t, a)).sessionAttributes.mov, mov, t)
+    assert.deepEqual((await s.pedir('AMAZON.NoIntent', a)).sessionAttributes.mov, mov)
+    for (const [t, d] of [['ponle pago de la luz', 'Pago de la luz'], ['la descripción es regalo de Ana', 'Regalo de Ana'], ['pan', 'Pan'], ['cuánto debo', 'Cuánto debo'], ['nada de dulces', 'Nada de dulces'], ['una camisa', 'Una camisa']])
+      assert.equal((await s.preguntar(t, a)).sessionAttributes.mov.descripcion, d, t)
+    for (const i of ['AMAZON.YesIntent', 'AMAZON.FallbackIntent']) assert.equal((await s.pedir(i, a)).sessionAttributes.slot, 'descripcion', i)
+    assert.equal(voz(await s.pedir('AMAZON.StopIntent', a)), 'Hasta luego.')
+    assert.equal((await s.pedir('IngresoIntent', {}, { monto: '1', categoria: 'nomina' })).sessionAttributes.slot, 'cuenta')
   },
   'montos dictados': () => {
     for (const [t, n] of [['veinte mil', 20000], ['20 mil pesos', 20000], ['20.000', 20000], ['un gasto de 20 lucas', 20000], ['un millón y medio', 1500000], ['medio millón', 500000],
@@ -340,7 +389,7 @@ const casos = {
     assert.equal(interpretar('qué clima hace').tema, null)
     for (const [t, tema] of [['gastos detallados', 'totales'], ['dame el detalle de mis deudas', 'deudas'], ['cuál es mi saldo', 'saldo']]) assert.equal(interpretar(t).tema, tema, t)
     // Todos los ejemplos con los que se entrena Alexa deben entenderse.
-    const seguimiento = ['solo una persona', 'lo de Juan', 'a Juan', 'con María'] // respuestas a "¿el total o una persona?"
+    const seguimiento = ['el último mes', 'del último mes', 'un mes', 'el guardado', 'el que ya hiciste', 'léeme ese', 'el último', 'almuerzo con los compañeros', 'mercado de la semana', 'ninguna', 'ninguna descripción', 'sin descripción', 'solo una persona', 'lo de Juan', 'a Juan', 'con María'] // respuestas a preguntas de Alexa
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
     for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23') ?? (numero(name.value) || diceTotal(name.value) || seguimiento.includes(name.value)), name.value)
   },
@@ -455,7 +504,7 @@ const casos = {
     }
     assert.notEqual(interpretar('ya está listo')?.tema, 'cerrar')
     // Con algo pendiente, "ya" o "gracias" nunca cuentan como un sí.
-    const { sessionAttributes: mov } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu' })
+    const { sessionAttributes: mov } = await s.pedir('GastoIntent', {}, { monto: '20000', categoria: 'ropa', cuenta: 'nu', descripcion: 'no' })
     assert.match(voz(await s.preguntar('ya', mov)), /no registré nada/)
     assert.match(voz(await s.preguntar('gracias', { paso: 'permiso' })), /no envié/)
     assert.deepEqual([s.guardados, s.envios], [[], 0])
@@ -587,6 +636,7 @@ const casos = {
     const s = simular({ pin: '0412' })
     let r = await s.preguntar('gasté veinte mil en comida con nu')
     r = await s.pedir('PinIntent', r.sessionAttributes, { pin: '0412' })
+    r = await s.preguntar('ninguna', r.sessionAttributes)
     assert.match(voz(r), /un gasto de 20000 pesos.*¿Lo confirma/)
     r = await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
     assert.equal(s.guardados.length, 1)
@@ -661,24 +711,27 @@ const casos = {
   },
   'pregunta libre: pedir consejo exige permiso y una frase suelta no lo da': async () => {
     const s = simular()
-    const r = await s.preguntar('dame un consejo')
-    assert.deepEqual(r.sessionAttributes, { paso: 'permiso' })
+    assert.deepEqual((await s.preguntar('dame un consejo')).sessionAttributes, { paso: 'periodo' })
+    const r = await s.preguntar('dame un consejo de los últimos seis meses')
+    assert.deepEqual(r.sessionAttributes, { paso: 'permiso', meses: 6 })
     assert.match(voz(await s.preguntar('pues no sé', r.sessionAttributes)), /¿Autoriza/)
     assert.equal(s.envios, 0)
   },
   'registro dictado de corrido y respuestas como texto libre': async () => {
     const s = simular()
-    const r = await s.preguntar('gasté veinte mil en comida con nu')
+    const d = await s.preguntar('gasté veinte mil en comida con nu')
+    assert.equal(d.sessionAttributes.slot, 'descripcion')
+    const r = await s.preguntar('ninguna', d.sessionAttributes)
     assert.deepEqual(r.sessionAttributes.mov, { tipo: 'egreso', monto: 20000, categoria_id: 10, cuenta_id: 2 })
     let p = await s.preguntar('quiero agregar un gasto')
-    for (const [dato, sigue] of [['quince mil', 'categoria'], ['ropa', 'cuenta']]) {
+    for (const [dato, sigue] of [['quince mil', 'categoria'], ['ropa', 'descripcion'], ['camisa azul', 'cuenta']]) {
       p = await s.preguntar(dato, p.sessionAttributes)
       assert.equal(p.response.directives[0].slotToElicit, sigue)
       assert.equal(p.response.directives[0].updatedIntent.name, 'GastoIntent')
     }
     assert.match(voz(await s.preguntar('cuál es mi saldo', p.sessionAttributes)), /saldo total/)
     p = await s.preguntar('nu', p.sessionAttributes)
-    assert.deepEqual(p.sessionAttributes.mov, { tipo: 'egreso', monto: 15000, categoria_id: 11, cuenta_id: 2 })
+    assert.deepEqual(p.sessionAttributes.mov, { tipo: 'egreso', monto: 15000, categoria_id: 11, cuenta_id: 2, descripcion: 'Camisa azul' })
     assert.match(voz(await s.preguntar('ajá pues', p.sessionAttributes)), /¿Lo confirma/)
     assert.deepEqual(s.guardados, [])
   },
