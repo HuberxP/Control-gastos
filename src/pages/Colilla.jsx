@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { getConfigLaboral, getMarcaciones, getTonoIA } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
-import { money, hoyCO } from '../lib/format'
+import { money, hoyCO, ddmmaaaa } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
 import Markdown from '../lib/Markdown'
 import { cap } from '../lib/etiquetas'
@@ -17,7 +17,6 @@ import { ArrowLeft, FileText, PenLine, Plus, X } from 'lucide-react'
 // 3) el código compara con la ley y con las marcaciones,
 // 4) opcionalmente, con consentimiento, la IA explica los resultados con datos anonimizados.
 const DEDUCCIONES = ['salud', 'pension', 'otra_deduccion']
-const ddmmaaaa = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '')
 const claveQ = (q) => `${q.ym}|${q.tipo}`
 const deClave = (k) => { const [ym, tipo] = k.split('|'); return { ym, tipo } }
 const deDdmm = (t) => { const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : '' }

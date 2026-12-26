@@ -10,6 +10,8 @@ export const nombreMes = (ym) => {
   return new Date(y, m - 1, 15).toLocaleDateString('es-CO', { month: 'short', year: '2-digit' })
 }
 
+export const ddmmaaaa = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '')
+
 // Fecha de hoy en Colombia (UTC-5), formato YYYY-MM-DD.
 export const hoyCO = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10)
 
