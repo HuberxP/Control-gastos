@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getMarcaciones, getTurnoAbierto, marcarEntrada, marcarSalida, guardarMarcacion, borrarMarcacion, getConfigLaboral, guardarConfigLaboral } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
-import { money, hoyCO } from '../lib/format'
+import { money, hoyCO, ddmmaaaa } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
+import CampoFecha from '../lib/CampoFecha'
 import CampoHora from '../lib/CampoHora'
 import { cap } from '../lib/etiquetas'
 import { corregirTurno } from '../lib/horario'
@@ -24,7 +25,6 @@ const mesDe = (f) => f.slice(0, 7)
 const nombreMes = (ym) => { const [a, m] = ym.split('-').map(Number); return new Date(Date.UTC(a, m - 1, 15)).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }
 const moverMes = (ym, n) => { const [a, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
 const fechaCorta = (f) => `${DIAS_LARGOS[diaIso(f) - 1]} ${ddmmaaaa(f)}`
-const ddmmaaaa = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '')
 const hora12 = (ts) => new Date(ts).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
 
 export default function Jornada() {
@@ -221,28 +221,6 @@ function PagoDelPeriodo({ ym, tipo, desfase }) {
   )
 }
 
-// Fecha en formato dd/mm/aaaa (texto con máscara, independiente del idioma del navegador).
-function CampoFecha({ valor, onChange, etiqueta, max }) {
-  const [texto, setTexto] = useState(ddmmaaaa(valor))
-  // Solo se sincroniza desde afuera cuando llega una fecha completa distinta (no borra lo que se está escribiendo).
-  useEffect(() => { if (valor && ddmmaaaa(valor) !== texto) setTexto(ddmmaaaa(valor)) }, [valor]) // eslint-disable-line react-hooks/exhaustive-deps
-  const cambiar = (e) => {
-    const d = e.target.value.replace(/\D/g, '').slice(0, 8)
-    const t = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d
-    setTexto(t)
-    if (d.length === 8) {
-      const f = `${d.slice(4)}-${d.slice(2, 4)}-${d.slice(0, 2)}`
-      const ok = !isNaN(new Date(f + 'T12:00:00Z')) && new Date(f + 'T12:00:00Z').toISOString().slice(0, 10) === f
-      onChange(ok && (!max || f <= max) ? f : '')
-    } else onChange('')
-  }
-  return (
-    <label className="campo-fecha">{etiqueta}
-      <input inputMode="numeric" placeholder="dd/mm/aaaa" value={texto} onChange={cambiar} maxLength={10} />
-    </label>
-  )
-}
-
 function FormTurno({ turno, onClose, onSaved }) {
   const hoy = hoyCO()
   const [fecha, setFecha] = useState(turno.entrada ? fechaLocal(turno.entrada) : hoy)
@@ -267,7 +245,7 @@ function FormTurno({ turno, onClose, onSaved }) {
   const guardar = async (e) => {
     e.preventDefault(); setError('')
     try {
-      if (!fecha) throw new Error('Escriba una fecha de entrada válida (dd/mm/aaaa) que no sea futura.')
+      if (!fecha) throw new Error('Elija una fecha de entrada válida (dd/mm/aaaa) que no sea futura.')
       if (!hEntrada) throw new Error('Seleccione la hora de entrada.')
       const entrada = desdeLocal(fecha, hEntrada)
       const salida = hSalida ? desdeLocal(salidaAuto(fechaSalida || fecha, hSalida), hSalida) : null
@@ -290,18 +268,18 @@ function FormTurno({ turno, onClose, onSaved }) {
         <h3>{turno.id ? 'Editar Turno' : 'Agregar Turno Manual'}</h3>
         <fieldset className="bloque-marca entrada">
           <legend>Entrada</legend>
-          <CampoFecha etiqueta="Fecha" valor={fecha} max={hoy} onChange={(f) => { setFecha(f); if (!turno.id && f) setFechaSalida(f) }} />
-          <CampoHora etiqueta="Hora" valor={hEntrada} onChange={(h) => (salidaElegida ? setHEntrada(h) : ajustar(h, hSalida))} />
+          <CampoFecha etiqueta="Fecha de entrada" valor={fecha} max={hoy} onChange={(f) => { setFecha(f); if (!turno.id && f) setFechaSalida(f) }} />
+          <CampoHora sinTitulo etiqueta="Entrada" valor={hEntrada} onChange={(h) => (salidaElegida ? setHEntrada(h) : ajustar(h, hSalida))} />
         </fieldset>
         <fieldset className="bloque-marca salida">
           <legend>Salida</legend>
-          <CampoFecha etiqueta="Fecha" valor={fechaSalida} max={hoy} onChange={setFechaSalida} />
-          <CampoHora etiqueta="Hora" valor={hSalida} onChange={cambiarSalida} opcional />
+          <CampoFecha etiqueta="Fecha de salida" valor={fechaSalida} max={hoy} onChange={setFechaSalida} />
+          <CampoHora sinTitulo etiqueta="Salida" valor={hSalida} onChange={cambiarSalida} opcional="Sin Salida" />
         </fieldset>
+        {!hSalida && <p className="duracion"><Clock size={18} aria-hidden="true" /><span>Sin hora de salida: el turno queda abierto.</span></p>}
         {minutos > 0 && <p className="duracion"><Clock size={18} aria-hidden="true" /><span><b>{horas(minutos)}</b> de turno{salidaReal !== fecha && ', termina al día siguiente'}</span></p>}
         {minutos > 14 * 60 && minutos < 24 * 60 && <AvisoTurno entrada={hEntrada} salida={hSalida} onCorregir={(o) => { setHEntrada(o.entrada); setHSalida(o.salida); setFechaSalida(fecha); setSalidaElegida(true) }} />}
-        <small className="tenue">Si la salida es más temprano que la entrada el mismo día, se registra como turno nocturno que termina al día siguiente. Deje la hora de salida en "--" si el turno sigue abierto.</small>
-        <label>Nota (opcional)<input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder="Ej. Inventario, cambio de turno" /></label>
+        <input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} aria-label="Nota (opcional)" placeholder="Nota (opcional)" />
         {error && <p className="error">{error}</p>}
         <div className="fila-fin">
           {turno.id && <button type="button" className="btn-peligro" onClick={borrar}>Eliminar</button>}
