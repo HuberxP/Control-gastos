@@ -121,7 +121,7 @@
             },
             {
               "name": "descripcion",
-              "type": "TEXTO",
+              "type": "AMAZON.SearchQuery",
               "samples": [
                 "{descripcion}"
               ]
@@ -1562,7 +1562,7 @@
             },
             {
               "name": "descripcion",
-              "type": "TEXTO",
+              "type": "AMAZON.SearchQuery",
               "confirmationRequired": false,
               "elicitationRequired": true,
               "prompts": {
