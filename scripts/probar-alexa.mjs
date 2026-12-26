@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe } from '../src/lib/horario.js'
 import { diceTotal, interpretar, montoNuevo, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
+import { FRASES, SISTEMA, leerInterpretacion, sePuedeEnviar } from '../supabase/functions/alexa/ia.js'
 import { separarRegano } from '../supabase/functions/alexa/regano.js'
 
 const RESUMEN = {
@@ -24,7 +25,7 @@ const MARCACIONES = [marca('2026-11-30', '06:00', '18:00'), marca('2026-12-01', 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
 function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null, cierre = null } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
-  const s = { filas, envios: 0, tonoEnviado: null, guardados: [], verificados: [], borrados: [], cambiados: [], recientes: [
+  const s = { filas, aIA: [], ia: null, envios: 0, tonoEnviado: null, guardados: [], verificados: [], borrados: [], cambiados: [], recientes: [
     { id: 9, fecha: '2026-12-23', tipo: 'egreso', monto: '50000', categoria: 'Comidas', cuenta: 'Nu' },
     { id: 8, fecha: '2026-12-22', tipo: 'ingreso', monto: '900000', categoria: null, cuenta: 'Banco A' },
     { id: 7, fecha: '2026-12-22', tipo: 'egreso', monto: '20000', categoria: 'Ropa', cuenta: 'Nu' }] }
@@ -71,6 +72,7 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
       { fecha: '2026-12-20', tipo: 'transferencia', monto: 100, cuenta: 'Nu', cuenta_destino: 'Banco A' }].filter((m) => !tipo || m.tipo === tipo).slice(0, cuantos) },
     registrar: async (m) => { if (fallaRegistro) throw new Error('simulado'); s.guardados.push(m) },
     resumen: async () => RESUMEN,
+    interpretarIA: async (texto) => { s.aIA.push(texto); return typeof s.ia === 'string' ? s.ia : s.ia && JSON.stringify(s.ia) },
     datosIA: async () => ({ saldo_total: 1 }),
     leer: async (id) => vista(s.filas.find((f) => f.id === id)),
     pendiente: async () => s.filas.map(vista).find((f) => f.estado === 'pendiente') ?? null,
@@ -687,6 +689,68 @@ const casos = {
     const r = await atender({ request: { type: 'IntentRequest', intent: { name: 'SaldoIntent' } }, session: { new: false } }, s.deps)
     assert.equal(r.response.shouldEndSession, false)
     assert.match(voz(r), /¿Desea algo más\?$/)
+  },
+  'IA: solo entra cuando las reglas no entienden, y solo recibe el texto': async () => {
+    const s = simular()
+    for (const t of ['cuánto debo en total', 'cuál es mi saldo', 'nu', 'y en nu', 'gracias', 'cuánto gasté este mes', 'borra el último gasto']) await s.preguntar(t)
+    assert.deepEqual(s.aIA, [])
+    s.ia = { pregunta: 'cuánto gasté en comida este mes', nombre: 'comida' }
+    const r = await s.preguntar('cuánto me he bajado en empanadas')
+    assert.deepEqual(s.aIA, ['cuánto me he bajado en empanadas'])
+    assert.equal(voz(r), 'Le entendí: cuánto gasté en comida este mes. Este mes ha gastado 30000 pesos en Comidas.')
+  },
+  'IA: cada pregunta de su lista la responde la app con una consulta': async () => {
+    const datos = { cuenta: 'nu', periodo: 'este mes', categoría: 'comida', persona: 'Juan', meta: 'viaje', día: 'mañana' }
+    for (const f of FRASES) {
+      const s = simular()
+      s.ia = { pregunta: f.replace(/{(.+?)}/g, (_, k) => datos[k]), nombre: null }
+      assert.ok(leerInterpretacion(JSON.stringify(s.ia)), f)
+      assert.doesNotMatch(voz(await s.preguntar('bla bla bla')), /No le entendí|undefined|NaN/, f)
+      assert.deepEqual([s.guardados, s.borrados, s.cambiados, s.envios], [[], [], [], 0])
+    }
+    assert.ok(FRASES.every((f) => SISTEMA.includes(f)))
+  },
+  'IA: no puede registrar, corregir ni inventar': async () => {
+    for (const ia of [null, 'no es json', '[]', { pregunta: null }, { pregunta: 5 }, { pregunta: 'registra un gasto de 20 mil pesos' }, { pregunta: 'borra el último gasto' }, { pregunta: 'cuánto tengo en {cuenta}' }, { pregunta: 'Tienes 500 mil millones de amigos' }, { pregunta: 'gracias' }]) {
+      const s = simular()
+      s.ia = ia
+      const r = await s.preguntar('bla bla bla')
+      assert.match(voz(r), /^No le entendí/, JSON.stringify(ia))
+      assert.deepEqual([s.guardados, s.borrados, s.cambiados], [[], [], []])
+    }
+    // Un nombre que no existe no se contesta con el total.
+    const s = simular()
+    s.ia = { pregunta: 'cuánto gasté en mascotas este mes', nombre: 'mascotas' }
+    assert.equal(voz(await s.preguntar('cuánto se comió el perro')), 'No encontré mascotas entre sus categorías. ¿Me lo repite?')
+    // Un análisis pedido así también necesita permiso.
+    s.ia = { pregunta: 'hazme un análisis', nombre: null }
+    assert.match(voz(await s.preguntar('échale un ojo a mis cuentos')), /¿Autoriza este envío/)
+    assert.equal(s.envios, 0)
+  },
+  'IA: nunca recibe un PIN, claves ni respuestas a medias': async () => {
+    for (const t of ['1234', 'uno dos tres cuatro', 'es el uno dos tres cuatro', 'mi pin es 99', 'la clave del wifi', 'hola', 'a '.repeat(150)]) assert.equal(sePuedeEnviar(t), false, t)
+    const s = simular({ pin: '0412' })
+    await s.pedir('PinIntent', {}, { pin: '0412' })
+    const p = await s.preguntar('cuál es mi saldo')
+    await s.preguntar('cero cuatro doce', p.sessionAttributes)
+    await s.preguntar('bla bla bla', p.sessionAttributes)
+    for (const paso of ['permiso', 'registrar', 'borrar', 'semana', 'deuda', 'escuchar']) await simular().preguntar('bla bla bla', { paso, direccion: 'debo', mov: {}, texto: '' }).catch(() => {})
+    assert.deepEqual(s.aIA, [])
+  },
+  'IA: lo que interpreta también pide el PIN, una sola consulta': async () => {
+    const s = simular({ pin: '0412' })
+    s.ia = { pregunta: 'cuánto tengo en nu', nombre: 'nu' }
+    s.deps.resumen = async () => ({ ...RESUMEN, cuentas: [{ nombre: 'Nu', saldo: 7 }] })
+    let r = await s.preguntar('cómo anda la morada')
+    assert.match(voz(r), /PIN/)
+    r = await s.pedir('PinIntent', r.sessionAttributes, { pin: '0412' })
+    assert.equal(voz(r), 'Le entendí: cuánto tengo en nu. Nu: 7 pesos.')
+    assert.equal(s.aIA.length, 1)
+    // El nombre suelto de una cuenta tampoco dice el saldo sin PIN.
+    assert.match(voz(await s.preguntar('nu')), /PIN/)
+    // Con el PIN ya dado, no se vuelve a pedir después de un "no encontré".
+    s.ia = { pregunta: 'cuánto le debo a Zoe', nombre: 'Zoe' }
+    assert.deepEqual((await s.preguntar('qué onda con lo de Zoe', { pinOk: true })).sessionAttributes, { pinOk: true })
   },
   'cada intención del modelo tiene respuesta': async () => {
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url)))

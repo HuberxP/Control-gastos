@@ -7,9 +7,11 @@
 //   ALEXA_USER_ID     → amzn1.ask.account.… (cambia si se desactiva y reactiva la skill)
 //   DEEPSEEK_API_KEY  → clave de DeepSeek (también acepta DEEPSEEK_KEY, la del bot)
 //   DEEPSEEK_MODEL    → opcional
+//   ALEXA_IA_PREGUNTAS → opcional; "no" apaga la IA que interpreta preguntas
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir, MESES } from './logica.js'
+import { SISTEMA } from './ia.js'
 import { ANALISIS_COLOQUIAL } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -80,7 +82,36 @@ async function consultarDeepSeek(id: number, datos: unknown, tono: string) {
   }
 }
 
+// Solo se envía el texto de la pregunta. Si DeepSeek tarda o falla, Alexa responde "no le entendí".
+async function interpretarIA(texto: string) {
+  if (env('ALEXA_IA_PREGUNTAS') === 'no') return null
+  try {
+    const r = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY')}` },
+      body: JSON.stringify({
+        model: env('DEEPSEEK_MODEL') || 'deepseek-flash',
+        thinking: { type: 'disabled' },
+        temperature: 0,
+        max_tokens: 80,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: SISTEMA }, { role: 'user', content: texto }],
+      }),
+      signal: AbortSignal.timeout(3500),
+    })
+    if (!r.ok) throw new Error(`DeepSeek respondió ${r.status}`)
+    const j = await r.json()
+    // Solo el consumo: la pregunta no queda en los registros.
+    console.log('alexa/interpretar tokens', j.usage?.prompt_tokens, j.usage?.completion_tokens)
+    return j.choices?.[0]?.message?.content ?? null
+  } catch (e) {
+    console.warn('alexa/interpretar', (e as Error).message)
+    return null
+  }
+}
+
 const deps = {
+  interpretarIA,
   ahora: () => Date.now(),
   esperar: (ms: number) => new Promise((r) => setTimeout(r, ms)),
   resumen: async () => ok(await db.rpc('resumen')),

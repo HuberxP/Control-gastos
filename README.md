@@ -71,7 +71,8 @@ npx netlify dev              # frontend + función del asesor
 
 - **Permiso:** cada análisis nuevo pregunta «¿Autoriza este envío?». Solo un «sí» envía datos, y lo enviado queda en `analisis_ia.datos_enviados`.
 - **Acceso:** exige la firma de Amazon, una solicitud reciente, el Skill ID y el usuario de Amazon del propietario. Sin los secretos configurados rechaza todo.
-- **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos, horario). No envía nada a ninguna IA.
+- **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos, horario), sin IA.
+- **Preguntas que las reglas no entienden:** solo entonces `ia.js` envía a DeepSeek el texto de la pregunta (sin saldos, movimientos ni listas de nombres) para saber a cuál pregunta conocida se parece. La respuesta vuelve a pasar por las reglas y las cifras salen de la base; no puede registrar, corregir ni borrar. No envía frases con PIN o claves. Alexa dice qué entendió. Se apaga con el secreto `ALEXA_IA_PREGUNTAS = no`.
 - **Deudas:** si nombra a la persona («¿cuánto le debo a Juan?») responde directo; con «¿cuánto debo?» o «¿cuánto me deben?» pregunta si quiere el total o una sola persona y dice los nombres. Esos nombres se le pasan a Alexa durante la conversación (`Dialog.UpdateDynamicEntities`) para que los reconozca.
 - **Saldo de una cuenta:** «¿cuánta plata tengo en Nequi?», «el saldo de Nu». Llega por `SaldoCuentaIntent`; si no reconoce la cuenta, lo dice y lee todas.
 - **Últimos movimientos:** «los últimos tres movimientos», «mis últimos gastos», «los movimientos de ayer». Dice fecha, monto, categoría y cuenta; 5 si no se pide otra cantidad y máximo 10.
