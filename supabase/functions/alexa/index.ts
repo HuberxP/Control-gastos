@@ -229,6 +229,8 @@ Deno.serve(async (req) => {
     return Response.json(decir('Esta cuenta de Amazon no está autorizada para consultar ESX.'))
   }
 
+  // Para diagnosticar fallas de voz: qué clase de solicitud llegó, nunca lo que se dijo.
+  console.log('alexa/solicitud', cuerpo.request?.type, cuerpo.request?.intent?.name ?? '', cuerpo.request?.locale, cuerpo.session?.new ? 'nueva' : 'abierta', cuerpo.session?.attributes?.paso ?? '')
   try {
     return Response.json(await atender(cuerpo, deps, inicio))
   } catch (e) {

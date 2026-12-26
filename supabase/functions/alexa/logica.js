@@ -42,6 +42,7 @@ const TEXTOS = {
   formal: {
     saludo: 'Hola, soy Kaede. ¿Qué desea?',
     queDesea: '¿Qué desea?',
+    diga: 'Lo escucho. Diga la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quiere el total o lo de una sola persona? ${dir === 'debo' ? 'Le debe a' : 'Le deben'} ${nombres}.`,
     cualSemana: '¿De esta semana, de la pasada o de la próxima?',
     ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar, corregir o borrar un gasto o un ingreso, decirle cómo cerró la quincena o hacer un análisis. ¿Qué desea?',
@@ -94,6 +95,7 @@ const TEXTOS = {
   cercano: {
     saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
     queDesea: '¿Qué hacemos?',
+    diga: 'Te escucho. Dime la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quieres saber el total o lo de una sola persona? ${dir === 'debo' ? 'Le debes a' : 'Te deben'} ${nombres}.`,
     cualSemana: '¿La de esta semana, la pasada o la próxima?',
     ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto, corrijo o borro un gasto o un ingreso, te digo cómo cerró la quincena o te hago un análisis. ¿Qué hacemos?',
@@ -598,7 +600,8 @@ async function conversar(cuerpo, deps, inicio) {
       if (atributos.paso === 'dato') return seguirMovimiento(atributos, undefined, deps, t)
       if (atributos.paso === 'analisis') return pedirAnalisis('', false, deps, inicio, hoy, t)
       if (atributos.paso === 'periodo') return preguntarPeriodo(t)
-      return respuesta(t.queDesea, { seguir: true })
+      // Un "sí" suelto, o una pregunta que Alexa oyó como "sí": que no suene a que volvió a empezar.
+      return respuesta(t.diga, { seguir: true })
     }
     case 'AMAZON.NoIntent':
       if (atributos.paso === 'dato' && atributos.slot === 'descripcion') return seguirMovimiento(atributos, 'ninguna', deps, t)
