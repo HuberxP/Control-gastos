@@ -49,6 +49,7 @@ const TEXTOS = {
     saldo: (total) => `Su saldo total es ${total}.`,
     fijos: (fijos, libre) => ` Tiene ${fijos} en gastos fijos pendientes, así que le quedan disponibles ${libre}.`,
     sinCuentas: 'No tiene cuentas activas.',
+    sinCuenta: 'No reconocí esa cuenta. Estas son las que tiene.',
     limite: 'Ya se alcanzó el máximo de análisis por hoy. Puede pedirme su último análisis.',
     sinAnalisis: 'Todavía no tiene análisis guardados. Pídame un análisis nuevo.',
     preparando: 'DeepSeek todavía está preparando el análisis. ¿Quiere que revise si ya está listo?',
@@ -95,6 +96,7 @@ const TEXTOS = {
     saldo: (total) => `Mira, en total tienes ${total}.`,
     fijos: (fijos, libre) => ` Pero ojo, te faltan por pagar ${fijos} en gastos fijos, así que libres te quedan ${libre}.`,
     sinCuentas: 'Todavía no tienes cuentas activas.',
+    sinCuenta: 'Uy, no reconocí esa cuenta. Estas son las que tienes.',
     limite: 'Por hoy ya hicimos el máximo de análisis. Si quieres, te leo el último.',
     sinAnalisis: 'Todavía no tienes análisis guardados. Pídeme uno nuevo y lo hacemos.',
     preparando: 'Dame un momentico, que DeepSeek todavía está armando el análisis. ¿Miro si ya está listo?',
@@ -253,10 +255,10 @@ async function esperarAnalisis(id, inicio, deps, hoy, t) {
 const MAX_MONTO = 1_000_000_000
 
 // Busca lo dictado entre las opciones reales de la app. Si hay duda entre varias, devuelve null y se pregunta.
+const reconocido = (slot) => slot?.resolutions?.resolutionsPerAuthority?.find((r) => r.status?.code === 'ER_SUCCESS_MATCH')?.values?.[0]?.value?.name
 export function buscar(slot, opciones) {
-  const reconocido = slot?.resolutions?.resolutionsPerAuthority?.find((r) => r.status?.code === 'ER_SUCCESS_MATCH')?.values?.[0]?.value?.name
   const lista = opciones.map((o) => ({ o, p: palabras(o.nombre) })).filter(({ p }) => p.length)
-  for (const dicho of [slot?.value, reconocido].map(palabras).filter((p) => p.length)) {
+  for (const dicho of [slot?.value, reconocido(slot)].map(palabras).filter((p) => p.length)) {
     const exacta = lista.filter(({ p }) => p.join(' ') === dicho.join(' '))
     if (exacta.length === 1) return exacta[0].o
     const parecidas = lista.filter(({ p }) => p.every((x) => dicho.includes(x)) || dicho.every((x) => p.includes(x)))
@@ -392,6 +394,9 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
   if (q?.tema === 'analisis' || q?.tema === 'ultimo_analisis')
     return como(q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent')
+  // "¿Y en Nu?", solo "Nequi", o "¿cuánto tengo ahorrado en Nu?": el saldo de esa cuenta.
+  if (q && (!q.tema || (q.tema === 'metas' && !mencionadas(texto, await deps.metas()).length)) && mencionadas(texto, (await deps.catalogos()).cuentas).length)
+    return contestar(await responder({ tema: 'saldo' }, texto, deps, t, pesos))
   const dicho = q?.tema && (await responder(q, texto, deps, t, pesos))
   if (dicho) return contestar(dicho)
   if (atributos.paso === 'permiso') return preguntarPermiso(t)
@@ -430,6 +435,7 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const libre = (value) => ({ name: 'PreguntaIntent', slots: { texto: { name: 'texto', value } } })
   const { name, slots: dichos } = request.intent
   const intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
+    : name === 'SaldoCuentaIntent' ? libre(dichos?.cuenta?.value ? `cuánto tengo en ${reconocido(dichos.cuenta) ?? dichos.cuenta.value}` : 'saldo por cuentas')
     : VERBOS[name] ? libre(`${VERBOS[name]} ${dichos?.texto?.value ?? 'el último movimiento'}`) : request.intent
   if (pinOk) return seguir(intent, atributos, true)
 
