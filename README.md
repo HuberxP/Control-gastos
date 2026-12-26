@@ -69,14 +69,16 @@ npx netlify dev              # frontend + función del asesor
 
 `supabase/functions/alexa/` responde por voz el saldo, el saldo por cuenta y un análisis de DeepSeek.
 
+- **Análisis:** si hay uno guardado, pregunta si quiere ese o uno nuevo. Para uno nuevo pregunta el periodo: último mes (30 días), últimos 3 meses o últimos 6. También se puede decir de una vez: «un análisis de los últimos seis meses».
 - **Permiso:** cada análisis nuevo pregunta «¿Autoriza este envío?». Solo un «sí» envía datos, y lo enviado queda en `analisis_ia.datos_enviados`.
 - **Acceso:** exige la firma de Amazon, una solicitud reciente, el Skill ID y el usuario de Amazon del propietario. Sin los secretos configurados rechaza todo.
-- **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos, horario). No envía nada a ninguna IA.
+- **Preguntas libres:** `PreguntaIntent` recibe la frase completa y `preguntas.js` la entiende por palabras clave (deudas, saldos, ingresos, gastos, metas, topes, fijos, últimos movimientos, horario), sin IA.
+- **Preguntas que las reglas no entienden:** solo entonces `ia.js` envía a DeepSeek el texto de la pregunta (sin saldos, movimientos ni listas de nombres) para saber a cuál pregunta conocida se parece. La respuesta vuelve a pasar por las reglas y las cifras salen de la base; no puede registrar, corregir ni borrar. No envía frases con PIN o claves. Alexa dice qué entendió. Se apaga con el secreto `ALEXA_IA_PREGUNTAS = no`.
 - **Deudas:** si nombra a la persona («¿cuánto le debo a Juan?») responde directo; con «¿cuánto debo?» o «¿cuánto me deben?» pregunta si quiere el total o una sola persona y dice los nombres. Esos nombres se le pasan a Alexa durante la conversación (`Dialog.UpdateDynamicEntities`) para que los reconozca.
 - **Saldo de una cuenta:** «¿cuánta plata tengo en Nequi?», «el saldo de Nu». Llega por `SaldoCuentaIntent`; si no reconoce la cuenta, lo dice y lee todas.
 - **Últimos movimientos:** «los últimos tres movimientos», «mis últimos gastos», «los movimientos de ayer». Dice fecha, monto, categoría y cuenta; 5 si no se pide otra cantidad y máximo 10.
 - **Análisis guardado:** queda en `analisis_ia`, venga de Alexa o de la app. Alexa lo relee con «mi último análisis» y la app lo muestra en Asesor IA, sin enviar datos otra vez. En tono cercano termina con un regaño (`regano.js`).
-- **Registrar:** «registra un gasto de 20 mil pesos en comidas con Nequi». Pregunta lo que falte, repite el movimiento y solo lo guarda (con fecha de hoy y `origen = 'alexa'`) si se confirma. Sin PIN configurado, cualquiera que use el Echo podría registrar.
+- **Registrar:** «registra un gasto de 20 mil pesos en comidas con Nequi». Pregunta lo que falte y, en los gastos, una descripción opcional después de la categoría; repite el movimiento y solo lo guarda (con fecha de hoy y `origen = 'alexa'`) si se confirma. Sin PIN configurado, cualquiera que use el Echo podría registrar.
 - **Ahorro:** «¿cuánto puedo ahorrar?», «¿cuánto puedo gastar en comidas?», «¿cuánto me queda libre?». Lee `plan_dinero()`, igual que la app; solo recomienda. Si esa función no está en la base, lo dice y «libre» usa el cálculo anterior.
 - **Conversación:** el nombre de invocación es «kaede». Saluda corto; enumera las consultas solo con «no recuerdo» o «ayuda». Si se pide el horario sin decir la semana, pregunta cuál. «No», «ya» o «gracias» cierran.
 - **Corregir:** «borra el último gasto», «borra el gasto de 20 mil», «corrige el último gasto a 15 mil». Lee el movimiento completo y solo cambia si se confirma con un sí. Un movimiento a la vez; no toca deudas ni transferencias.

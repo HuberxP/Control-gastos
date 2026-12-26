@@ -3,7 +3,7 @@
 //
 // deps = {
 //   resumen(): saldos y totales del mes (función SQL resumen())
-//   datosIA(): totales anonimizados que se enviarían a DeepSeek
+//   datosIA(meses): totales anonimizados que se enviarían a DeepSeek
 //   pendiente(), ultimo(), leer(id), enviadosHoy(): consultas a la tabla analisis_ia
 //   tono(): 'formal' o 'cercano' (Ajustes → Perfil IA)
 //   catalogos(): { cuentas, categorias } activas
@@ -16,22 +16,26 @@
 //   recientes(tipo): últimos gastos e ingresos registrados, del más nuevo al más viejo (sin deudas ni transferencias)
 //   borrar(mov), cambiarMonto(mov, monto): devuelven false si el movimiento ya no existe o cambió
 //   cierre(atras): resultado de cierre_quincena(), o null si esa función no existe todavía
-//   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id } con fecha de hoy
+//   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id, descripcion } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
+//   interpretarIA(texto): el JSON con que DeepSeek identifica la pregunta, o null si falla o está apagado
 //   esperar(ms), ahora()
 // }
 
-import { conDeuda, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, montoNuevo, numero, palabras, pinDictado, responder, semanaDicha } from './preguntas.js'
+import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, mesesDichos, montoNuevo, numero, palabras, pinDictado, quiereGuardado, quiereNuevo, responder, semanaDicha } from './preguntas.js'
+import { leerInterpretacion, sePuedeEnviar } from './ia.js'
 import { separarRegano } from './regano.js'
 
+// Periodos que se pueden analizar: 1 son los últimos 30 días; 3 y 6 cuentan el mes en curso.
 export const MESES = 3
+export const nombrePeriodo = (meses) => (meses === 1 ? 'el último mes' : `los últimos ${meses} meses`)
 export const MAX_ENVIOS_DIA = 10
 // Alexa corta a los ~8 s contados desde la solicitud; dejamos margen para la red.
 const LIMITE_MS = 5500
 const PAUSA_MS = 400
 
-const DATOS_ENVIADOS = (tus) =>
-  `${tus} totales de los últimos ${MESES} meses por categoría, ${tus.replace(/s$/, '')} saldo, topes, metas y deudas, sin nombres de personas ni descripciones`
+const DATOS_ENVIADOS = (tus, meses) =>
+  `${tus} totales ${meses === 1 ? 'del último mes' : `de ${nombrePeriodo(meses)}`} por categoría, ${tus.replace(/s$/, '')} saldo, topes, metas y deudas, sin nombres de personas ni descripciones`
 
 // Lo que dice Alexa en cada tono. El permiso informa exactamente lo mismo en los dos.
 const TEXTOS = {
@@ -44,7 +48,10 @@ const TEXTOS = {
     algoMas: '¿Desea algo más?',
     sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
     te: 'le', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa', trabajas: 'trabaja', trabajaste: 'trabajó', descansaste: 'descansó', Puedes: 'Puede',
-    permiso: `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus')}. ¿Autoriza este envío?`,
+    permiso: (meses) => `Para el análisis enviaré a DeepSeek ${DATOS_ENVIADOS('sus', meses)}. ¿Autoriza este envío?`,
+    cualAnalisis: (fecha) => `Tiene un análisis guardado ${fecha}. ¿Quiere ese o uno nuevo?`,
+    cualPeriodo: '¿Del último mes, de los últimos tres meses o de los últimos seis?',
+    pedirDescripcion: '¿Qué descripción le pongo? Si no quiere, diga ninguna.',
     repetirPermiso: '¿Autoriza el envío a DeepSeek? Diga sí o no.',
     saldo: (total) => `Su saldo total es ${total}.`,
     fijos: (fijos, libre) => ` Tiene ${fijos} en gastos fijos pendientes, así que le quedan disponibles ${libre}.`,
@@ -60,6 +67,8 @@ const TEXTOS = {
     listo: 'De acuerdo. Hasta luego.',
     adios: 'Hasta luego.',
     noEntendi: 'No le entendí. ¿Me lo repite?',
+    entendi: (pregunta) => `Le entendí: ${pregunta}.`,
+    sinNombre: (nombre, donde) => `No encontré ${nombre} entre sus ${donde}. ¿Me lo repite?`,
     pedirMonto: (que) => `¿De cuánto es el ${que}?`,
     pedirCategoria: '¿En qué categoría?',
     pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió?' : '¿A qué cuenta entró?'),
@@ -91,7 +100,10 @@ const TEXTOS = {
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
     te: 'te', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas', trabajas: 'trabajas', trabajaste: 'trabajaste', descansaste: 'descansaste', Puedes: 'Puedes',
-    permiso: `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus')}. ¿Me autorizas a enviarlos?`,
+    permiso: (meses) => `Listo. Para el análisis le mando a DeepSeek ${DATOS_ENVIADOS('tus', meses)}. ¿Me autorizas a enviarlos?`,
+    cualAnalisis: (fecha) => `Tengo un análisis guardado ${fecha}. ¿Te leo ese o hago uno nuevo?`,
+    cualPeriodo: '¿Del último mes, de los últimos tres meses o de los últimos seis?',
+    pedirDescripcion: '¿Qué descripción le pongo? Si no quieres, dime ninguna.',
     repetirPermiso: '¿Me autorizas a enviar los datos a DeepSeek? Dime sí o no.',
     saldo: (total) => `Mira, en total tienes ${total}.`,
     fijos: (fijos, libre) => ` Pero ojo, te faltan por pagar ${fijos} en gastos fijos, así que libres te quedan ${libre}.`,
@@ -107,6 +119,8 @@ const TEXTOS = {
     listo: 'Listo, hablamos.',
     adios: 'Listo, hablamos. ¡Que te vaya bien!',
     noEntendi: 'Uy, no te entendí. ¿Me lo repites?',
+    entendi: (pregunta) => `Te entendí: ${pregunta}.`,
+    sinNombre: (nombre, donde) => `Uy, no encontré ${nombre} entre tus ${donde}. ¿Me lo repites?`,
     pedirMonto: (que) => `Dale. ¿De cuánto fue el ${que}?`,
     pedirCategoria: '¿Y en qué categoría lo pongo?',
     pedirCuenta: (que) => (que === 'gasto' ? '¿De qué cuenta salió la plata?' : '¿A qué cuenta entró la plata?'),
@@ -158,12 +172,12 @@ export function paraVoz(texto, max = 1300) {
 
 // Mismos datos que muestra el Asesor IA de la app, pero sin el nombre de las metas ni el perfil
 // (el perfil solo existe en el navegador y por voz no hay vista previa).
-export function anonimizar({ resumen, movimientos, categorias, deudas, metas }) {
+export function anonimizar({ resumen, movimientos, categorias, deudas, metas, periodo = MESES }) {
   const nombres = Object.fromEntries(categorias.map((c) => [c.id, c.nombre]))
   const meses = {}
   for (const m of movimientos) {
     if (m.deuda_id != null || m.tipo === 'transferencia') continue
-    const mes = (meses[m.fecha.slice(0, 7)] ??= { ingresos: 0, egresos: 0, por_categoria: {} })
+    const mes = (meses[periodo === 1 ? 'ultimos_30_dias' : m.fecha.slice(0, 7)] ??= { ingresos: 0, egresos: 0, por_categoria: {} })
     const monto = Number(m.monto)
     if (m.tipo === 'ingreso') mes.ingresos += monto
     if (m.tipo === 'egreso') {
@@ -175,6 +189,7 @@ export function anonimizar({ resumen, movimientos, categorias, deudas, metas }) 
   return {
     moneda: 'COP',
     fecha_hoy: resumen.hoy,
+    periodo: periodo === 1 ? 'los últimos 30 días' : nombrePeriodo(periodo),
     meses,
     saldo_total: resumen.saldo_total,
     gasto_diario_promedio_30d: resumen.gasto_diario,
@@ -212,8 +227,26 @@ const respuesta = (texto, { seguir = false, repetir = texto, atributos = {} } = 
 
 export const decir = (texto) => respuesta(texto)
 
-const preguntarPermiso = (t) =>
-  respuesta(t.permiso, { seguir: true, repetir: t.repetirPermiso, atributos: { paso: 'permiso' } })
+const preguntarPermiso = (t, meses = MESES) =>
+  respuesta(t.permiso(meses), { seguir: true, repetir: t.repetirPermiso, atributos: { paso: 'permiso', meses } })
+
+const preguntarPeriodo = (t) => respuesta(t.cualPeriodo, { seguir: true, atributos: { paso: 'periodo' } })
+const preguntarAnalisis = (t, a, hoy) => {
+  const fecha = fechaBogota(a.creado)
+  return respuesta(t.cualAnalisis(fecha === hoy ? 'de hoy' : `del ${fechaVoz(fecha)}`), { seguir: true, atributos: { paso: 'analisis' } })
+}
+
+// "Hazme un análisis": ofrece el guardado antes de gastar en otro. Uno nuevo necesita el periodo y el permiso.
+async function pedirAnalisis(texto, nuevo, deps, inicio, hoy, t) {
+  // Si ya hay uno en camino (ya autorizado), no se pide permiso ni se envía otra vez.
+  const enCurso = await deps.pendiente()
+  if (enCurso) return esperarAnalisis(enCurso.id, inicio, deps, hoy, t)
+  const meses = mesesDichos(texto)
+  const guardado = nuevo || meses ? null : await deps.ultimo()
+  if (guardado) return preguntarAnalisis(t, guardado, hoy)
+  if ((await deps.enviadosHoy()) >= MAX_ENVIOS_DIA) return respuesta(t.limite)
+  return meses ? preguntarPermiso(t, meses) : preguntarPeriodo(t)
+}
 
 const preguntarSemana = (t, dato) =>
   respuesta(t.cualSemana, { seguir: true, atributos: { paso: 'semana', dato } })
@@ -226,11 +259,10 @@ function preguntarPersona(t, direccion, nombres) {
   return r
 }
 
+const fechaBogota = (f) => new Date(f).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
 function leerAnalisis(a, hoy) {
-  const fecha = new Date(a.creado).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
-  const [, mes, dia] = fecha.split('-').map(Number)
-  const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-  const cuando = fecha === hoy ? 'Análisis de hoy.' : `Análisis del ${dia} de ${MES[mes - 1]}.`
+  const fecha = fechaBogota(a.creado)
+  const cuando = fecha === hoy ? 'Análisis de hoy.' : `Análisis del ${fechaVoz(fecha)}.`
   // Los análisis hechos en la app son más largos: se acorta el análisis, nunca el regaño del final.
   return respuesta([cuando, ...separarRegano(a.resumen).map((x) => paraVoz(x))].filter(Boolean).join(' '))
 }
@@ -273,7 +305,7 @@ const SIN_CATEGORIA = /^(sin|ninguna|no tiene)\b/i
 // También se guarda en la sesión, por si la respuesta llega como texto libre (PreguntaIntent).
 const pedirDato = (tipo, slot, texto, dichos) => {
   const r = respuesta(texto, { seguir: true, atributos: { paso: 'dato', tipo, slot, dichos } })
-  const slots = Object.fromEntries(['monto', 'categoria', 'cuenta'].map((name) => [name, { name, confirmationStatus: 'NONE', ...(dichos[name] ? { value: dichos[name] } : {}) }]))
+  const slots = Object.fromEntries(['monto', 'categoria', 'cuenta', ...(tipo === 'egreso' ? ['descripcion'] : [])].map((name) => [name, { name, confirmationStatus: 'NONE', ...(dichos[name] ? { value: dichos[name] } : {}) }]))
   r.response.directives = [{ type: 'Dialog.ElicitSlot', slotToElicit: slot, updatedIntent: { name: tipo === 'egreso' ? 'GastoIntent' : 'IngresoIntent', confirmationStatus: 'NONE', slots } }]
   return r
 }
@@ -281,8 +313,8 @@ const pedirDato = (tipo, slot, texto, dichos) => {
 async function prepararMovimiento(tipo, slots = {}, deps, t) {
   const que = tipo === 'egreso' ? 'gasto' : 'ingreso'
   const monto = Number(slots.monto?.value)
-  if (!montoValido(monto)) return pedirDato(tipo, 'monto', t.pedirMonto(que), { categoria: slots.categoria?.value, cuenta: slots.cuenta?.value })
-  const dichos = { monto: String(monto) }
+  if (!montoValido(monto)) return pedirDato(tipo, 'monto', t.pedirMonto(que), { categoria: slots.categoria?.value, cuenta: slots.cuenta?.value, descripcion: slots.descripcion?.value })
+  const dichos = { monto: String(monto), descripcion: slots.descripcion?.value }
 
   const catalogos = await deps.catalogos()
   if (!catalogos.cuentas.length) return respuesta(t.sinCuentas)
@@ -294,11 +326,15 @@ async function prepararMovimiento(tipo, slots = {}, deps, t) {
   if (!sinCategoria && !categoria) return pedirDato(tipo, 'categoria', dicha ? t.noEncontrada(categorias.map((c) => c.nombre).join(', ')) : t.pedirCategoria, { ...dichos, cuenta: slots.cuenta?.value })
   dichos.categoria = categoria?.nombre ?? 'sin categoría'
 
+  // Solo los gastos: la descripción es opcional, pero siempre se pregunta.
+  if (tipo === 'egreso' && !slots.descripcion?.value) return pedirDato(tipo, 'descripcion', t.pedirDescripcion, { ...dichos, cuenta: slots.cuenta?.value })
+  const descripcion = tipo === 'egreso' ? descripcionDicha(slots.descripcion.value) : ''
+
   const cuenta = catalogos.cuentas.length === 1 && !slots.cuenta?.value ? catalogos.cuentas[0] : buscar(slots.cuenta, catalogos.cuentas)
   if (!cuenta) return pedirDato(tipo, 'cuenta', slots.cuenta?.value ? t.noEncontrada(catalogos.cuentas.map((c) => c.nombre).join(', ')) : t.pedirCuenta(que), dichos)
 
-  const texto = `un ${que} de ${pesos(monto)}, ${categoria ? `categoría ${categoria.nombre}` : 'sin categoría'}, ${tipo === 'egreso' ? 'desde' : 'en'} ${cuenta.nombre}`
-  return confirmarMovimiento(t, { paso: 'registrar', texto, mov: { tipo, monto, categoria_id: categoria?.id ?? null, cuenta_id: cuenta.id } })
+  const texto = `un ${que} de ${pesos(monto)}, ${categoria ? `categoría ${categoria.nombre}` : 'sin categoría'}, ${tipo === 'egreso' ? 'desde' : 'en'} ${cuenta.nombre}${descripcion ? `, descripción: ${descripcion}` : ''}`
+  return confirmarMovimiento(t, { paso: 'registrar', texto, mov: { tipo, monto, categoria_id: categoria?.id ?? null, cuenta_id: cuenta.id, ...(descripcion && { descripcion }) } })
 }
 
 // Pasos que esperan un sí o un no claros antes de tocar los movimientos.
@@ -341,6 +377,10 @@ async function corregir({ paso, mov, texto, monto }, deps, t, contestar) {
   }
 }
 
+// Retoma el gasto o ingreso a medio dictar con el dato que se acaba de decir (sin `valor`, vuelve a preguntar).
+const seguirMovimiento = ({ tipo, slot, dichos }, valor, deps, t) =>
+  prepararMovimiento(tipo, { ...Object.fromEntries(Object.entries(dichos).map(([k, value]) => [k, { value }])), [slot]: { value: valor } }, deps, t)
+
 async function registrar({ mov, texto }, deps, t, contestar) {
   try {
     await deps.registrar(mov)
@@ -365,7 +405,10 @@ async function movimientoLibre(tipo, texto, deps, t) {
 async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   const texto = cuerpo.request.intent.slots?.texto?.value ?? ''
   const q = interpretar(texto)
+  const hoy = fechaBogota(deps.ahora())
   const como = (name) => conversar({ ...cuerpo, request: { ...cuerpo.request, intent: { name } } }, deps, inicio)
+  // La descripción es texto libre: aunque parezca una pregunta o un "no", es la respuesta.
+  if (atributos.paso === 'dato' && atributos.slot === 'descripcion') return seguirMovimiento(atributos, texto, deps, t)
   // "No", "ya" o "gracias" cierran, y "no recuerdo" enumera las consultas, aunque Alexa los entregue como texto libre.
   if (q?.tema === 'cerrar') return como('AMAZON.NoIntent')
   // Con un movimiento por confirmar solo sirve un sí o un no claros.
@@ -374,10 +417,16 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   if (q?.tema === 'corregir') return prepararCorreccion(q, texto, deps, t)
   if (atributos.paso === 'dato') {
     const valor = atributos.slot === 'monto' ? numero(texto) : texto
-    const r = await prepararMovimiento(atributos.tipo, { ...Object.fromEntries(Object.entries(atributos.dichos).map(([k, value]) => [k, { value }])), [atributos.slot]: { value: valor } }, deps, t)
+    const r = await seguirMovimiento(atributos, valor, deps, t)
     if (r.sessionAttributes.slot !== atributos.slot || !q?.tema) return r
   }
   if (q?.tema === 'ayuda') return como('AMAZON.HelpIntent')
+  // Respuestas a "¿ese o uno nuevo?" y "¿de qué periodo?"
+  if (['analisis', 'periodo'].includes(atributos.paso) && (!q?.tema || ['analisis', 'ultimo_analisis'].includes(q.tema))) {
+    if (mesesDichos(texto) || quiereNuevo(texto)) return pedirAnalisis(texto, true, deps, inicio, hoy, t)
+    if (quiereGuardado(texto)) return como('UltimoAnalisisIntent')
+    return atributos.paso === 'periodo' ? preguntarPeriodo(t) : pedirAnalisis('', false, deps, inicio, hoy, t)
+  }
   if (atributos.paso === 'semana' && (!q?.tema || (q.tema === 'horario' && !q.dato))) {
     const semana = semanaDicha(texto, deps.hoy())
     if (semana) return contestar(await responder({ tema: 'horario', dato: atributos.dato }, semana, deps, t, pesos))
@@ -392,14 +441,14 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   if (nombres) return preguntarPersona(t, q.direccion, nombres)
   if (q?.tema === 'horario' && faltaSemana(q, texto, deps.hoy())) return preguntarSemana(t, q.dato)
   if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
-  if (q?.tema === 'analisis' || q?.tema === 'ultimo_analisis')
-    return como(q.tema === 'analisis' ? 'AnalisisIntent' : 'UltimoAnalisisIntent')
+  if (q?.tema === 'analisis') return pedirAnalisis(texto, quiereNuevo(texto), deps, inicio, hoy, t)
+  if (q?.tema === 'ultimo_analisis') return como('UltimoAnalisisIntent')
   // "¿Y en Nu?", solo "Nequi", o "¿cuánto tengo ahorrado en Nu?": el saldo de esa cuenta.
   if (q && (!q.tema || (q.tema === 'metas' && !mencionadas(texto, await deps.metas()).length)) && mencionadas(texto, (await deps.catalogos()).cuentas).length)
     return contestar(await responder({ tema: 'saldo' }, texto, deps, t, pesos))
   const dicho = q?.tema && (await responder(q, texto, deps, t, pesos))
   if (dicho) return contestar(dicho)
-  if (atributos.paso === 'permiso') return preguntarPermiso(t)
+  if (atributos.paso === 'permiso') return preguntarPermiso(t, atributos.meses)
   return respuesta(t.noEntendi, { seguir: true })
 }
 
@@ -422,6 +471,34 @@ const pedirPin = (texto, pedido) => {
 // Alexa separa el verbo del resto de la frase: aquí se vuelve a unir y sigue como pregunta libre.
 const VERBOS = { BorrarIntent: 'borra', CorregirIntent: 'corrige' }
 
+// Dónde buscar el nombre que se dijo, según la pregunta.
+async function nombresDe(q, deps) {
+  if (q.tema === 'deudas') return ['personas', await deps.terceros()]
+  if (q.tema === 'metas') return ['metas', await deps.metas()]
+  if (['saldo', 'cuentas'].includes(q.tema)) return ['cuentas', (await deps.catalogos()).cuentas]
+  if (['totales', 'topes', 'cierre'].includes(q.tema)) return ['categorías', (await deps.catalogos()).categorias.filter((c) => c.tipo === (q.tipo ?? 'egreso'))]
+  return null
+}
+
+// Lo que las reglas no entienden se le pregunta a la IA, antes de decidir si hace falta el PIN.
+// Devuelve la misma intención, la pregunta ya identificada, o una respuesta si nombró algo que no existe.
+async function aclarar(intent, libre, deps) {
+  const texto = textoDe(intent)
+  if (intent.name !== 'PreguntaIntent' || interpretar(texto)?.tema !== null) return { intent }
+  // "¿Y en Nu?" o solo "Nequi": el saldo de esa cuenta.
+  const cuentas = mencionadas(texto, (await deps.catalogos()).cuentas)
+  if (cuentas.length) return { intent: libre(`cuánto tengo en ${cuentas.map((c) => c.nombre).join(' y ')}`) }
+  const leido = sePuedeEnviar(texto) ? leerInterpretacion(await deps.interpretarIA(texto)) : null
+  if (!leido) return { intent }
+  const { pregunta, nombre } = leido
+  const buscados = nombre && (await nombresDe(interpretar(pregunta), deps))
+  // Sin esto, "¿cuánto me bajé en X?" contestaría el total como si fuera lo de X.
+  if (buscados && !mencionadas(pregunta, buscados[1]).length) return { respuesta: respuesta(textos(await deps.tono()).sinNombre(nombre, buscados[0]), { seguir: true }) }
+  const nueva = libre(pregunta)
+  nueva.slots.entendido = { name: 'entendido', value: pregunta }
+  return { intent: nueva }
+}
+
 // Pide el PIN una vez por conversación y después atiende lo que se había preguntado.
 export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const { request, session } = cuerpo
@@ -434,9 +511,14 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   // Fuera del paso del PIN, cuatro cifras sueltas son una respuesta cualquiera (por ejemplo, el monto de un gasto).
   const libre = (value) => ({ name: 'PreguntaIntent', slots: { texto: { name: 'texto', value } } })
   const { name, slots: dichos } = request.intent
-  const intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
+  let intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
     : name === 'SaldoCuentaIntent' ? libre(dichos?.cuenta?.value ? `cuánto tengo en ${reconocido(dichos.cuenta) ?? dichos.cuenta.value}` : 'saldo por cuentas')
     : VERBOS[name] ? libre(`${VERBOS[name]} ${dichos?.texto?.value ?? 'el último movimiento'}`) : request.intent
+  if (!atributos.paso) {
+    const r = await aclarar(intent, libre, deps)
+    if (r.respuesta) return pinOk ? { ...r.respuesta, sessionAttributes: { pinOk } } : r.respuesta
+    intent = r.intent
+  }
   if (pinOk) return seguir(intent, atributos, true)
 
   if (atributos.paso === 'pin') {
@@ -475,8 +557,11 @@ async function conversar(cuerpo, deps, inicio) {
     session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
 
   switch (request.intent.name) {
-    case 'PreguntaIntent':
-      return atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar)
+    case 'PreguntaIntent': {
+      // Si la interpretó la IA, dice qué entendió: así se nota cuando se equivoca.
+      const entendido = request.intent.slots?.entendido?.value
+      return atenderPregunta(cuerpo, atributos, deps, inicio, t, entendido ? (x) => contestar(`${t.entendi(entendido)} ${x}`) : contestar)
+    }
     case 'SaldoIntent':
       return contestar(await responder({ tema: 'saldo' }, '', deps, t, pesos))
     case 'CuentasIntent':
@@ -485,12 +570,10 @@ async function conversar(cuerpo, deps, inicio) {
       return prepararMovimiento('egreso', request.intent.slots, deps, t)
     case 'IngresoIntent':
       return prepararMovimiento('ingreso', request.intent.slots, deps, t)
-    case 'AnalisisIntent': {
-      // Si ya hay uno en camino (ya autorizado), no se pide permiso ni se envía otra vez.
-      const enCurso = await deps.pendiente()
-      if (enCurso) return esperarAnalisis(enCurso.id, inicio, deps, hoy, t)
-      if ((await deps.enviadosHoy()) >= MAX_ENVIOS_DIA) return respuesta(t.limite)
-      return preguntarPermiso(t)
+    case 'AnalisisIntent':
+    case 'AnalisisNuevoIntent': {
+      const dicho = textoDe(request.intent)
+      return pedirAnalisis(dicho, request.intent.name === 'AnalisisNuevoIntent' || quiereNuevo(dicho), deps, inicio, hoy, t)
     }
     case 'UltimoAnalisisIntent': {
       const enCurso = await deps.pendiente()
@@ -504,15 +587,19 @@ async function conversar(cuerpo, deps, inicio) {
       if (atributos.paso === 'permiso') {
         // Un "sí" repetido no debe producir un segundo envío.
         const enCurso = await deps.pendiente()
-        const { id } = enCurso ?? (await deps.iniciar(await deps.datosIA(), tono))
+        const { id } = enCurso ?? (await deps.iniciar(await deps.datosIA(atributos.meses ?? MESES), tono))
         return esperarAnalisis(id, inicio, deps, hoy, t)
       }
       if (atributos.paso === 'escuchar') return esperarAnalisis(atributos.id, inicio, deps, hoy, t)
       if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)
       if (atributos.paso === 'deuda') return preguntarPersona(t, atributos.direccion, await conDeuda(atributos.direccion, deps))
+      if (atributos.paso === 'dato') return seguirMovimiento(atributos, undefined, deps, t)
+      if (atributos.paso === 'analisis') return pedirAnalisis('', false, deps, inicio, hoy, t)
+      if (atributos.paso === 'periodo') return preguntarPeriodo(t)
       return respuesta(t.queDesea, { seguir: true })
     }
     case 'AMAZON.NoIntent':
+      if (atributos.paso === 'dato' && atributos.slot === 'descripcion') return seguirMovimiento(atributos, 'ninguna', deps, t)
       if (atributos.paso === 'registrar') return respuesta(t.noRegistrado)
       if ([...POR_CONFIRMAR, 'valor'].includes(atributos.paso)) return respuesta(t.noCambiado)
       if (atributos.paso === 'permiso') return respuesta(t.noEnviado)
@@ -528,9 +615,12 @@ async function conversar(cuerpo, deps, inicio) {
       if (POR_CONFIRMAR.includes(atributos.paso)) return confirmarMovimiento(t, atributos)
       if (atributos.paso === 'valor') return corregirMonto(null, atributos, t)
       // Si no entendió la respuesta al permiso, vuelve a preguntar: nunca se asume un sí.
-      if (atributos.paso === 'permiso') return preguntarPermiso(t)
+      if (atributos.paso === 'permiso') return preguntarPermiso(t, atributos.meses)
       if (atributos.paso === 'semana') return preguntarSemana(t, atributos.dato)
       if (atributos.paso === 'deuda') return preguntarPersona(t, atributos.direccion, await conDeuda(atributos.direccion, deps))
+      if (atributos.paso === 'dato') return seguirMovimiento(atributos, undefined, deps, t)
+      if (atributos.paso === 'analisis') return pedirAnalisis('', false, deps, inicio, hoy, t)
+      if (atributos.paso === 'periodo') return preguntarPeriodo(t)
       return respuesta(t.noEntendi, { seguir: true })
   }
 }

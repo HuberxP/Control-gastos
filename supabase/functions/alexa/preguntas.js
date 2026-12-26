@@ -1,5 +1,5 @@
 // Entiende preguntas libres sobre las finanzas ("¿quién me debe?", "¿en qué se me va la plata?").
-// Todo ocurre aquí con palabras clave: el texto y los datos no salen a ninguna IA, y responde al instante.
+// Todo ocurre aquí con palabras clave, al instante y sin IA. Lo que no se entienda aquí pasa a ia.js.
 // Sin red ni base de datos, para poder probarlo en Node (scripts/probar-alexa.mjs).
 
 import { horasVoz, responderNomina } from './nomina.js'
@@ -178,6 +178,24 @@ const detalleMov = (m) => m.tipo === 'transferencia'
 
 // "cuánto tengo en X", "saldo de X", salvo "en total", "en este momento" y parecidos.
 const CUENTA_NOMBRADA = /\b(tengo|hay|queda|saldo|plata|dinero)( \w+)? (en|de) (?!(total|general|todo|todas|todos|este|esta|estos|mi|mis|la|las|el|los|plata|dinero|cuentas?|bancos?|hoy|ahora|conjunto|fondos|saldo)\b)\w+/
+
+// ---- Análisis ----
+// "Los últimos seis meses", "del último mes", "tres". null si no dijo un periodo.
+export function mesesDichos(texto) {
+  const t = normalizar(texto)
+  if (/\b(seis|6|semestre)\b/.test(t)) return 6
+  if (/\b(tres|3|trimestre)\b/.test(t)) return 3
+  return /\b(mes|treinta dias|30 dias)\b/.test(t) ? 1 : null
+}
+export const quiereNuevo = (texto) => /\b(nuev[oa]|otr[oa]|actualiz\w*)\b/.test(normalizar(texto))
+export const quiereGuardado = (texto) => /\b(ultim[oa]|anterior|guardad[oa]|viej[oa]|mism[oa]|es[ea]|hecho|hiciste|hizo|repite\w*)\b/.test(normalizar(texto))
+
+// La descripción de un gasto dictado: '' si no quiere ponerle.
+export function descripcionDicha(texto) {
+  const d = String(texto ?? '').trim().replace(/^(con |la )?descripci[oó]n (es |de |que diga )?|^(ponle|p[oó]ngale|que diga) (que diga )?/i, '').trim()
+  if (/^((no|nada|ninguna?|sin|descripcion|asi|dejal[oa]|gracias|vaci[oa]|esta bien|le pongas|le ponga|quiero) ?)+$/.test(normalizar(d))) return ''
+  return d ? (d[0].toUpperCase() + d.slice(1)).slice(0, 200) : ''
+}
 
 // ---- Horario ----
 const DIAS_NOMBRE = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
