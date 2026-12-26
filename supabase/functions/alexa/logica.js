@@ -513,6 +513,8 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const { name, slots: dichos } = request.intent
   let intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
     : name === 'SaldoCuentaIntent' ? libre(dichos?.cuenta?.value ? `cuánto tengo en ${reconocido(dichos.cuenta) ?? dichos.cuenta.value}` : 'saldo por cuentas')
+    // Al dictar una descripción, Alexa a veces oye un "corrige" que nadie dijo: se pregunta otra vez, no se guarda algo inventado.
+    : VERBOS[name] && atributos.slot === 'descripcion' ? libre('')
     : VERBOS[name] ? libre(`${VERBOS[name]} ${dichos?.texto?.value ?? 'el último movimiento'}`) : request.intent
   if (!atributos.paso) {
     const r = await aclarar(intent, libre, deps)

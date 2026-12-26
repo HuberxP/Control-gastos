@@ -265,6 +265,9 @@ const casos = {
     assert.equal(await pide({ monto: '5000' }), 'categoria')
     assert.equal(await pide({ monto: '5000', categoria: 'nómina' }), 'categoria') // es de ingreso
     assert.equal(await pide({ monto: '5000', categoria: 'ropa' }), 'descripcion')
+    // Alexa a veces toma la descripción como una corrección: se vuelve a preguntar.
+    const d = await s.pedir('GastoIntent', {}, { monto: '5000', categoria: 'ropa' })
+    for (const i of ['CorregirIntent', 'BorrarIntent']) assert.equal((await s.pedir(i, d.sessionAttributes, { texto: 'los del trabajo' })).sessionAttributes.slot, 'descripcion')
     assert.equal(await pide({ monto: '5000', categoria: 'ropa', descripcion: 'camisa' }), 'cuenta')
     assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'otro banco', descripcion: 'x' }), 'cuenta')
     assert.equal(await pide({ monto: '5000', categoria: 'ropa', cuenta: 'banco a', descripcion: 'x' }), undefined)
