@@ -482,13 +482,18 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .dia-horario { width:100%; min-height:56px; display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.6rem .8rem; background:var(--hundido); color:var(--txt); border:1px solid var(--borde); border-left:4px solid var(--borde2); border-radius:12px; font:inherit; text-align:left; cursor:pointer; }
 .dia-horario:hover { background:var(--hover); }
 .dia-horario.trabajo { border-left-color:var(--acento); } .dia-horario.revisar { border-left-color:var(--naranja); } .dia-horario.libre { border-left-color:var(--pos); }
-.dia-horario.hoy { border-color:var(--acento); } .dia-horario.hoy.revisar { border-color:var(--naranja); }
+.dia-horario.hoy, .dia-horario.hoy:hover { background:#22c55e24; border-color:var(--pos); box-shadow:0 0 0 1px var(--pos) inset; } .dia-horario.hoy .tenue { color:#a9cdb6; }
+.etiqueta-hoy { margin-left:.5rem; padding:.05rem .5rem; border-radius:99px; background:var(--pos); color:#06240f; font-size:.75rem; font-weight:700; }
 .dia-nombre, .dia-hora { display:flex; flex-direction:column; gap:.1rem; } .dia-hora { align-items:flex-end; text-align:right; font-variant-numeric:tabular-nums; }
 .dias-aplicar { display:grid; grid-template-columns:repeat(7, 1fr); gap:.3rem; }
 .dias-aplicar button { min-height:44px; padding:0; border:1px solid var(--borde); border-radius:10px; background:var(--hundido); color:var(--tenue); font:inherit; font-size:.85rem; cursor:pointer; }
 .dias-aplicar .activo { border-color:var(--acento); background:#0c2a3d; color:var(--txt); font-weight:600; }
 .dias-aplicar .en-otro { border-style:dashed; opacity:.55; }
 .bloque { position:relative; min-width:0; margin:.3rem 0 0; padding:.8rem; display:flex; flex-direction:column; gap:.7rem; border:1px solid var(--borde); border-radius:12px; } .bloque legend { padding:0 .35rem; font-weight:600; }
+.prediccion { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.4rem; max-height:min(340px, 42vh); overflow-y:auto; }
+.prediccion li { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.5rem .7rem; background:var(--hundido); border-left:4px solid var(--acento); border-radius:8px; font-size:.9rem; } .prediccion li.libre { border-left-color:var(--pos); }
+.prediccion li > span { display:flex; flex-direction:column; } .nota-prediccion { margin:0; font-size:.85rem; } .prediccion li b { white-space:nowrap; }
+.prediccion li > span:last-child { align-items:flex-end; text-align:right; }
 .bloque-quitar { position:absolute; top:-1.7rem; right:.6rem; }
 .vista-semana { list-style:none; margin:0; padding:.3rem .8rem; background:var(--hundido); border-radius:10px; font-size:.9rem; } .vista-semana li { display:flex; justify-content:space-between; gap:.75rem; padding:.3rem 0; }
 

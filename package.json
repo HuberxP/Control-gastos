@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:laboral": "node scripts/probar-laboral.mjs",
+    "test:ciclo": "node scripts/probar-ciclo.mjs",
     "test:colilla": "node scripts/probar-colilla.mjs",
     "test:alexa": "node scripts/probar-alexa.mjs"
   },
