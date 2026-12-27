@@ -457,7 +457,7 @@ const casos = {
   'responde el horario': async () => {
     const s = simular({ tono: 'cercano' })
     const di = async (t) => voz(await s.preguntar(t))
-    assert.equal(await di('cuál es mi horario para esta semana'), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre: de lunes a miércoles, de 6 de la mañana a 2 de la tarde. jueves, de 1 y 30 de la tarde a 9 de la noche. viernes, descanso. sábado, de 10 de la noche a 6 de la mañana. domingo, descanso.')
+    assert.equal(await di('cuál es mi horario para esta semana'), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre: de lunes a miércoles, 8 horas de día, de 6 de la mañana a 2 de la tarde. jueves, 7 horas y 30 minutos de tarde, de 1 y 30 de la tarde a 9 de la noche. viernes, descanso. sábado, 8 horas de noche, de 10 de la noche a 6 de la mañana. domingo, descanso.')
     assert.equal(await di('a qué hora entro mañana'), 'Mañana entras a la 1 y 30 de la tarde y sales a las 9 de la noche.')
     assert.equal(await di('trabajo el domingo'), 'El domingo tienes descanso.')
     assert.equal(await di('qué días descanso esta semana'), 'Esta semana, del lunes 21 de diciembre al domingo 27 de diciembre, descansas viernes y domingo.')
@@ -479,9 +479,32 @@ const casos = {
     assert.match(await di('cuándo descanso'), /No tienes descansos guardados/)
     assert.match(await di('qué días trabajo esta semana'), /No tienes horario guardado para esta semana/)
   },
+  '"mi horario" cuenta hoy, mañana y la semana, con humor solo en el tono cercano': async () => {
+    // Un fin de semana de 12 horas de noche sigue hasta el lunes; el siguiente es de descanso.
+    const turnos = [turno('2026-12-28', '06:00', '18:00'), ...['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'].map((f) => turno(f, '14:00', '22:00')),
+      ...['2027-01-02', '2027-01-03', '2027-01-04'].map((f) => turno(f, '18:00', '06:00')), turno('2027-01-05', '06:00', '14:00'), ...['2027-01-09', '2027-01-10', '2027-01-11'].map((f) => turno(f))]
+    const s = (tono, hoy) => {
+      const x = simular({ tono, pin: '0412' }) // sigue sin pedir PIN
+      x.deps.hoy = () => hoy
+      x.deps.horario = async (a, b) => turnos.filter((d) => d.fecha >= a && d.fecha <= b)
+      return async (t) => voz(await x.preguntar(t))
+    }
+    const c = s('cercano', '2026-12-28')
+    const semana = 'lunes, 12 horas de día. de martes a viernes, 8 horas de tarde. de sábado a lunes, 12 horas de noche'
+    const r = await c('cuál es mi horario')
+    assert.ok(r.startsWith(`Hoy te toca de 6 de la mañana a 6 de la tarde. Mañana te toca de 2 de la tarde a 10 de la noche. Esta semana: ${semana}, `), r)
+    assert.match(r, /baboso/)
+    for (const t of ['mi horario', 'qué turno tengo hoy y mañana']) assert.equal(await c(t), r, t)
+    assert.equal(await s('formal', '2026-12-28')('cuál es mi horario'), `Hoy le toca de 6 de la mañana a 6 de la tarde. Mañana le toca de 2 de la tarde a 10 de la noche. Esta semana: ${semana}.`)
+    // La próxima semana, preguntada enseguida: lo que falta por definir no se inventa y el descanso también tiene su frase.
+    assert.match(await c('y la próxima semana'), /^La próxima semana, .*lunes, 12 horas de noche, de 6 de la tarde a 6 de la mañana\. martes, 8 horas de día, .*de sábado a lunes, descanso, .*(burro|baboso)/)
+    // El domingo resume la semana que empieza, no la que termina.
+    assert.match(await s('cercano', '2027-01-03')('mi horario'), /^Hoy te toca de 6 de la tarde a 6 de la mañana\. .*La próxima semana: lunes, 12 horas de noche\./)
+    assert.equal(await s('cercano', '2027-02-10')('mi horario'), 'Hoy no tienes turno guardado. Mañana no tienes turno guardado. No tienes horario guardado para esta semana.')
+  },
   'pregunta de qué semana es el horario': async () => {
     const s = simular({ tono: 'cercano', pin: '0412' }) // el horario sigue sin pedir PIN
-    for (const [t, dato] of [['cuál es mi horario', null], ['qué días me toca trabajar', 'dias'], ['qué días descanso', 'descanso']]) {
+    for (const [t, dato] of [['qué días me toca trabajar', 'dias'], ['qué días descanso', 'descanso']]) {
       const r = await s.preguntar(t)
       assert.match(voz(r), /esta semana, la pasada o la próxima\?/, t)
       assert.deepEqual(r.sessionAttributes, { paso: 'semana', dato }, t)

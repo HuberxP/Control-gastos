@@ -22,7 +22,7 @@
 //   esperar(ms), ahora()
 // }
 
-import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, mesesDichos, montoNuevo, numero, palabras, pinDictado, quiereGuardado, quiereNuevo, responder, semanaDicha } from './preguntas.js'
+import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, mesesDichos, montoNuevo, numero, palabras, pinDictado, quiereGuardado, quiereNuevo, responder, resumenHorario, semanaDicha } from './preguntas.js'
 import { leerInterpretacion, sePuedeEnviar } from './ia.js'
 import { separarRegano } from './regano.js'
 
@@ -42,6 +42,7 @@ const TEXTOS = {
   formal: {
     saludo: 'Hola, soy Kaede. ¿Qué desea?',
     queDesea: '¿Qué desea?',
+    burla: null, // sin chistes en este tono
     diga: 'Lo escucho. Diga la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quiere el total o lo de una sola persona? ${dir === 'debo' ? 'Le debe a' : 'Le deben'} ${nombres}.`,
     cualSemana: '¿De esta semana, de la pasada o de la próxima?',
@@ -95,6 +96,11 @@ const TEXTOS = {
   cercano: {
     saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
     queDesea: '¿Qué hacemos?',
+    // Huber pidió este humor para los fines de semana de 12 horas, cuando cubre a un compañero.
+    burla: {
+      turno: ['como un burro, para cubrir al baboso que descansa ese fin de semana', 'camellando como una mula mientras el baboso de turno duerme', 'sudando la gota gorda para que otro baboso ande de paseo'],
+      descanso: ['que esta vez el burro sea otro', 'y que camelle el otro baboso', 'bien merecido, que le toque a otro baboso'],
+    },
     diga: 'Te escucho. Dime la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quieres saber el total o lo de una sola persona? ${dir === 'debo' ? 'Le debes a' : 'Te deben'} ${nombres}.`,
     cualSemana: '¿La de esta semana, la pasada o la próxima?',
@@ -441,7 +447,7 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
   }
   const nombres = await faltaPersona(q, texto, deps)
   if (nombres) return preguntarPersona(t, q.direccion, nombres)
-  if (q?.tema === 'horario' && faltaSemana(q, texto, deps.hoy())) return preguntarSemana(t, q.dato)
+  if (q?.tema === 'horario' && faltaSemana(q, texto, deps.hoy())) return q.dato ? preguntarSemana(t, q.dato) : contestar(await resumenHorario(deps, t))
   if (q?.tema === 'registrar') return movimientoLibre(q.tipo, texto, deps, t)
   if (q?.tema === 'analisis') return pedirAnalisis(texto, quiereNuevo(texto), deps, inicio, hoy, t)
   if (q?.tema === 'ultimo_analisis') return como('UltimoAnalisisIntent')
