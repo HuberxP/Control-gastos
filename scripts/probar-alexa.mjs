@@ -479,28 +479,38 @@ const casos = {
     assert.match(await di('cuándo descanso'), /No tienes descansos guardados/)
     assert.match(await di('qué días trabajo esta semana'), /No tienes horario guardado para esta semana/)
   },
-  '"mi horario" cuenta hoy, mañana y la semana, con humor solo en el tono cercano': async () => {
-    // Un fin de semana de 12 horas de noche sigue hasta el lunes; el siguiente es de descanso.
-    const turnos = [turno('2026-12-28', '06:00', '18:00'), ...['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'].map((f) => turno(f, '14:00', '22:00')),
-      ...['2027-01-02', '2027-01-03', '2027-01-04'].map((f) => turno(f, '18:00', '06:00')), turno('2027-01-05', '06:00', '14:00'), ...['2027-01-09', '2027-01-10', '2027-01-11'].map((f) => turno(f))]
-    const s = (tono, hoy) => {
+  '"mi horario" cuenta hoy, mañana y lo que sigue sin repetir días, y calcula lo que falta': async () => {
+    const tarde = ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'].map((f) => turno(f, '14:00', '22:00'))
+    const descanso = ['2026-12-26', '2026-12-27', '2026-12-28'].map((f) => turno(f))
+    const dia12 = ['2027-01-02', '2027-01-03', '2027-01-04'].map((f) => turno(f, '06:00', '18:00'))
+    const s = (turnos, hoy, tono = 'cercano') => {
       const x = simular({ tono, pin: '0412' }) // sigue sin pedir PIN
       x.deps.hoy = () => hoy
       x.deps.horario = async (a, b) => turnos.filter((d) => d.fecha >= a && d.fecha <= b)
       return async (t) => voz(await x.preguntar(t))
     }
-    const c = s('cercano', '2026-12-28')
-    const semana = 'lunes, 12 horas de día. de martes a viernes, 8 horas de tarde. de sábado a lunes, 12 horas de noche'
-    const r = await c('cuál es mi horario')
-    assert.ok(r.startsWith(`Hoy te toca de 6 de la mañana a 6 de la tarde. Mañana te toca de 2 de la tarde a 10 de la noche. Esta semana: ${semana}, `), r)
-    assert.match(r, /baboso/)
-    for (const t of ['mi horario', 'qué turno tengo hoy y mañana']) assert.equal(await c(t), r, t)
-    assert.equal(await s('formal', '2026-12-28')('cuál es mi horario'), `Hoy le toca de 6 de la mañana a 6 de la tarde. Mañana le toca de 2 de la tarde a 10 de la noche. Esta semana: ${semana}.`)
-    // La próxima semana, preguntada enseguida: lo que falta por definir no se inventa y el descanso también tiene su frase.
-    assert.match(await c('y la próxima semana'), /^La próxima semana, .*lunes, 12 horas de noche, de 6 de la tarde a 6 de la mañana\. martes, 8 horas de día, .*de sábado a lunes, descanso, .*(burro|baboso)/)
-    // El domingo resume la semana que empieza, no la que termina.
-    assert.match(await s('cercano', '2027-01-03')('mi horario'), /^Hoy te toca de 6 de la tarde a 6 de la mañana\. .*La próxima semana: lunes, 12 horas de noche\./)
-    assert.equal(await s('cercano', '2027-02-10')('mi horario'), 'Hoy no tienes turno guardado. Mañana no tienes turno guardado. No tienes horario guardado para esta semana.')
+    const todo = [...descanso, ...tarde, ...dia12]
+    const T = '8 horas de tarde, de 2 de la tarde a 10 de la noche'
+    const F = 'de sábado a lunes, 12 horas de día, de 6 de la mañana a 6 de la tarde'
+    // El domingo: mañana es el lunes que sigue y no se vuelve a decir (así lo pidió Huber).
+    assert.equal(await s(todo, '2026-12-27', 'formal')('cuál es mi horario'), `Hoy domingo y mañana lunes le toca descanso. De martes a viernes, ${T}. ${F}.`)
+    const r = await s(todo, '2026-12-27')('cuál es mi horario')
+    assert.match(r, /descanso, [^.]*(burro|baboso)\. De martes/)
+    assert.match(r, /6 de la tarde, [^.]*baboso[^.]*\.$/)
+    for (const t of ['mi horario', 'qué turno tengo hoy y mañana']) assert.equal(await s(todo, '2026-12-27')(t), r, t)
+    assert.equal(await s(todo, '2026-12-28', 'formal')('mi horario'), `Hoy lunes le toca descanso. Mañana martes le toca de 2 de la tarde a 10 de la noche. De miércoles a viernes, ${T}. ${F}.`)
+    assert.equal(await s(todo, '2026-12-31', 'formal')('mi horario'), `Hoy jueves y mañana viernes le toca de 2 de la tarde a 10 de la noche. ${F.replace('de', 'De')}.`)
+    // El mismo chiste no sale dos veces.
+    assert.equal((await s(todo, '2027-01-01')('mi horario')).match(/baboso/g).length, 1)
+    // Lo que falta sale del ciclo de la app, y se dice qué días son un cálculo.
+    const aviso = 'Tenga en cuenta que esto no está guardado y es una estimación según su ciclo de turnos'
+    assert.equal(await s(descanso, '2026-12-27', 'formal')('mi horario'), `Hoy domingo y mañana lunes le toca descanso. De martes a viernes, ${T}. ${F}. ${aviso}: del martes 29 de diciembre al lunes 4 de enero.`)
+    assert.equal(await s(todo, '2027-01-04', 'formal')('a qué hora entro mañana'), `Mañana entra a las 6 de la mañana y sale a las 2 de la tarde. ${aviso}.`)
+    assert.equal(await s(todo, '2027-01-05', 'formal')('cuándo es mi próximo descanso'), `Su próximo descanso es el sábado 16 de enero. Después, el domingo 17 de enero. ${aviso}.`)
+    assert.match(await s(todo, '2027-01-04', 'formal')('qué días trabajo la próxima semana'), /trabaja 5 días.*Descansa sábado y domingo\. Tenga en cuenta/)
+    assert.doesNotMatch(await s(todo, '2026-12-27')('qué días trabajo esta semana'), /cálculo/) // los días pasados sin guardar no se calculan
+    // Sin turnos para reconocer el ciclo, no inventa nada.
+    assert.equal(await s([], '2027-02-10')('mi horario'), 'Hoy miércoles y mañana jueves no tienes turno guardado. No tienes más turnos guardados para los días que siguen.')
   },
   'pregunta de qué semana es el horario': async () => {
     const s = simular({ tono: 'cercano', pin: '0412' }) // el horario sigue sin pedir PIN
