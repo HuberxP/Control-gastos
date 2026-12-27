@@ -42,6 +42,7 @@ const TEXTOS = {
   formal: {
     saludo: 'Hola, soy Kaede. ¿Qué desea?',
     queDesea: '¿Qué desea?',
+    estimado: (dias) => `Tenga en cuenta que esto no está guardado y es una estimación según su ciclo de turnos${dias && `: ${dias}`}.`,
     burla: null, // sin chistes en este tono
     diga: 'Lo escucho. Diga la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quiere el total o lo de una sola persona? ${dir === 'debo' ? 'Le debe a' : 'Le deben'} ${nombres}.`,
@@ -96,6 +97,7 @@ const TEXTOS = {
   cercano: {
     saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
     queDesea: '¿Qué hacemos?',
+    estimado: (dias) => `Ojo, esto no lo tienes guardado y es un cálculo según tu ciclo de turnos${dias && `: ${dias}`}.`,
     // Huber pidió este humor para los fines de semana de 12 horas, cuando cubre a un compañero.
     burla: {
       turno: ['como un burro, para cubrir al baboso que descansa ese fin de semana', 'camellando como una mula mientras el baboso de turno duerme', 'sudando la gota gorda para que otro baboso ande de paseo'],
