@@ -6,6 +6,8 @@ import { horasVoz, responderNomina } from './nomina.js'
 
 export const normalizar = (s) =>
   String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim()
+    // Alexa a veces parte o cambia "en Nequi".
+    .replace(/\ben (ne qui|ne ki|ne que|neque|mequi|aqui|el que)$/, 'en nequi')
 
 // Palabras sin tildes ni plural simple: "Comidas" y "comida" son la misma.
 // Los nombres de las cuentas a veces llegan como Alexa los oye: "new" o "neki".
