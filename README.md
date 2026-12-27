@@ -65,6 +65,12 @@ npx netlify dev              # frontend + función del asesor
 - **Nómina anticipada:** si hay un ingreso con categoría «Nómina» en los 5 días previos al pago, el plan pasa a la quincena siguiente.
 - Requiere `supabase/migrations/20261225_plan_dinero.sql`. Pruebas: `supabase/pruebas/escenarios_plan_dinero.sql`.
 
+## Predicción de turnos
+
+- **Horario → Predecir Turnos** calcula los días sin horario según el ciclo de tres semanas (de sábado a viernes): descanso → 12 h de día → 12 h de noche. Muestra la estimación y solo se guarda si se confirma; nunca reemplaza días ya guardados.
+- **Cálculo** (`src/lib/ciclo.js`, sin IA ni base de datos): `findesConocidos()` reconoce los fines de semana registrados, `tipoFinde()` continúa el ciclo desde el último y `predecir()` devuelve los días que faltan. Las horas habituales se cambian solo si otra se repite.
+- Pruebas: `npm run test:ciclo`.
+
 ## Alexa (skill privada, solo para el propietario)
 
 `supabase/functions/alexa/` responde por voz el saldo, el saldo por cuenta y un análisis de DeepSeek.

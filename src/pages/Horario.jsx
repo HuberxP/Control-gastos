@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { getHorario, guardarHorario, borrarHorario } from '../lib/data'
+import { agregarHorario, getHorario, guardarHorario, borrarHorario } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { hoyCO } from '../lib/format'
 import { diaIso, esFestivo, horaLocal, horas } from '../lib/laboral'
 import { armarSemana, corregirTurno, cruzaMedianoche, hora12, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe, sumarDias, turnoSospechoso } from '../lib/horario'
+import { HISTORIA, agrupar, findesConocidos, predecir, sabadoDe, tipoFinde } from '../lib/ciclo'
 import CampoHora from '../lib/CampoHora'
-import { CalendarClock, CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Clock, Coffee, Copy, Moon, Plus, Repeat, Trash2, TriangleAlert } from 'lucide-react'
+import { CalendarClock, CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Clock, Coffee, Copy, Moon, Plus, Repeat, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
 import Acciones from '../lib/Acciones'
 import AvisoTurno from '../lib/AvisoTurno'
 
@@ -26,6 +27,7 @@ export default function Horario() {
   const [editando, setEditando] = useState(null)
   const [bloques, setBloques] = useState(false)
   const [repetir, setRepetir] = useState(false)
+  const [prediciendo, setPrediciendo] = useState(false)
   const [aviso, setAviso] = useState('')
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -90,7 +92,7 @@ export default function Horario() {
                 return (
                   <li key={f}>
                     <button className={'dia-horario' + (f === hoy ? ' hoy' : '') + (d ? (d.libre ? ' libre' : turnoSospechoso(d) ? ' revisar' : ' trabajo') : '')} onClick={() => { setAviso(''); setEditando(f) }}>
-                      <span className="dia-nombre"><b>{DIAS_LARGOS[diaIso(f) - 1]}</b><small className="tenue">{f === hoy ? 'Hoy' : corta(f)}{esFestivo(f) && ' · Festivo'}</small></span>
+                      <span className="dia-nombre"><b>{DIAS_LARGOS[diaIso(f) - 1]}{f === hoy && <span className="etiqueta-hoy">Hoy</span>}</b><small className="tenue">{corta(f)}{esFestivo(f) && ' · Festivo'}</small></span>
                       <span className="dia-hora">
                         {!d ? <span className="tenue icono-texto"><Plus size={16} aria-hidden="true" /> Agregar</span> : d.libre ? 'Descanso'
                           : <>{hora12(d.entrada)} – {hora12(d.salida)}<small className="tenue">{horas(minutosTurno(d))}{cruzaMedianoche(d) && ' · Termina al día siguiente'}</small>
@@ -113,6 +115,7 @@ export default function Horario() {
           { icono: CalendarRange, texto: 'Agregar por Bloques', color: 'verde', onClick: () => { setAviso(''); setBloques(true) }, disabled: !plan.data },
           { icono: Copy, texto: 'Copiar Semana Anterior', color: 'azul', onClick: copiarAnterior, disabled: ocupado || plan.loading },
           { icono: Repeat, texto: 'Repetir Esta Semana', color: 'violeta', onClick: () => { setAviso(''); setRepetir(true) }, disabled: !plan.data?.length },
+          { icono: Sparkles, texto: 'Predecir Turnos', color: 'verde', onClick: () => { setAviso(''); setPrediciendo(true) } },
         ]} />
         {aviso && <p className="pos icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>}
         {error && <p className="error">{error}</p>}
@@ -120,6 +123,7 @@ export default function Horario() {
 
       {editando && <FormDia fecha={editando} semana={semana} porFecha={porFecha} onClose={() => setEditando(null)} onSaved={(t) => { setEditando(null); listo(t) }} />}
       {bloques && <FormBloques semana={semana} guardados={plan.data} onClose={() => setBloques(false)} onSaved={(t) => { setBloques(false); listo(t) }} />}
+      {prediciendo && <FormPredecir hoy={hoy} onClose={() => setPrediciendo(false)} onSaved={(t) => { setPrediciendo(false); listo(t) }} />}
       {repetir && <FormRepetir filas={plan.data} lunes={lunes} onClose={() => setRepetir(false)} onSaved={(t) => { setRepetir(false); listo(t) }} />}
     </div>
   )
@@ -274,6 +278,77 @@ function FormRepetir({ filas, lunes, onClose, onSaved }) {
         <p className="tenue">Hasta el {corta(sumarDias(lunes, 7 * n + 6))}. Si alguno de esos días ya tiene horario, se reemplaza.</p>
         {error && <p className="error">{error}</p>}
         <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn" disabled={ocupado}>Repetir</button></div>
+      </form>
+    </div>
+  )
+}
+
+const FINDES = [['descanso', 'Descanso'], ['dia', '12 h de Día'], ['noche', '12 h de Noche']]
+const diaCorto = (f, conMes = true) => `${DIAS[diaIso(f) - 1]} ${conMes ? corta(f).replace(' de ', ' ') : Number(f.slice(8))}`
+const tramo = (g) => (g.desde === g.hasta ? diaCorto(g.desde) : `${diaCorto(g.desde, g.desde.slice(0, 7) !== g.hasta.slice(0, 7))} – ${diaCorto(g.hasta)}`)
+
+// Muestra los turnos previstos según el ciclo y, si el usuario lo decide, guarda los días que aún no tienen horario.
+function FormPredecir({ hoy, onClose, onSaved }) {
+  const datos = useAsync(() => getHorario(sumarDias(hoy, -HISTORIA), sumarDias(hoy, 400)))
+  const [ciclos, setCiclos] = useState(1)
+  const [elegido, setElegido] = useState(null)
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+
+  const filas = datos.data || []
+  const conocidos = findesConocidos(filas)
+  const manana = sumarDias(hoy, 1)
+  const ultimo = filas.at(-1)?.fecha > hoy ? filas.at(-1).fecha : hoy
+  // Primer fin de semana posterior a lo guardado: el que se puede corregir.
+  const finde = sumarDias(sabadoDe(ultimo), 7)
+  const tipo = elegido ?? tipoFinde(conocidos, finde)
+  const hasta = sumarDias(finde, 21 * ciclos - 1)
+  const dias = tipo ? predecir(filas, manana, hasta, { [finde]: tipo }) : []
+  // El descanso que empieza después de hoy; si hoy ya descansa, se muestra el que sigue.
+  const descanso = agrupar([...filas, ...dias].sort((a, b) => a.fecha.localeCompare(b.fecha))).find((g) => g.libre && g.desde > hoy)
+
+  const guardar = async (e) => {
+    e.preventDefault(); setError(''); setOcupado(true)
+    try {
+      const nuevos = await agregarHorario(dias)
+      onSaved(`${nuevos.length === 1 ? '1 día agregado' : `${nuevos.length} días agregados`} al horario, hasta el ${corta(hasta)}.`)
+    } catch (err) { setError(err.message); setOcupado(false) }
+  }
+  return (
+    <div className="modal-fondo" onClick={onClose}>
+      <form className="tarjeta modal form-dia" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
+        <div><h3>Predecir Turnos</h3><small className="tenue">Según su ciclo: descanso, 12 h de día y 12 h de noche.</small></div>
+        {datos.loading ? <p>Cargando…</p> : datos.error ? <p className="error">{datos.error}</p> : (
+          <>
+            {descanso && <p className="pos icono-texto nota-prediccion"><Coffee size={18} aria-hidden="true" /> <span>Próximo descanso: <b>{tramo(descanso)}</b></span></p>}
+            <div className="campo">
+              <span className="campo-titulo">Fin de semana del {corta(finde)}</span>
+              <div className="segmentado azul">
+                {FINDES.map(([id, texto]) => <button key={id} type="button" className={tipo === id ? 'activo' : ''} aria-pressed={tipo === id} onClick={() => setElegido(id)}>{texto}</button>)}
+              </div>
+              <small className="tenue">{tipo ? 'Si no es así, elija el correcto y los demás se ajustan.' : 'Faltan fines de semana guardados para reconocer el ciclo. Elija cuál le toca.'}</small>
+            </div>
+            <div className="campo">
+              <span className="campo-titulo">Cuánto predecir</span>
+              <div className="segmentado azul">
+                {[1, 2, 4].map((n) => <button key={n} type="button" className={ciclos === n ? 'activo' : ''} aria-pressed={ciclos === n} onClick={() => setCiclos(n)}>{n * 3} Semanas</button>)}
+              </div>
+            </div>
+            {dias.length > 0 && (
+              <ul className="prediccion">
+                {agrupar(dias).map((g) => (
+                  <li key={g.desde} className={g.libre ? 'libre' : ''}>
+                    <span>{tramo(g)}</span>
+                    <span>{g.libre ? <b className="pos">Descanso</b> : <><b>{hora12(g.entrada)} – {hora12(g.salida)}</b><small className="tenue">{horas(minutosTurno(g))}{cruzaMedianoche(g) && ' · Noche'}</small></>}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="tenue nota-prediccion">Es una estimación. Al guardar solo se agregan los días sin horario; los que ya tiene no cambian.</p>
+          </>
+        )}
+        {error && <p className="error">{error}</p>}
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cerrar</button><button className="btn" disabled={ocupado || !dias.length}>Guardar en Mi Horario</button></div>
       </form>
     </div>
   )
