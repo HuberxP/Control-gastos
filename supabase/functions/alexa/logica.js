@@ -25,7 +25,7 @@
 
 import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, mesesDichos, montoNuevo, numero, palabras, pinDictado, quiereGuardado, quiereNuevo, responder, resumenHorario, semanaDicha } from './preguntas.js'
 import { leerInterpretacion, sePuedeEnviar } from './ia.js'
-import { atenderCocina, PASOS_COCINA } from './cocina.js'
+import { atenderCocina, esDuda, PASOS_COCINA } from './cocina.js'
 import { separarRegano } from './regano.js'
 
 // Periodos que se pueden analizar: 1 son los últimos 30 días; 3 y 6 cuentan el mes en curso.
@@ -424,7 +424,8 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar, co
   // La descripción es texto libre: aunque parezca una pregunta o un "no", es la respuesta.
   if (atributos.paso === 'dato' && atributos.slot === 'descripcion') return seguirMovimiento(atributos, texto, deps, t)
   // "No", "ya" o "gracias" cierran, y "no recuerdo" enumera las consultas, aunque Alexa los entregue como texto libre.
-  if (q?.tema === 'cerrar') return como('AMAZON.NoIntent')
+  // "Listo" a secas puede ser un sí: si hay algo por contestar, se vuelve a preguntar.
+  if (q?.tema === 'cerrar' && !(atributos.paso && /^\W*listo\W*$/i.test(texto))) return como('AMAZON.NoIntent')
   // Con un movimiento por confirmar solo sirve un sí o un no claros.
   if (POR_CONFIRMAR.includes(atributos.paso)) return confirmarMovimiento(t, atributos)
   if (atributos.paso === 'valor' && (montoNuevo(texto) != null || !q?.tema)) return corregirMonto(montoNuevo(texto), atributos, t)
@@ -466,6 +467,9 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar, co
   return respuesta(t.noEntendi, { seguir: true })
 }
 
+// Los pasos en los que se está hablando de una receta.
+const EN_RECETA = ['preparar', 'terminar', 'duda', 'permiso_duda', 'esperando_duda']
+
 // ---- PIN ----
 // Lo que se puede hacer sin PIN: no dice cifras de dinero ni guarda nada.
 const SIN_PIN = ['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.HelpIntent', 'AMAZON.NoIntent', 'AMAZON.FallbackIntent']
@@ -473,7 +477,8 @@ const textoDe = (intent) => intent.slots?.texto?.value ?? ''
 function esLibre(intent, atributos) {
   // Cocinar y mercar no dicen cifras de dinero. El antojo es texto libre: aunque suene a otra pregunta, es la respuesta.
   const enCocina = PASOS_COCINA.includes(atributos.paso)
-  if (atributos.paso === 'antojo' && intent.name === 'PreguntaIntent') return true
+  if (['antojo', 'duda'].includes(atributos.paso) && intent.name === 'PreguntaIntent') return true
+  if (EN_RECETA.includes(atributos.paso) && intent.name === 'PreguntaIntent' && esDuda(textoDe(intent), interpretar(textoDe(intent)))) return true
   if (enCocina && intent.name === 'AMAZON.YesIntent') return true
   if (atributos.paso && atributos.paso !== 'semana' && !enCocina) return false
   if (SIN_PIN.includes(intent.name) || (atributos.paso === 'semana' && intent.name === 'AMAZON.YesIntent')) return true
@@ -493,6 +498,9 @@ const VERBOS = { BorrarIntent: 'borra', CorregirIntent: 'corrige' }
 const FRASES_COCINA = {
   AntojoIntent: (x, paso) => (paso === 'antojo' ? x : `dame una receta de ${x}`),
   PrepararIntent: (x) => `cómo preparo ${x}`,
+  DudaRecetaIntent: (x, paso) => (x ? (EN_RECETA.includes(paso) ? x : `duda de la receta ${x}`) : 'tengo una duda'),
+  AjustarRecetaIntent: (x, paso) => (paso === 'duda' ? x : `cambia la receta ${x}`),
+  SinIngredienteIntent: (x) => `no tengo ${x}`,
   AgregarCompraIntent: (x) => `agrega ${x} a la lista de compras`,
   'AMAZON.NextIntent': () => 'siguiente paso',
   'AMAZON.PreviousIntent': () => 'paso anterior',
