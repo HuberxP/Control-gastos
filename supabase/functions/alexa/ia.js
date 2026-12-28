@@ -12,7 +12,7 @@ export const FRASES = [
   'qué gastos fijos me faltan', 'cuánto debo en total', 'cuánto le debo a {persona}', 'cuánto me deben en total', 'cuánto me debe {persona}', 'qué deudas están vencidas',
   'cuánto me van a pagar esta quincena', 'cuántas horas extras llevo', 'cómo cerró la quincena', 'cómo voy en esta quincena',
   'a qué hora entro {día}', 'a qué hora salgo {día}', 'cuál es mi horario de esta semana', 'cuál es mi horario de la próxima semana', 'cuándo es mi próximo descanso', 'qué turno me toca el {fecha}',
-  'qué puedo cocinar hoy', 'cómo preparo la receta', 'cuáles son mis recetas favoritas', 'cuál es mi lista de compras', 'qué tengo en la despensa',
+  'qué puedo cocinar hoy', 'cómo preparo la receta', 'sigamos con la receta', 'qué receta preparé ayer', 'dame un consejo de cocina', 'cuáles son mis recetas favoritas', 'cuál es mi lista de compras', 'qué tengo en la despensa',
   'cuál fue mi último análisis', 'hazme un análisis',
 ]
 
@@ -40,6 +40,6 @@ export function leerInterpretacion(contenido) {
   if (typeof j?.pregunta !== 'string' || j.pregunta.length > 120 || /[{}]/.test(j.pregunta)) return null
   const pregunta = j.pregunta.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
   const q = interpretar(pregunta)
-  if (!LECTURAS.includes(q?.tema) || ['agregar', 'favorita'].includes(q.accion)) return null
+  if (!LECTURAS.includes(q?.tema) || ['agregar', 'favorita', 'terminar', 'duda'].includes(q.accion)) return null
   return { pregunta, nombre: typeof j.nombre === 'string' && j.nombre.trim() ? j.nombre.trim().slice(0, 40) : null }
 }

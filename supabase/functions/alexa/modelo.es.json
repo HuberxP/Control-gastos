@@ -383,6 +383,60 @@
           ]
         },
         {
+          "name": "DudaRecetaIntent",
+          "slots": [
+            {
+              "name": "duda",
+              "type": "AMAZON.SearchQuery",
+              "samples": [
+                "{duda}"
+              ]
+            }
+          ],
+          "samples": [
+            "tengo una duda",
+            "tengo una pregunta",
+            "tengo una duda de la receta",
+            "tengo una pregunta de la receta",
+            "quiero cambiar la receta",
+            "tengo una duda {duda}",
+            "tengo una pregunta {duda}",
+            "qué pasa si {duda}",
+            "en la receta puedo {duda}"
+          ]
+        },
+        {
+          "name": "AjustarRecetaIntent",
+          "slots": [
+            {
+              "name": "cambio",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "cambia la receta {cambio}",
+            "ajusta la receta {cambio}",
+            "hazla {cambio}",
+            "cámbiale {cambio}",
+            "que quede {cambio}",
+            "la quiero {cambio}"
+          ]
+        },
+        {
+          "name": "SinIngredienteIntent",
+          "slots": [
+            {
+              "name": "producto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "no tengo {producto}",
+            "se me acabó {producto}",
+            "me quedé sin {producto}"
+          ]
+        },
+        {
           "name": "AnalisisIntent",
           "slots": [
             {
@@ -1624,6 +1678,126 @@
               "name": {
                 "value": "qué hay en la alacena"
               }
+            },
+            {
+              "name": {
+                "value": "listo"
+              }
+            },
+            {
+              "name": {
+                "value": "gracias"
+              }
+            },
+            {
+              "name": {
+                "value": "listo gracias"
+              }
+            },
+            {
+              "name": {
+                "value": "paso uno"
+              }
+            },
+            {
+              "name": {
+                "value": "paso cuatro"
+              }
+            },
+            {
+              "name": {
+                "value": "paso cinco"
+              }
+            },
+            {
+              "name": {
+                "value": "dame el paso uno"
+              }
+            },
+            {
+              "name": {
+                "value": "dame el paso dos"
+              }
+            },
+            {
+              "name": {
+                "value": "dame el paso tres"
+              }
+            },
+            {
+              "name": {
+                "value": "dame el paso cuatro"
+              }
+            },
+            {
+              "name": {
+                "value": "dame el paso dos y sigue"
+              }
+            },
+            {
+              "name": {
+                "value": "sigamos con la receta"
+              }
+            },
+            {
+              "name": {
+                "value": "continúa con la receta"
+              }
+            },
+            {
+              "name": {
+                "value": "en qué paso voy"
+              }
+            },
+            {
+              "name": {
+                "value": "ya la preparé"
+              }
+            },
+            {
+              "name": {
+                "value": "ya quedó lista"
+              }
+            },
+            {
+              "name": {
+                "value": "terminé la receta"
+              }
+            },
+            {
+              "name": {
+                "value": "qué cociné ayer"
+              }
+            },
+            {
+              "name": {
+                "value": "qué receta preparé ayer"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un consejo de cocina"
+              }
+            },
+            {
+              "name": {
+                "value": "dame un consejo para comer bien"
+              }
+            },
+            {
+              "name": {
+                "value": "puedo hacerla en el horno"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánta sal le echo"
+              }
+            },
+            {
+              "name": {
+                "value": "con qué la acompaño"
+              }
             }
           ]
         },
@@ -1923,6 +2097,22 @@
               }
             }
           ]
+        },
+        {
+          "name": "DudaRecetaIntent",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "duda",
+              "type": "AMAZON.SearchQuery",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.DudaRecetaIntent.duda"
+              }
+            }
+          ]
         }
       ]
     },
@@ -2005,6 +2195,15 @@
           {
             "type": "PlainText",
             "value": "¿Qué se le antoja?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.DudaRecetaIntent.duda",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿Qué quiere saber o cambiar de la receta?"
           }
         ]
       }
