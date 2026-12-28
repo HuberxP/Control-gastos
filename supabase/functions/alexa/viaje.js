@@ -4,6 +4,7 @@
 // Lo que usa de `deps`, además de lo de logica.js:
 //   viajes(): los últimos viajes, del más nuevo al más viejo
 //   crearViaje(viaje): guarda { origen, destino, alias, ida, regreso, transporte } y devuelve { id }
+//   hayBusqueda(): false si no hay clave de Gemini; entonces no se pide permiso, se pregunta el precio
 //   buscarPasajes(id, viaje): lanza la búsqueda en segundo plano; false si no hay clave de Gemini
 //   guardarPrecio(id, precio, transporte): el precio que se usó para la cuenta
 //
@@ -143,7 +144,9 @@ export async function atenderViaje(que, q, atributos, x) {
     if (!viaje.ida) return pedir(v.ida, 'viaje_ida')
     if (viaje.regreso === undefined) return pedir(v.regreso, 'viaje_regreso')
     const fechas = `el ${fechaVoz(viaje.ida)}${viaje.regreso ? ` y vuelta el ${fechaVoz(viaje.regreso)}` : ', solo ida'}`
-    return preguntar(`De ${viaje.origen} a ${viaje.destino}, ${fechas}. ${await turnosDe(viaje)}${v.permiso}`, 'viaje_permiso', { viaje }, v.permiso)
+    const resumen = `De ${viaje.origen} a ${viaje.destino}, ${fechas}. ${await turnosDe(viaje)}`
+    if (!deps.hayBusqueda()) return pedirPrecio((await deps.crearViaje(viaje)).id, viaje, resumen)
+    return preguntar(`${resumen}${v.permiso}`, 'viaje_permiso', { viaje }, v.permiso)
   }
 
   const turnosDe = async ({ ida, regreso }) => {

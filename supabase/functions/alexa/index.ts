@@ -221,6 +221,7 @@ const deps = {
   viajes: async () => ok(await db.from('viajes').select('*').order('id', { ascending: false }).limit(20)),
   crearViaje: async ({ origen, destino, alias = null, ida, regreso = null, transporte = null }: Record<string, unknown>) =>
     ok(await db.from('viajes').insert({ origen, destino, alias, ida, regreso, transporte }).select('id').single()),
+  hayBusqueda: () => Boolean(env('GEMINI_API_KEY')),
   buscarPasajes: async (id: number, viaje: Record<string, unknown>) => {
     if (!env('GEMINI_API_KEY')) return false
     ok(await db.from('viajes').update({ estado: 'pendiente' }).eq('id', id))

@@ -23,6 +23,7 @@ function simular({ plan = PLAN, clave = true, demora = 1000, opciones = OPCIONES
     resumen: async () => ({ saldo_total: 7, cuentas: [{ nombre: 'Nu', saldo: 7 }], topes: [] }), interpretarIA: async () => null, pendiente: async () => null,
     viajes: async () => s.viajes.map((v) => (v.lista && reloj >= v.lista ? { ...v, estado: falla ? 'error' : 'listo', opciones } : v)).sort((a, b) => b.id - a.id),
     crearViaje: async (v) => { const f = { id: s.viajes.length + 1, creado: new Date(reloj).toISOString(), estado: 'manual', opciones: [], ...v }; s.viajes.push(f); return { id: f.id } },
+    hayBusqueda: () => clave,
     buscarPasajes: async (id, v) => { if (!clave) return false; s.enviados.push(v); Object.assign(s.viajes.find((x) => x.id === id), { estado: 'pendiente', lista: reloj + demora }); return true },
     guardarPrecio: async (id, precio, transporte) => { s.precios.push([id, precio, transporte]); Object.assign(s.viajes.find((x) => x.id === id), { precio, transporte }) },
   }
@@ -96,13 +97,22 @@ const casos = {
     assert.match(voz(r), /No alcanza.*Mejor déjalo quieto y sigue ahorrando\. Tienes 100000 pesos libres.*faltarían 160000 pesos.*Para el pago del 31 de diciembre te llegarían unos \d+ pesos, que no conté/)
   },
   'sin clave, con error o sin precios, pide el precio y hace la cuenta': async () => {
-    for (const x of [{ clave: false }, { falla: true }, { opciones: [] }, { opciones: [{ transporte: 'bus', precio: 5 }] }]) {
+    for (const x of [{ falla: true }, { opciones: [] }, { opciones: [{ transporte: 'bus', precio: 5 }] }]) {
       const s = simular(x)
       const r = await s.hablar('quiero viajar de Medellín a Cali el 31 solo ida', 'sí', '200 mil')
       assert.match(voz(r), /A Cali por 200000 pesos\. Sí alcanza\. Te quedarían 400000 pesos/, JSON.stringify(x))
     }
     const s = simular()
     assert.match(voz(await s.hablar('quiero viajar de Medellín a Cali el 31 solo ida', 'no')), /dime el total/)
+    assert.equal(s.enviados.length, 0)
+  },
+  'sin clave no pide permiso para buscar: resume el viaje y pregunta el precio': async () => {
+    const s = simular({ clave: false })
+    const f = 'quiero viajar de Medellín a Cali el 31 solo ida'
+    const r = await s.hablar(f)
+    assert.match(voz(r), /^De Medellín a Cali, el 31 de diciembre, solo ida\. .*dime el total/)
+    assert.doesNotMatch(voz(r), /Google|Busco/)
+    assert.match(voz(await s.hablar(f, '200 mil')), /A Cali por 200000 pesos\. Sí alcanza\. Te quedarían 400000 pesos/)
     assert.equal(s.enviados.length, 0)
   },
   'si la búsqueda tarda, avisa y se retoma, también otro día': async () => {
