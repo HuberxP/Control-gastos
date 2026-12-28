@@ -12,7 +12,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir } from './logica.js'
 import { SISTEMA } from './ia.js'
-import { pedirRecetas } from '../../../server/recetas.js'
+import { ajustarReceta, MAX_CHAT, pedirRecetas } from '../../../server/recetas.js'
 import { analisisColoquial } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -90,6 +90,21 @@ async function guardarRecetas(pedido: { modo: string } & Record<string, unknown>
     console.log('alexa/recetas ms', Date.now() - inicio, 'tokens', uso?.prompt_tokens, uso?.completion_tokens)
   } catch (e) {
     console.error('alexa/recetas', Date.now() - inicio, (e as Error).message)
+  }
+}
+
+// Lo que se pregunta o se pide cambiar de una receta. Si falla, no se guarda nada y la receta sigue igual.
+type Receta = { id: number; nombre: string; datos: unknown; chat?: unknown[] }
+async function conversarReceta(receta: Receta, mensaje: string, hay: unknown[], t: number) {
+  const inicio = Date.now()
+  try {
+    const { respuesta, receta: nueva, uso } = await ajustarReceta({ apiKey: env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY'), modelo: env('DEEPSEEK_MODEL') || undefined, receta, mensaje, hay, chat: receta.chat })
+    const chat = [...(receta.chat ?? []), { de: 'usuario', texto: mensaje }, { de: 'ia', texto: respuesta, t, ...(nueva && { receta: true }) }].slice(-MAX_CHAT)
+    const { nombre, ...datos } = nueva ?? {}
+    ok(await db.from('recetas').update({ chat, ...(nueva && { nombre, datos, paso: null, hechos: [] }) }).eq('id', receta.id))
+    console.log('alexa/ajuste ms', Date.now() - inicio, 'tokens', uso?.prompt_tokens, uso?.completion_tokens, nueva ? 'cambió' : '')
+  } catch (e) {
+    console.error('alexa/ajuste', Date.now() - inicio, (e as Error).message)
   }
 }
 
@@ -171,13 +186,19 @@ const deps = {
   // Despensa, lista de compras y recetas: las mismas tablas y funciones de la app.
   despensa: async () => ok(await db.from('despensa').select('nombre,cantidad,unidad,vence,seccion').order('nombre')),
   compras: async () => ok(await db.from('mercado').select('nombre,cantidad,unidad,seccion,para,comprado').order('nombre')),
-  recetas: async () => ok(await db.from('recetas').select('id,nombre,datos,favorita,elegida,paso').order('id', { ascending: false }).limit(200)),
+  recetas: async () => ok(await db.from('recetas').select('id,nombre,datos,favorita,elegida,paso,hechos,chat').order('id', { ascending: false }).limit(200)),
   buscarRecetas: async (pedido: { modo: string } & Record<string, unknown>) => {
     // @ts-ignore EdgeRuntime solo existe en Supabase
     EdgeRuntime.waitUntil(guardarRecetas(pedido))
   },
   elegirReceta: async (id: number) => ok(await db.rpc('elegir_receta', { p_id: id })),
-  marcarPaso: async (id: number, paso: number) => ok(await db.from('recetas').update({ paso }).eq('id', id)),
+  guardarAvance: async (id: number, avance: { paso: number; hechos?: number[] }) => ok(await db.from('recetas').update(avance).eq('id', id)),
+  preparadas: async () => ok(await db.from('recetas_preparadas').select('nombre,fecha').order('fecha', { ascending: false }).order('id', { ascending: false }).limit(30)),
+  marcarPreparada: async (id: number) => ok(await db.rpc('marcar_preparada', { p_id: id })),
+  ajustarReceta: async (receta: Receta, mensaje: string, hay: unknown[], t: number) => {
+    // @ts-ignore EdgeRuntime solo existe en Supabase
+    EdgeRuntime.waitUntil(conversarReceta(receta, mensaje, hay, t))
+  },
   marcarFavorita: async (id: number) => ok(await db.from('recetas').update({ favorita: true }).eq('id', id)),
   agregarCompras: async (items: unknown[]) => ok(await db.rpc('agregar_mercado', { p_items: items })),
   // Si no se puede comprobar el PIN, la solicitud falla: nunca se responde sin él.

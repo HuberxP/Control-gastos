@@ -24,15 +24,15 @@ const marca = (dia, entrada, salida) => ({ entrada: `${dia}T${entrada}:00-05:00`
 const MARCACIONES = [marca('2026-11-30', '06:00', '18:00'), marca('2026-12-01', '06:00', '16:00'), marca('2026-12-02', '06:00', '15:00'), marca('2026-12-17', '06:00', '15:00')]
 
 const ing = (nombre, cantidad = null, unidad = 'unidad', seccion = 'nevera') => ({ nombre, cantidad, unidad, seccion })
-const receta = (id, nombre, ingredientes, mas = {}) => ({ id, nombre, favorita: false, elegida: false, paso: null, datos: { minutos: 30, porciones: 2, ingredientes, pasos: ['Pique la cebolla.', 'Cocine 20 minutos.', 'Sirva.'], consejo: '' }, ...mas })
+const receta = (id, nombre, ingredientes, mas = {}) => ({ id, nombre, favorita: false, elegida: false, paso: null, hechos: [], chat: [], datos: { minutos: 30, porciones: 2, ingredientes, pasos: ['Pique la cebolla.', 'Cocine 20 minutos.', 'Sirva.'], consejo: '' }, ...mas })
 const DESPENSA = [{ nombre: 'Arroz', cantidad: 1000, unidad: 'g', seccion: 'alacena' }, { nombre: 'Huevo', cantidad: 6, unidad: 'unidad', seccion: 'nevera' }, { nombre: 'Leche', cantidad: 0, unidad: 'ml', seccion: 'nevera' }, { nombre: 'Yogur', cantidad: null, unidad: 'ml', vence: '2026-12-01', seccion: 'nevera' }]
 const RECETAS = [receta(2, 'Lentejas caseras', [ing('Lentejas', 500, 'g', 'alacena'), ing('Arroz', 200, 'g')], { favorita: true }), receta(1, 'Arroz con huevo', [ing('Arroz', 200, 'g'), ing('Huevo', 2)])]
 const NUEVAS = [receta(3, 'Arroz con pollo', [ing('Arroz', 300, 'g'), ing('Pollo', 500, 'g'), ing('Cebolla', 1)]), receta(4, 'Tortilla de huevo', [ing('Huevo', 3)])]
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
-function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null, cierre = null, despensa = DESPENSA, compras = [], recetas = RECETAS, demoraRecetas = 2000, fallaRecetas = false } = {}) {
+function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null, cierre = null, despensa = DESPENSA, compras = [], recetas = RECETAS, demoraRecetas = 2000, fallaRecetas = false, preparadas = [], horario = HORARIO } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
-  const s = { filas, aIA: [], ia: null, envios: 0, tonoEnviado: null, guardados: [], verificados: [], borrados: [], cambiados: [], recetas: structuredClone(recetas), compras: structuredClone(compras), pedidos: [], recientes: [
+  const s = { filas, aIA: [], ia: null, envios: 0, tonoEnviado: null, guardados: [], verificados: [], borrados: [], cambiados: [], recetas: structuredClone(recetas), compras: structuredClone(compras), pedidos: [], ajustes: [], listas: [], respuestaIA: { respuesta: 'Sí, a 180 grados.' }, recientes: [
     { id: 9, fecha: '2026-12-23', tipo: 'egreso', monto: '50000', categoria: 'Comidas', cuenta: 'Nu' },
     { id: 8, fecha: '2026-12-22', tipo: 'ingreso', monto: '900000', categoria: null, cuenta: 'Banco A' },
     { id: 7, fecha: '2026-12-22', tipo: 'egreso', monto: '20000', categoria: 'Ropa', cuenta: 'Nu' }] }
@@ -62,7 +62,7 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
     cambiarMonto: async (m, monto) => { s.cambiados.push([m.id, monto]); return !s.cambio },
     configLaboral: async () => config,
     marcaciones: async (desde, hasta) => { s.rangoTurnos = [desde, hasta]; return MARCACIONES },
-    horario: async (desde, hasta) => HORARIO.filter((d) => d.fecha >= desde && d.fecha <= hasta),
+    horario: async (desde, hasta) => horario.filter((d) => d.fecha >= desde && d.fecha <= hasta),
     deudas: async () => [
       { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '50000', estado: 'activa', fecha_limite: '2026-12-01' },
       { tercero: 'Juan Pérez', direccion: 'me_deben', pendiente: '20000', estado: 'activa', fecha_limite: null },
@@ -80,10 +80,17 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
     registrar: async (m) => { if (fallaRegistro) throw new Error('simulado'); s.guardados.push(m) },
     despensa: async () => despensa,
     compras: async () => s.compras,
-    recetas: async () => [...(s.llegan && reloj >= s.llegan ? structuredClone(NUEVAS).reverse() : []), ...s.recetas],
+    recetas: async () => [...(s.llegan && reloj >= s.llegan ? structuredClone(NUEVAS).reverse() : []), ...s.recetas.map((z) => (s.nueva && reloj >= s.nueva.lista && z.id === s.nueva.id ? { ...z, ...s.nueva.cambios } : z))],
     buscarRecetas: async (p) => { s.pedidos.push(p); if (!fallaRecetas) s.llegan = reloj + demoraRecetas },
     elegirReceta: async (id) => { s.elegida = id },
-    marcarPaso: async (id, n) => { s.paso = [id, n] },
+    guardarAvance: async (id, avance) => { s.avance = [id, avance]; Object.assign(s.recetas.find((z) => z.id === id) ?? {}, avance) },
+    preparadas: async () => preparadas,
+    marcarPreparada: async (id) => { s.listas.push(id) },
+    ajustarReceta: async (r, mensaje, hay, t) => {
+      s.ajustes.push([r.id, mensaje])
+      const { respuesta, receta: datos } = s.respuestaIA ?? {}
+      if (respuesta) s.nueva = { id: r.id, lista: reloj + demora, cambios: { chat: [...r.chat, { de: 'usuario', texto: mensaje }, { de: 'ia', texto: respuesta, t, ...(datos && { receta: true }) }], ...(datos && { datos, paso: null, hechos: [] }) } }
+    },
     marcarFavorita: async (id) => { s.favorita = id },
     agregarCompras: async (items) => { s.compras.push(...items.map((i) => ({ comprado: false, ...i }))) },
     resumen: async () => RESUMEN,
@@ -419,7 +426,7 @@ const casos = {
     assert.equal(interpretar('qué clima hace').tema, null)
     for (const [t, tema] of [['gastos detallados', 'totales'], ['dame el detalle de mis deudas', 'deudas'], ['cuál es mi saldo', 'saldo']]) assert.equal(interpretar(t).tema, tema, t)
     // Todos los ejemplos con los que se entrena Alexa deben entenderse.
-    const seguimiento = ['el último mes', 'del último mes', 'un mes', 'el guardado', 'el que ya hiciste', 'léeme ese', 'el último', 'almuerzo con los compañeros', 'mercado de la semana', 'ninguna', 'ninguna descripción', 'sin descripción', 'solo una persona', 'lo de Juan', 'a Juan', 'con María', 'con lo que tengo', 'algo sencillo con lo que tengo', 'algo rápido', 'la primera', 'la segunda', 'la tercera', 'esa', 'otras', 'ninguna de esas'] // respuestas a preguntas de Alexa
+    const seguimiento = ['puedo hacerla en el horno', 'cuánta sal le echo', 'con qué la acompaño', 'el último mes', 'del último mes', 'un mes', 'el guardado', 'el que ya hiciste', 'léeme ese', 'el último', 'almuerzo con los compañeros', 'mercado de la semana', 'ninguna', 'ninguna descripción', 'sin descripción', 'solo una persona', 'lo de Juan', 'a Juan', 'con María', 'con lo que tengo', 'algo sencillo con lo que tengo', 'algo rápido', 'la primera', 'la segunda', 'la tercera', 'esa', 'otras', 'ninguna de esas'] // respuestas a preguntas de Alexa
     const m = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
     for (const { name } of m.types.find((x) => x.name === 'TEXTO').values) assert.ok(interpretar(name.value).tema ?? semanaDicha(name.value, '2026-12-23') ?? (numero(name.value) || diceTotal(name.value) || seguimiento.includes(name.value)), name.value)
   },
@@ -508,16 +515,16 @@ const casos = {
     assert.equal(s.pedidos.length, 0)
     r = await s.preguntar('arroz con pollo', r.sessionAttributes)
     assert.deepEqual([s.pedidos[0].antojo, s.pedidos[0].modo, s.pedidos[0].hay.map((p) => p.nombre)], ['arroz con pollo', 'libre', ['Arroz', 'Huevo']]) // ni agotados ni vencidos
-    assert.equal(voz(r), 'La primera: Arroz con pollo, 30 minutos, faltan 2 ingredientes. La segunda: Tortilla de huevo, 30 minutos, con todo en casa. ¿Cuál hacemos? Si no te gustan, dime: otras.')
+    assert.equal(voz(r), 'La primera: Arroz con pollo, 30 minutos, falta una libra de pollo y una unidad de cebolla. La segunda: Tortilla de huevo, 30 minutos, con todo en casa. ¿Cuál hacemos? Si no te gustan, dime: otras.')
     const e = await s.preguntar('la primera', r.sessionAttributes)
-    assert.equal(voz(e), 'Listo, quedó elegida Arroz con pollo, para 2 porciones. Te falta una libra de pollo y una unidad de cebolla. Ya lo agregué a la lista de compras. Cuando vayas a cocinar, pregúntame cómo prepararla.')
+    assert.equal(voz(e), 'Listo, quedó elegida Arroz con pollo, para 2 porciones. Te falta una libra de pollo y una unidad de cebolla. Ya lo agregué a la lista de compras. ¿Te digo cómo prepararla, o le cambiamos algo?')
     assert.equal(s.elegida, 3)
     assert.deepEqual(s.compras.map((i) => [i.nombre, i.cantidad, i.para]), [['Pollo', 500, 'Arroz con pollo'], ['Cebolla', 1, 'Arroz con pollo']])
     // Elegirla otra vez no duplica la lista.
     assert.match(voz(await s.preguntar('la de pollo', r.sessionAttributes)), /Ya estaba en la lista/)
     assert.equal(s.compras.length, 2)
     r = await s.preguntar('la segunda', r.sessionAttributes)
-    assert.match(voz(r), /Tienes todos los ingredientes\. ¿Te digo cómo prepararla\?$/)
+    assert.match(voz(r), /Tienes todos los ingredientes\. ¿Te digo cómo prepararla, o le cambiamos algo\?$/)
     assert.match(voz(await s.pedir('AMAZON.YesIntent', r.sessionAttributes)), /^Tortilla de huevo.* Paso 1: Pique la cebolla\./)
   },
   'cocinar: nada sale hacia DeepSeek sin avisar antes': async () => {
@@ -571,15 +578,17 @@ const casos = {
     assert.match(voz(await s.preguntar('cómo la preparo')), /no ha elegido una receta/)
     s.recetas[1].elegida = true
     let r = await s.preguntar('cómo la preparo')
-    assert.equal(voz(r), 'Arroz con huevo, para 2 porciones, 3 pasos. Paso 1: Pique la cebolla. Diga siguiente para continuar, o repite.')
+    assert.equal(voz(r), 'Arroz con huevo, para 2 porciones, 3 pasos. Paso 1: Pique la cebolla. Diga siguiente para continuar, o listo para parar.')
     r = await s.preguntar('siguiente', r.sessionAttributes)
     assert.match(voz(r), /^Paso 2: Cocine 20 minutos\./)
     assert.match(voz(await s.preguntar('repite', r.sessionAttributes)), /^Paso 2:/)
-    assert.deepEqual(s.paso, [1, 2])
-    assert.match(voz(await s.pedir('AMAZON.NoIntent', r.sessionAttributes)), /diga: siguiente paso/)
-    s.recetas[1].paso = 2 // otra conversación
+    assert.deepEqual(s.recetas[1].hechos, [1])
+    assert.match(voz(await s.pedir('AMAZON.NoIntent', r.sessionAttributes)), /paramos en el paso 2\. Cuando vuelva, diga: dame el paso 2/)
     r = await s.preguntar('siguiente paso')
-    assert.match(voz(r), /^Paso 3: Sirva\. Ese es el último paso\. ¡Buen provecho! ¿La guardo en sus favoritas\?/)
+    assert.match(voz(r), /^Paso 3: Sirva\. Ese es el último paso\. ¿Ya quedó lista\?/)
+    r = await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
+    assert.equal(voz(r), 'Anotado: hoy preparó Arroz con huevo. ¡Buen provecho! ¿La guardo en sus favoritas?')
+    assert.deepEqual(s.listas, [1])
     assert.match(voz(await s.pedir('AMAZON.YesIntent', r.sessionAttributes)), /Guardé Arroz con huevo/)
     assert.equal(s.favorita, 1)
     assert.match(voz(await s.preguntar('repite el paso dos')), /^Paso 2:/)
@@ -598,9 +607,97 @@ const casos = {
     assert.equal(voz(await s.pedir('AgregarCompraIntent', {}, { producto: 'leche y huevos' })), 'Agregué leche y huevos a la lista de compras.')
     s.recetas[1].elegida = true; s.recetas[1].paso = 2
     assert.match(voz(await s.pedir('AMAZON.NextIntent')), /^Paso 3/)
-    assert.match(voz(await s.pedir('AMAZON.RepeatIntent')), /^Paso 2/)
-    assert.match(voz(await s.pedir('AMAZON.PreviousIntent')), /Paso 1/)
+    assert.match(voz(await s.pedir('AMAZON.RepeatIntent')), /^Paso 3/)
+    assert.match(voz(await s.pedir('AMAZON.PreviousIntent')), /^Paso 2/)
     assert.match(voz(await s.pedir('AMAZON.NextIntent', { paso: 'preparar', id: 1, n: 1 })), /^Paso 2/)
+  },
+  'receta: parar con gracias o listo y retomar otro día': async () => {
+    for (const fin of ['gracias', 'listo', 'listo gracias', 'ya', 'muchas gracias']) {
+      const s = simular({ tono: 'cercano', pin: '0412' })
+      s.recetas[1].elegida = true
+      let r = await s.preguntar('cómo preparo la receta')
+      r = await s.preguntar('siguiente', r.sessionAttributes)
+      r = await s.preguntar(fin, r.sessionAttributes)
+      assert.equal(voz(r), 'Listo, paramos en el paso 2. Cuando vuelvas, dime: dame el paso 2.', fin)
+      assert.equal(r.response.shouldEndSession, true)
+      assert.deepEqual([s.recetas[1].paso, s.recetas[1].hechos], [2, [1]])
+      for (const t of ['dame el paso 2', 'dame el paso dos y sigue', 'dame el paso 2 siga', 'sigamos con la receta', 'en qué paso voy']) assert.match(voz(await s.preguntar(t)), /^Paso 2:/, t)
+      r = await s.preguntar('siguiente', (await s.preguntar('dame el paso 2')).sessionAttributes)
+      assert.match(voz(r), /^Paso 3:/)
+      assert.match(voz(await s.preguntar('no', r.sessionAttributes)), /Cuando esté lista, dime: ya la preparé/)
+      assert.deepEqual(s.listas, [])
+      await s.preguntar('ya la preparé')
+      assert.deepEqual(s.listas, [1])
+      assert.equal(voz(await s.preguntar('listo')), 'Listo, hablamos.')
+    }
+  },
+  'receta: preguntas y cambios con sus palabras': async () => {
+    const s = simular({ pin: '0412' })
+    s.recetas[1].elegida = true
+    const paso2 = { paso: 'preparar', id: 1, n: 2 }
+    let r = await s.preguntar('puedo cocinarla en el horno', paso2)
+    assert.match(voz(r), /envío a DeepSeek su pregunta, la receta y los productos de su despensa\. ¿Lo autoriza\?/)
+    await s.pedir('AMAZON.NoIntent', r.sessionAttributes)
+    await s.pedir('AMAZON.FallbackIntent', r.sessionAttributes)
+    assert.equal(s.ajustes.length, 0) // sin un sí no sale nada
+    r = await s.pedir('AMAZON.YesIntent', r.sessionAttributes)
+    assert.deepEqual(s.ajustes, [[1, 'puedo cocinarla en el horno']])
+    assert.equal(voz(r), 'Sí, a 180 grados. ¿Otra pregunta, o seguimos con los pasos?')
+    assert.equal(r.response.directives[0].updatedIntent.name, 'DudaRecetaIntent')
+    // En la misma conversación ya no vuelve a pedir permiso, y se puede seguir con los pasos.
+    assert.match(voz(await s.preguntar('siguiente', r.sessionAttributes)), /^Paso 3/)
+    assert.equal(s.ajustes.length, 1)
+    s.respuestaIA = { respuesta: 'Listo, con carne.', receta: { ...s.recetas[1].datos, ingredientes: [ing('Arroz', 200, 'g'), ing('Carne', 500, 'g')] } }
+    r = await s.pedir('SinIngredienteIntent', r.sessionAttributes, { producto: 'huevo' })
+    assert.equal(s.ajustes.at(-1)[1], 'no tengo huevo')
+    assert.match(voz(r), /^Listo, con carne\. Ya dejé la receta con ese cambio\. Le falta una libra de carne\. Ya lo agregué/)
+    assert.equal(s.compras.at(-1).nombre, 'Carne')
+    assert.match(voz(await s.pedir('AMAZON.NextIntent', r.sessionAttributes)), /Paso 1/) // la receta cambió: se empieza de nuevo
+    // "Tengo una duda" avisa y espera la pregunta; responderla autoriza ese envío.
+    const antes = s.ajustes.length
+    r = await s.pedir('DudaRecetaIntent')
+    assert.match(voz(r), /¿Qué quiere saber o cambiar de la receta\?.*DeepSeek/)
+    assert.equal(s.ajustes.length, antes)
+    await s.pedir('DudaRecetaIntent', r.sessionAttributes, { duda: 'cuánta sal le echo' })
+    assert.deepEqual(s.ajustes.at(-1), [1, 'cuánta sal le echo'])
+    assert.match(voz(await s.pedir('AjustarRecetaIntent', {}, { cambio: 'para cuatro personas' })), /¿Lo autoriza\?/)
+    for (const t of ['no tengo cebolla', 'cuántos días dura en la nevera', 'qué me recomiendas para acompañar', 'cuánto aceite le pongo']) assert.match(voz(await s.preguntar(t, paso2)), /¿Lo autoriza/, t)
+    // Lo que no se oyó bien no avanza de paso ni se envía.
+    assert.match(voz(await s.pedir('AMAZON.FallbackIntent', paso2)), /^No le entendí/)
+    // Otra receta o el dinero no son preguntas sobre esta.
+    assert.match(voz(await s.preguntar('qué puedo cocinar hoy', paso2)), /¿Qué se le antoja\?/)
+    assert.match(voz(await s.preguntar('cuál es mi saldo', paso2)), /PIN/)
+    // DeepSeek lento o caído
+    const l = simular({ demora: 9000 }); l.recetas[1].elegida = true
+    r = await l.preguntar('le puedo echar ajo', { ...paso2, ia: true })
+    assert.match(voz(r), /¿Miro si ya respondió\?/)
+    l.avanzar(5000)
+    assert.match(voz(await l.pedir('AMAZON.YesIntent', r.sessionAttributes)), /^Sí, a 180/)
+    assert.equal(l.ajustes.length, 1)
+    const f = simular(); f.respuestaIA = null
+    r = await f.preguntar('le puedo echar ajo', { ...paso2, ia: true })
+    f.avanzar(61000)
+    assert.match(voz(await f.pedir('AMAZON.YesIntent', r.sessionAttributes)), /La receta sigue igual/)
+  },
+  'receta: ya preparada, consejo y tiempo antes del turno': async () => {
+    const preparadas = [{ nombre: 'Tortilla de huevo', fecha: '2026-12-22' }, { nombre: 'Sancocho', fecha: '2026-11-01' }]
+    const s = simular({ tono: 'cercano', preparadas, horario: [turno('2026-12-23', '14:00', '22:00')] })
+    s.hora = '13:15'
+    let r = await s.preguntar('algo rico', { paso: 'antojo' })
+    assert.deepEqual([s.pedidos[0].minutos_libres, s.pedidos[0].preparadas.map((p) => p.nombre)], [45, ['Tortilla de huevo']])
+    assert.match(voz(r), /Tortilla de huevo, 30 minutos, con todo en casa, pero ya la hiciste ayer\. Para Arroz con pollo y Tortilla de huevo no te alcanza el tiempo\. .+ ¿Cuál hacemos\?/)
+    r = await s.preguntar('la segunda', r.sessionAttributes)
+    assert.doesNotMatch(voz(r), /ayer|tiempo/) // ya lo oyó antes de elegir
+    s.recetas[0].datos.consejo = 'Haga el doble y congele la mitad.'
+    r = await s.preguntar('lentejas caseras', { paso: 'elegir_receta', ids: [2] })
+    assert.match(voz(r), /no te alcanza el tiempo.*Un consejo: Haga el doble y congele la mitad\./)
+    s.hora = '08:00'
+    assert.doesNotMatch(voz(await s.preguntar('lentejas caseras', { paso: 'elegir_receta', ids: [2] })), /tiempo/)
+    assert.match(voz(await s.preguntar('dame un consejo de cocina')), /^Para Lentejas caseras: Haga el doble/)
+    assert.equal(voz(await s.preguntar('qué cociné ayer')), 'Lo último que preparaste fue Tortilla de huevo ayer y Sancocho hace 52 días.')
+    const f = simular({ horario: [turno('2026-12-23', '14:00', '22:00')] })
+    f.hora = '13:15'
+    assert.match(voz(await f.preguntar('algo rico', { paso: 'antojo' })), /no le alcanza el tiempo: entra a trabajar en 45 minutos\. ¿Cuál prefiere/)
   },
   'voy de compras: la lista y lo que falta para las favoritas': async () => {
     const compras = [{ nombre: 'Jabón', cantidad: null, unidad: 'unidad', comprado: false }, { nombre: 'Pan', cantidad: 1, unidad: 'unidad', comprado: true }]
