@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Archive, ChefHat, Plus, Refrigerator, ShoppingBasket } from 'lucide-react'
+import { Archive, Plus, Refrigerator, ShoppingBasket } from 'lucide-react'
 import { agotarProducto, agregarDespensa, agregarMercado, borrarProducto, getDespensa, getMercado, guardarProducto } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
 import Cargando from '../../lib/Cargando'
 import Plegable from '../../lib/Plegable'
-import { ddmmaaaa, hoyCO } from '../../lib/format'
+import { fechaLarga, hoyCO } from '../../lib/format'
 import { SECCIONES, agotado, verCantidad } from '../../lib/mercado'
 import FormProducto from './FormProducto'
 
@@ -14,8 +14,8 @@ const ICONOS = { nevera: [Refrigerator, 'azul'], alacena: [Archive, 'naranja-ton
 const aviso = (vence) => {
   if (!vence) return null
   const d = Math.round((new Date(vence) - new Date(hoyCO())) / 864e5)
-  if (d < 0) return ['neg', `Venció el ${ddmmaaaa(vence)}`]
-  return [d <= 3 ? 'naranja' : 'tenue', d === 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Vence el ${ddmmaaaa(vence)}`]
+  if (d < 0) return ['neg', `Venció el ${fechaLarga(vence)}`]
+  return [d <= 3 ? 'naranja' : 'tenue', d === 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Vence el ${fechaLarga(vence)}`]
 }
 
 export default function Despensa({ irA }) {
@@ -40,8 +40,7 @@ export default function Despensa({ irA }) {
       <div className="fila-entre">
         <p className="tenue">{hay === 1 ? '1 producto' : `${hay} productos`} en casa{productos.length > hay && ` · ${productos.length - hay} ${productos.length - hay === 1 ? 'agotado' : 'agotados'}`}</p>
         <div className="fila">
-          {hay > 0 && <button className="btn-sec" onClick={() => irA('recetas')}><ChefHat size={18} aria-hidden="true" /> Recetas</button>}
-          <button className="btn" onClick={() => setForm('nuevo')}><Plus size={18} aria-hidden="true" /> Añadir Producto</button>
+          <button className="btn" onClick={() => setForm('nuevo')}><Plus size={18} aria-hidden="true" /> Añadir producto</button>
         </div>
       </div>
       {error && <p className="error">{error}</p>}
@@ -62,8 +61,8 @@ export default function Despensa({ irA }) {
                     <span><b>{p.nombre}</b>{a && <small className={a[0]}>{a[1]}</small>}</span>
                     <span className={p.cantidad == null || fin ? 'tenue' : ''}>{fin ? 'Agotado' : verCantidad(p) || 'Sin medir'}</span>
                   </button>
-                  {!fin ? <button className="btn-sec btn-mini btn-amarillo" disabled={ocupado === p.id} onClick={() => hacer(p, () => agotarProducto(p.id))} aria-label={`Se acabó ${p.nombre}`}>Se Acabó</button>
-                    : porComprar.has(p.clave) ? <button className="btn-sec btn-mini" onClick={() => irA('lista')}>En la Lista</button>
+                  {!fin ? <button className="btn-sec btn-mini btn-amarillo" disabled={ocupado === p.id} onClick={() => hacer(p, () => agotarProducto(p.id))} aria-label={`Se acabó ${p.nombre}`}>Se acabó</button>
+                    : porComprar.has(p.clave) ? <button className="btn-sec btn-mini" onClick={() => irA('lista')}>En la lista</button>
                     : <button className="btn-sec btn-mini" disabled={ocupado === p.id} onClick={() => hacer(p, () => agregarMercado([{ nombre: p.nombre, unidad: p.unidad, seccion: p.seccion }]))} aria-label={`Comprar ${p.nombre}`}>Comprar</button>}
                 </div>
               )
@@ -71,8 +70,8 @@ export default function Despensa({ irA }) {
           </Plegable>
         )
       })}
-      {form === 'nuevo' && <FormProducto titulo="Añadir Producto" productos={productos} conVence onGuardar={async (p) => { await agregarDespensa([p]); datos.reload() }} onClose={() => setForm(null)} />}
-      {form && form !== 'nuevo' && <FormProducto titulo="Editar Producto" inicial={form} conVence onGuardar={async (p) => { await guardarProducto(p); datos.reload() }} onEliminar={async () => { await borrarProducto(form.id); datos.reload() }} onClose={() => setForm(null)} />}
+      {form === 'nuevo' && <FormProducto titulo="Añadir producto" productos={productos} conVence onGuardar={async (p) => { await agregarDespensa([p]); datos.reload() }} onClose={() => setForm(null)} />}
+      {form && form !== 'nuevo' && <FormProducto titulo="Editar producto" inicial={form} conVence onGuardar={async (p) => { await guardarProducto(p); datos.reload() }} onEliminar={async () => { await borrarProducto(form.id); datos.reload() }} onClose={() => setForm(null)} />}
     </>
   )
 }

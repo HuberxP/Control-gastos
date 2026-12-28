@@ -3,7 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { money, nombreMes, hoyCO } from '../../lib/format'
 import { seriePatrimonio, proyeccionMes, gastoPorDia, gastoPorDiaSemana, gastosHormiga } from '../../lib/analitica'
 import { cap } from '../../lib/etiquetas'
-import { tooltip as estiloTooltip, EGRESOS, LINEA, GRILLA, EJE, COLORES } from '../../lib/colores'
+import { tooltip as estiloTooltip, LINEA, NEUTRO, GRILLA, EJE } from '../../lib/colores'
 
 const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v)
 const tooltip = { ...estiloTooltip, formatter: (v) => money(v) }
@@ -20,37 +20,36 @@ export function Patrimonio({ d }) {
   return (
     <>
       <section className="tarjeta destacado">
-        <span className="tenue">Patrimonio Neto Actual</span>
+        <span className="tenue">Patrimonio neto actual</span>
         <strong className={'cifra-grande ' + (actual.patrimonio < 0 ? 'neg' : '')}>{money(actual.patrimonio)}</strong>
         {anterior && <small className={cambio >= 0 ? 'pos' : 'neg'}>{cambio >= 0 ? '▲' : '▼'} {money(Math.abs(cambio))} frente al mes anterior</small>}
         <div className="ecuacion">
-          <div><small className="tenue">Dinero en Cuentas</small><b>{money(actual.liquidez)}</b></div>
+          <div><small className="tenue">Dinero en cuentas</small><b>{money(actual.liquidez)}</b></div>
           <span>+</span>
-          <div><small className="tenue">Por Cobrar</small><b className="pos">{money(actual.meDeben)}</b></div>
+          <div><small className="tenue">Por cobrar</small><b className="pos">{money(actual.meDeben)}</b></div>
           <span>−</span>
-          <div><small className="tenue">Por Pagar</small><b className="neg">{money(actual.debo)}</b></div>
+          <div><small className="tenue">Por pagar</small><b className="neg">{money(actual.debo)}</b></div>
         </div>
         <small className="tenue">Incluye deudas activas y pausadas. Las saldadas no cuentan.</small>
       </section>
       <section className="tarjeta">
         <div className="fila-entre">
-          <h3>Evolución del Patrimonio</h3>
+          <h3>Evolución del patrimonio</h3>
           <select value={meses} onChange={(e) => setMeses(Number(e.target.value))} style={{ width: 'auto' }}>
-            <option value={6}>Últimos 6 Meses</option><option value={12}>Últimos 12 Meses</option>
+            <option value={6}>Últimos 6 meses</option><option value={12}>Últimos 12 meses</option>
           </select>
         </div>
         <div className="grafico"><ResponsiveContainer width="99%" height={260}>
           <AreaChart data={serie}>
-            <defs><linearGradient id="gPat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={LINEA} stopOpacity={0.5} /><stop offset="100%" stopColor={LINEA} stopOpacity={0} /></linearGradient></defs>
             <CartesianGrid vertical={false} stroke={GRILLA} />
             <XAxis dataKey="mes" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} width={48} />
             <Tooltip {...tooltip} />
             <ReferenceLine y={0} stroke={EJE} />
-            <Area isAnimationActive={false} dataKey="patrimonio" name="Patrimonio" stroke={LINEA} strokeWidth={2} fill="url(#gPat)" />
+            <Area isAnimationActive={false} dataKey="patrimonio" name="Patrimonio" stroke={LINEA} strokeWidth={2} fill={LINEA} fillOpacity={0.15} />
           </AreaChart>
         </ResponsiveContainer></div>
         <table className="tabla compacta">
-          <thead><tr><th>Mes</th><th className="der">Cuentas</th><th className="der">Por Cobrar</th><th className="der">Por Pagar</th><th className="der">Patrimonio</th></tr></thead>
+          <thead><tr><th>Mes</th><th className="der">Cuentas</th><th className="der">Por cobrar</th><th className="der">Por pagar</th><th className="der">Patrimonio</th></tr></thead>
           <tbody>{[...serie].reverse().map((p) => (
             <tr key={p.ym}><td>{p.mes}</td><td className="der">{money(p.liquidez)}</td><td className="der pos">{money(p.meDeben)}</td><td className="der neg">{money(p.debo)}</td><td className="der"><b>{money(p.patrimonio)}</b></td></tr>
           ))}</tbody>
@@ -68,17 +67,17 @@ export function Proyeccion({ d }) {
   return (
     <>
       <section className="tarjeta destacado">
-        <span className="tenue">Saldo Estimado a Fin de Mes</span>
+        <span className="tenue">Saldo estimado a fin de mes</span>
         <strong className={'cifra-grande ' + (p.saldoFinMes < 0 ? 'neg' : '')}>{money(p.saldoFinMes)}</strong>
         <small className="tenue">Hoy tiene {money(p.saldoActual)} · Quedan {p.restantes} días del mes</small>
         <div className="barra grande"><div style={{ width: avance + '%', background: 'var(--acento)' }} /></div>
         <small className="tenue">Día {p.dia} de {p.diasMes}</small>
       </section>
       <div className="kpis">
-        <div className="tarjeta kpi"><span className="tenue">Ritmo de Gasto Diario</span><strong>{money(p.ritmo)}</strong><small className="tenue">Solo gastos variables</small></div>
-        <div className="tarjeta kpi"><span className="tenue">Egresos Proyectados</span><strong className="neg">{money(p.egresoProyectado)}</strong><small className="tenue">Llevas {money(p.egresos)}</small></div>
-        <div className="tarjeta kpi"><span className="tenue">Ingresos Proyectados</span><strong className="pos">{money(p.ingresoProyectado)}</strong><small className="tenue">Llevas {money(p.ingresos)}</small></div>
-        <div className="tarjeta kpi"><span className="tenue">Balance Proyectado</span><strong className={balanceProy >= 0 ? 'pos' : 'neg'}>{money(balanceProy)}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Ritmo de gasto diario</span><strong>{money(p.ritmo)}</strong><small className="tenue">Solo gastos variables</small></div>
+        <div className="tarjeta kpi"><span className="tenue">Egresos proyectados</span><strong className="neg">{money(p.egresoProyectado)}</strong><small className="tenue">Lleva {money(p.egresos)}</small></div>
+        <div className="tarjeta kpi"><span className="tenue">Ingresos proyectados</span><strong className="pos">{money(p.ingresoProyectado)}</strong><small className="tenue">Lleva {money(p.ingresos)}</small></div>
+        <div className="tarjeta kpi"><span className="tenue">Balance proyectado</span><strong className={balanceProy >= 0 ? 'pos' : 'neg'}>{money(balanceProy)}</strong></div>
       </div>
       <section className="tarjeta">
         <h3>¿Cómo se calcula?</h3>
@@ -123,7 +122,7 @@ export function Calendario({ d, cat }) {
     <>
       <section className="tarjeta">
         <div className="fila-entre">
-          <h3>Mapa de Calor de Gastos</h3>
+          <h3>Mapa de calor de gastos</h3>
           <input type="month" value={mes} onChange={(e) => { setMes(e.target.value); setSel(null) }} style={{ width: 'auto' }} />
         </div>
         <p className="tenue">Total: <b className="txt">{money(total)}</b> · Días con gastos: {diasConGasto} de {diasMes} · Días sin gastar: <b className="pos">{diasMes - diasConGasto}</b></p>
@@ -146,16 +145,16 @@ export function Calendario({ d, cat }) {
         {sel && (
           <div className="detalle-dia">
             <h4>{sel} de {new Date(y, m - 1, 15).toLocaleDateString('es-CO', { month: 'long' })}</h4>
-            {movsDia.length === 0 ? <p className="tenue">No hubo gastos este día. 💪</p> : (
+            {movsDia.length === 0 ? <p className="tenue">No hubo gastos este día.</p> : (
               <ul className="lista">{movsDia.map((x) => (
-                <li key={x.id}>{nombreCat(x.categoria_id)?.icono || '💸'} {cap(x.descripcion || x.lugar) || nombreCat(x.categoria_id)?.nombre || 'Gasto'}<b className="neg">{money(x.monto)}</b></li>
+                <li key={x.id}>{nombreCat(x.categoria_id)?.icono} {cap(x.descripcion || x.lugar) || nombreCat(x.categoria_id)?.nombre || 'Gasto'}<b className="neg">{money(x.monto)}</b></li>
               ))}</ul>
             )}
           </div>
         )}
       </section>
       <section className="tarjeta">
-        <h3>Gasto Promedio por Día de la Semana</h3>
+        <h3>Gasto promedio por día de la semana</h3>
         <p className="tenue">Últimos 90 días. {peorDia?.promedio > 0 && <>El día que más gasta es el <b className="txt">{peorDia.nombre}</b>.</>}</p>
         <div className="grafico"><ResponsiveContainer width="99%" height={220}>
           <BarChart data={semana}>
@@ -163,7 +162,7 @@ export function Calendario({ d, cat }) {
             <XAxis dataKey="dia" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} width={44} />
             <Tooltip {...tooltip} />
             <Bar isAnimationActive={false} dataKey="promedio" name="Promedio" radius={[6, 6, 0, 0]}>
-              {semana.map((s) => <Cell key={s.dia} fill={s === peorDia ? EGRESOS : COLORES[0]} />)}
+              {semana.map((s) => <Cell key={s.dia} fill={s === peorDia ? LINEA : NEUTRO} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer></div>
@@ -182,38 +181,38 @@ export function Hormiga({ d, cat }) {
   const maxG = h.grupos[0]?.total || 1
   return (
     <>
-      <section className="tarjeta destacado hormiga">
-        <span className="tenue">🐜 Gastos Hormiga · Últimos {dias} días</span>
+      <section className="tarjeta destacado">
+        <span className="tenue">Gastos hormiga · Últimos {dias} días</span>
         <strong className="cifra-grande">{money(h.total)}</strong>
         <small className="tenue">{h.n} compras pequeñas</small>
         <div className="ecuacion">
-          <div><small className="tenue">Al Mes</small><b>{money(h.mensual)}</b></div>
-          <div><small className="tenue">Al Año</small><b className="neg">{money(h.anual)}</b></div>
+          <div><small className="tenue">Al mes</small><b>{money(h.mensual)}</b></div>
+          <div><small className="tenue">Al año</small><b className="neg">{money(h.anual)}</b></div>
         </div>
         {h.anual > 0 && <p className="aviso-suave">Si reduce estos gastos a la mitad, ahorraría unos <b>{money(h.anual / 2)}</b> al año.</p>}
       </section>
       <section className="tarjeta">
         <div className="filtros abierto" style={{ display: 'grid', padding: 0 }}>
-          <label>Considerar Hormiga si el Gasto es Menor o Igual a
+          <label>Considerar hormiga si el gasto es menor o igual a
             <select value={umbral} onChange={(e) => setUmbral(Number(e.target.value))}>
               {[5000, 10000, 15000, 20000, 30000, 50000].map((v) => <option key={v} value={v}>{money(v)}</option>)}
             </select>
           </label>
           <label>Periodo
             <select value={dias} onChange={(e) => setDias(Number(e.target.value))}>
-              <option value={30}>Últimos 30 Días</option><option value={90}>Últimos 90 Días</option><option value={180}>Últimos 6 Meses</option>
+              <option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option><option value={180}>Últimos 6 meses</option>
             </select>
           </label>
         </div>
         <small className="tenue">También se incluyen todos los gastos de la categoría "Hormiga", sin importar el monto.</small>
       </section>
       <section className="tarjeta">
-        <h3>¿Dónde se Va el Dinero?</h3>
-        {h.grupos.length === 0 && <p className="tenue">No se detectaron gastos hormiga en este periodo. ¡Excelente! 🎉</p>}
+        <h3>¿Dónde se va el dinero?</h3>
+        {h.grupos.length === 0 && <p className="tenue">No se detectaron gastos hormiga en este periodo.</p>}
         {h.grupos.slice(0, 15).map((g) => (
           <div key={g.nombre} className="tope">
             <div className="fila-entre"><span>{cap(g.nombre)} <span className="tenue">· {g.n} {g.n === 1 ? 'vez' : 'veces'}</span></span><span>{money(g.total)}</span></div>
-            <div className="barra"><div style={{ width: (g.total / maxG) * 100 + '%', background: 'var(--naranja)' }} /></div>
+            <div className="barra"><div style={{ width: (g.total / maxG) * 100 + '%', background: g === h.grupos[0] ? 'var(--acento)' : NEUTRO }} /></div>
           </div>
         ))}
       </section>

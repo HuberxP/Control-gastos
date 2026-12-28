@@ -35,14 +35,14 @@ export default function Charla({ r, hay, puede, permiso, onCambio }) {
 
   return (
     <div className="charla">
-      <h4 className="icono-texto"><MessageCircle size={17} aria-hidden="true" /> Pregunte o Pida Cambios</h4>
+      <h4 className="icono-texto"><MessageCircle size={17} aria-hidden="true" /> Pregunte o pida cambios</h4>
       {(chat.length > 0 || enviando) && (
         <ul className="mensajes" aria-live="polite">
           {chat.map((m, n) => <li key={n} className={m.de === 'ia' ? 'de-ia' : 'de-usuario'}>{m.texto}{m.receta && <small className="pos">Receta actualizada</small>}</li>)}
           {enviando && <><li className="de-usuario">{enviando}</li><li className="de-ia tenue">Pensando…</li></>}
         </ul>
       )}
-      {anterior && !enviando && <button className="btn-link icono-texto" onClick={deshacer}><Undo2 size={16} aria-hidden="true" /> Volver a la Receta Anterior</button>}
+      {anterior && !enviando && <button className="btn-link icono-texto" onClick={deshacer}><Undo2 size={16} aria-hidden="true" /> Volver a la receta anterior</button>}
       {error && <p className="error">{error}</p>}
       {permiso}
       <form className="charla-enviar" onSubmit={enviar}>

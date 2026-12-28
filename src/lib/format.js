@@ -2,8 +2,9 @@
 const cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
 export const money = (n) => cop.format(Number(n || 0))
 
+// Fecha para mostrar: «28 de dic». Solo lleva el año cuando no es el actual: «15 de ene de 2027».
 export const fechaLarga = (d) =>
-  new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short', ...(d.slice(0, 4) !== hoyCO().slice(0, 4) && { year: 'numeric' }) })
 
 export const nombreMes = (ym) => {
   const [y, m] = ym.split('-').map(Number)

@@ -29,13 +29,13 @@ export default function Login() {
     <div className="centro">
       <form className="tarjeta login" onSubmit={entrar}>
         <h1><img src="/esx-logo.png" alt="ESX" className="login-logo" /></h1>
-        <label>Correo Electrónico<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>Correo electrónico<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         {modo === 'password' && (
           <label>Contraseña<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         )}
-        <BotonGuardar ocupado={cargando}>{cargando ? 'Ingresando…' : modo === 'password' ? 'Iniciar Sesión' : 'Enviar Enlace'}</BotonGuardar>
+        <BotonGuardar ocupado={cargando}>{cargando ? 'Ingresando…' : modo === 'password' ? 'Iniciar sesión' : 'Enviar enlace'}</BotonGuardar>
         <button type="button" className="btn-link" onClick={() => setModo(modo === 'password' ? 'link' : 'password')}>
-          {modo === 'password' ? 'Ingresar con Enlace por Correo' : 'Ingresar con Contraseña'}
+          {modo === 'password' ? 'Ingresar con enlace por correo' : 'Ingresar con contraseña'}
         </button>
         {msg && <p className="aviso">{msg}</p>}
       </form>

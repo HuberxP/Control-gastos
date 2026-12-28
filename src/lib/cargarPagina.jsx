@@ -37,7 +37,7 @@ export class LimiteError extends Component {
     if (!this.state.error) return this.props.children
     return (
       <section className="tarjeta vacio" role="alert">
-        <h3>No Se Pudo Abrir Esta Sección</h3>
+        <h3>No se pudo abrir esta sección</h3>
         <p className="tenue">Revise su conexión y recargue la aplicación. Sus datos guardados no se ven afectados.</p>
         <button className="btn" onClick={() => window.location.reload()}><RefreshCw size={18} aria-hidden="true" /> Recargar</button>
       </section>

@@ -33,10 +33,10 @@ const NAV = [
     ['/asesor', 'Asesor IA', Sparkles],
   ]],
   ['Trabajo', [
-    ['/jornada', 'Jornada Laboral', Clock],
-    ['/horario', 'Mi Horario', CalendarDays],
+    ['/jornada', 'Jornada laboral', Clock],
+    ['/horario', 'Mi horario', CalendarDays],
   ]],
-  ['Hogar', [['/mercado', 'Despensa y Mercado', ShoppingBasket]]],
+  ['Hogar', [['/mercado', 'Despensa y mercado', ShoppingBasket]]],
   ['General', [['/ajustes', 'Ajustes', Settings]]],
 ]
 
@@ -84,8 +84,8 @@ export default function App() {
       <div className={'actividad' + (actividad ? ' activa' : '')} aria-hidden="true" />
       <Avisos />
       <header className="barra-superior">
-        <button className="nav-toggle solo-movil" onClick={() => setAbierto(true)} aria-label="Abrir Menú" aria-expanded={abierto} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
-        <button className="nav-toggle solo-escritorio" onClick={alternarNav} aria-label={plegado ? 'Expandir Menú' : 'Contraer Menú'} title={plegado ? 'Expandir Menú' : 'Contraer Menú'} aria-expanded={!plegado} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
+        <button className="nav-toggle solo-movil" onClick={() => setAbierto(true)} aria-label="Abrir menú" aria-expanded={abierto} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
+        <button className="nav-toggle solo-escritorio" onClick={alternarNav} aria-label={plegado ? 'Expandir menú' : 'Contraer menú'} title={plegado ? 'Expandir menú' : 'Contraer menú'} aria-expanded={!plegado} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
         <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
       </header>
       {abierto && <div className="nav-fondo" onClick={() => setAbierto(false)} />}
@@ -93,7 +93,7 @@ export default function App() {
       <nav id="menu" className={'nav' + (abierto ? ' abierto' : '')} aria-label="Menú principal">
         <div className="nav-cabecera solo-movil">
           <b>Menú</b>
-          <button className="nav-toggle nav-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar Menú"><X size={20} aria-hidden="true" /></button>
+          <button className="nav-toggle nav-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar menú"><X size={20} aria-hidden="true" /></button>
         </div>
         {NAV.map(([grupo, enlaces]) => (
           <div key={grupo} className="nav-grupo">
@@ -107,8 +107,8 @@ export default function App() {
           </div>
         ))}
         <div className="nav-pie">
-          {disponible && <button className="nav-link" title="Instalar App" onClick={instalar}><Download size={20} aria-hidden="true" /><span className="nav-label">Instalar App</span></button>}
-          <button className="nav-link salir" title="Cerrar Sesión" onClick={() => supabase.auth.signOut()}><LogOut size={20} aria-hidden="true" /><span className="nav-label">Cerrar Sesión</span></button>
+          {disponible && <button className="nav-link" title="Instalar app" onClick={instalar}><Download size={20} aria-hidden="true" /><span className="nav-label">Instalar app</span></button>}
+          <button className="nav-link salir" title="Cerrar sesión" onClick={() => supabase.auth.signOut()}><LogOut size={20} aria-hidden="true" /><span className="nav-label">Cerrar sesión</span></button>
         </div>
       </nav>
       {['/', '/movimientos', '/deudas'].includes(pathname) && (

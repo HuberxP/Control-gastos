@@ -79,31 +79,31 @@ export default function Asesor() {
 
   return (
     <div className="stack">
-      <h2>Asesor Financiero IA <small className="tenue">DeepSeek</small></h2>
+      <h2>Asesor financiero IA <small className="tenue">DeepSeek</small></h2>
       <section className="tarjeta">
         <p className="tenue">No se envía ninguna información sin su aprobación previa. Solo se comparten totales por mes y categoría, saldos y deudas anonimizadas; nunca descripciones ni nombres de personas.</p>
         <div className="grid-2">
           <label>Periodo
-            <select value={meses} onChange={(e) => setMeses(Number(e.target.value))}><option value={1}>Mes Actual</option><option value={3}>Últimos 3 Meses</option><option value={6}>Últimos 6 Meses</option></select>
+            <select value={meses} onChange={(e) => setMeses(Number(e.target.value))}><option value={1}>Mes actual</option><option value={3}>Últimos 3 meses</option><option value={6}>Últimos 6 meses</option></select>
           </label>
-          <label>Consulta Específica (Opcional)<input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Ej.: ¿Cómo puedo ahorrar $500.000 al mes?" /></label>
+          <label>Consulta específica (opcional)<input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Ej.: ¿Cómo ahorro más?" /></label>
         </div>
-        <BotonGuardar onClick={preparar} ocupado={estado === 'preparando'}>{estado === 'preparando' ? 'Preparando…' : '1. Preparar Datos'}</BotonGuardar>
+        <BotonGuardar onClick={preparar} ocupado={estado === 'preparando'}>{estado === 'preparando' ? 'Preparando…' : '1. Preparar datos'}</BotonGuardar>
       </section>
 
       {datos && (
         <section className="tarjeta">
-          <h3>Vista Previa de los Datos a Enviar</h3>
+          <h3>Vista previa de los datos a enviar</h3>
           <pre className="json">{JSON.stringify(datos, null, 2)}</pre>
           <label className="check"><input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} /> Autorizo el envío de estos datos a DeepSeek para este análisis.</label>
-          <BotonGuardar disabled={!acepto} ocupado={estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : '2. Solicitar Análisis'}</BotonGuardar>
+          <BotonGuardar disabled={!acepto} ocupado={estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : '2. Solicitar análisis'}</BotonGuardar>
         </section>
       )}
 
       {error && <p className="error">{error}</p>}
       {respuesta && (
         <section className="tarjeta">
-          <h3>Resultado del Análisis</h3>
+          <h3>Resultado del análisis</h3>
           <Markdown texto={respuesta.texto} />
           {avisoGuardado && <p className="tenue">{avisoGuardado}</p>}
           {respuesta.uso && <small className="tenue">Modelo {respuesta.modelo} · {respuesta.uso.total_tokens} tokens</small>}
@@ -112,8 +112,8 @@ export default function Asesor() {
 
       {!respuesta && ultimo.data && (
         <section className="tarjeta">
-          <h3>Último Análisis Guardado</h3>
-          <p className="tenue">{new Date(ultimo.data.creado).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' })} · {ultimo.data.origen === 'alexa' ? 'Pedido por Alexa' : 'Pedido en la Aplicación'}</p>
+          <h3>Último análisis guardado</h3>
+          <p className="tenue">{new Date(ultimo.data.creado).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' })} · {ultimo.data.origen === 'alexa' ? 'Pedido por Alexa' : 'Pedido en la aplicación'}</p>
           <Markdown texto={ultimo.data.resumen} />
         </section>
       )}

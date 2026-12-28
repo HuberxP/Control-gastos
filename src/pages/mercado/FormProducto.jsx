@@ -69,17 +69,17 @@ export default function FormProducto({ titulo, inicial, productos = [], enLista 
             </div>
           )}
         <div className="cantidad-medida">
-          <label>Cantidad (Opcional)<input inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} placeholder="Sin medir" /></label>
+          <label>Cantidad (opcional)<input inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} placeholder="Sin medir" /></label>
           <div className="chips chips-cat" role="group" aria-label="Medida">{Object.entries(MEDIDAS).map(([id, [, , etiqueta]]) => <button type="button" key={id} className={'chip-opcion' + (medida === id ? ' activo' : '')} aria-pressed={medida === id} onClick={() => setMedida(id)}>{etiqueta}</button>)}</div>
         </div>
-        {conVence && <div className="campo"><span className="campo-titulo">Fecha de Vencimiento (Opcional)</span><CampoFecha key={vuelta} valor={vence} onChange={setVence} etiqueta="Fecha de Vencimiento" /></div>}
-        {conComida && <label>¿Para Qué Comida? (Opcional)<input value={para} maxLength={120} onChange={(e) => setPara(e.target.value)} placeholder="Ej.: Sancocho del domingo" /></label>}
+        {conVence && <div className="campo"><span className="campo-titulo">Fecha de vencimiento (opcional)</span><CampoFecha key={vuelta} valor={vence} onChange={setVence} etiqueta="Fecha de vencimiento" /></div>}
+        {conComida && <label>¿Para qué comida? (opcional)<input value={para} maxLength={120} onChange={(e) => setPara(e.target.value)} placeholder="Ej.: Sancocho del domingo" /></label>}
         {error && <p className="error">{error}</p>}
         <div className="fila-entre">
           {onEliminar ? <button type="button" className="btn-peligro" onClick={async () => { try { await onEliminar(); onClose() } catch (e) { setError(e.message) } }}>Eliminar</button>
             : <button type="button" className="btn-sec" onClick={onClose}>{anadidos.length ? 'Terminar' : 'Cancelar'}</button>}
           <div className="fila">
-            {inicial ? <button type="button" className="btn-sec" onClick={onClose}>Cancelar</button> : <button type="button" className="btn-sec" disabled={ocupado} onClick={() => guardar(true)}>Guardar y Otro</button>}
+            {inicial ? <button type="button" className="btn-sec" onClick={onClose}>Cancelar</button> : <button type="button" className="btn-sec" disabled={ocupado} onClick={() => guardar(true)}>Guardar y otro</button>}
             <button className="btn" disabled={ocupado}>Guardar</button>
           </div>
         </div>

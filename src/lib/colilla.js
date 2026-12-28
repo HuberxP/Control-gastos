@@ -93,15 +93,15 @@ export function parsearColilla(lineasOriginales) {
 // ---------- 3. Clasificación ----------
 // Categorías de horas que puede traer una colilla (las de la app + dominical con hora completa).
 export const CATS_HORAS = [...CATEGORIAS.filter(([k]) => k !== 'ord_diu'),
-  ['dom_diu_completo', 'Dominical/Festiva Diurna (hora completa)'], ['dom_noc_completo', 'Dominical/Festiva Nocturna (hora completa)']]
+  ['dom_diu_completo', 'Dominical/festiva diurna (hora completa)'], ['dom_noc_completo', 'Dominical/festiva nocturna (hora completa)']]
 // Para comparar con las marcaciones, la "hora completa" cuenta como la dominical ordinaria.
 const EQUIV_APP = { dom_diu_completo: 'ord_dom_diu', dom_noc_completo: 'ord_dom_noc' }
 const NO_BASE_APORTES = ['auxilio', 'prima', 'no_salarial']
 export const TIPOS_CONCEPTO = [
-  ['salario', 'Salario'], ['auxilio', 'Auxilio de Transporte'],
+  ['salario', 'Salario'], ['auxilio', 'Auxilio de transporte'],
   ...CATS_HORAS,
-  ['prima', 'Prima de Servicios'], ['no_salarial', 'Bonificación No Salarial'], ['otro', 'Otro Devengado'],
-  ['salud', 'Aporte Salud'], ['pension', 'Aporte Pensión'], ['otra_deduccion', 'Otra Deducción'],
+  ['prima', 'Prima de servicios'], ['no_salarial', 'Bonificación no salarial'], ['otro', 'Otro devengado'],
+  ['salud', 'Aporte salud'], ['pension', 'Aporte pensión'], ['otra_deduccion', 'Otra deducción'],
 ]
 export const nombreTipo = (k) => (TIPOS_CONCEPTO.find(([x]) => x === k) || [k, k])[1]
 export const ES_HORAS = (k) => CATS_HORAS.some(([c]) => c === k)

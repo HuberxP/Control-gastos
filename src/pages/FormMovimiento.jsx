@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { guardarMovimiento, borrarMovimiento, revisarTope, guardarTercero, guardarCategoria, getDeudas, guardarDeuda } from '../lib/data'
+import { BriefcaseBusiness, HandCoins, Handshake, Plus, ReceiptText, ShoppingCart, Tag, Users, X } from 'lucide-react'
 import { money, hoyCO } from '../lib/format'
 import { TIPO_MOV } from '../lib/etiquetas'
 import { BancoLogo } from '../lib/bancos'
@@ -14,15 +15,15 @@ import BuscadorTercero from '../lib/BuscadorTercero'
 //  - Ingreso + Cobro de Deuda → me pagan algo que me deben (me_deben, abono)
 const MOTIVOS = {
   egreso: [
-    { id: 'propio', icono: '🛒', nombre: 'Gasto Propio', ayuda: 'Compras, servicios y gastos del día a día.' },
-    { id: 'prestamo', icono: '🤝', nombre: 'Préstamo', ayuda: 'Le presta dinero a alguien. Quedará en Deudas → Por Cobrar.' },
-    { id: 'familia', icono: '👨‍👩‍👧', nombre: 'Regalo a Familiar', ayuda: 'Dinero enviado a su familia, sin esperar devolución.' },
-    { id: 'pago', icono: '🧾', nombre: 'Pago de Deuda', ayuda: 'Abona a algo que usted debe.' },
+    { id: 'propio', Icono: ShoppingCart, nombre: 'Gasto propio', ayuda: 'Compras, servicios y gastos del día a día.' },
+    { id: 'prestamo', Icono: Handshake, nombre: 'Préstamo', ayuda: 'Le presta dinero a alguien. Quedará en Deudas → Por cobrar.' },
+    { id: 'familia', Icono: Users, nombre: 'Regalo a familiar', ayuda: 'Dinero enviado a su familia, sin esperar devolución.' },
+    { id: 'pago', Icono: ReceiptText, nombre: 'Pago de deuda', ayuda: 'Abona a algo que usted debe.' },
   ],
   ingreso: [
-    { id: 'propio', icono: '💼', nombre: 'Ingreso Propio', ayuda: 'Nómina, ventas, trabajos o cualquier ingreso suyo.' },
-    { id: 'prestamo', icono: '🤝', nombre: 'Préstamo Recibido', ayuda: 'Alguien le presta dinero. Quedará en Deudas → Por Pagar.' },
-    { id: 'cobro', icono: '💚', nombre: 'Cobro de Deuda', ayuda: 'Alguien le paga lo que le debía.' },
+    { id: 'propio', Icono: BriefcaseBusiness, nombre: 'Ingreso propio', ayuda: 'Nómina, ventas, trabajos o cualquier ingreso suyo.' },
+    { id: 'prestamo', Icono: Handshake, nombre: 'Préstamo recibido', ayuda: 'Alguien le presta dinero. Quedará en Deudas → Por pagar.' },
+    { id: 'cobro', Icono: HandCoins, nombre: 'Cobro de deuda', ayuda: 'Alguien le paga lo que le debía.' },
   ],
 }
 const DIRECCION = { prestamo: { egreso: 'me_deben', ingreso: 'debo' }, pago: { egreso: 'debo' }, cobro: { ingreso: 'me_deben' } }
@@ -124,12 +125,12 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
         deuda_id, deuda_rol,
       })
       onSaved()
-    }, m.id ? 'Movimiento Actualizado' : `Movimiento Guardado: ${money(m.monto)}`)
+    }, m.id ? 'Movimiento actualizado' : `Movimiento guardado: ${money(m.monto)}`)
   }
 
   const borrar = () => {
     if (!confirm('¿Desea eliminar este movimiento? Esta acción no se puede deshacer.')) return
-    enviar(async () => { await borrarMovimiento(m.id); onSaved() }, 'Movimiento Eliminado')
+    enviar(async () => { await borrarMovimiento(m.id); onSaved() }, 'Movimiento eliminado')
   }
 
   const chipsCuenta = ({ campo, excluir }) => (
@@ -145,7 +146,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar} noValidate>
-        <h3>{m.id ? 'Editar Movimiento' : 'Nuevo Movimiento'}</h3>
+        <h3>{m.id ? 'Editar movimiento' : 'Nuevo movimiento'}</h3>
 
         <div className="segmentado">
           {['egreso', 'ingreso', 'transferencia'].map((t) => (
@@ -161,13 +162,13 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
           <div className="campo">
             <span className="campo-titulo">{m.tipo === 'egreso' ? '¿Para qué fue este dinero?' : '¿De dónde viene este dinero?'}</span>
             {esDeudaExistente ? (
-              <p className="aviso-suave">{motivoActual?.icono} {motivoActual?.nombre} · Vinculado a una deuda (no se puede cambiar al editar).</p>
+              <p className="aviso-suave">{motivoActual?.nombre} · Vinculado a una deuda (no se puede cambiar al editar).</p>
             ) : (
               <>
                 <div className="motivos">
                   {motivos.map((x) => (
                     <button type="button" key={x.id} className={'motivo' + (motivo === x.id ? ' activo' : '')} onClick={() => cambiarMotivo(x.id)}>
-                      <span>{x.icono}</span>{x.nombre}
+                      <x.Icono size={22} aria-hidden="true" />{x.nombre}
                     </button>
                   ))}
                 </div>
@@ -189,7 +190,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
             <span className="campo-titulo">{motivo === 'prestamo' ? 'Registrar en' : 'Deuda que se abona'}</span>
             <div className="chips">
               {motivo === 'prestamo' && (
-                <button type="button" className={'chip-opcion' + (deudaElegida === 'nueva' ? ' activo' : '')} onClick={() => setDeudaElegida('nueva')}>＋ Nueva Deuda</button>
+                <button type="button" className={'chip-opcion' + (deudaElegida === 'nueva' ? ' activo' : '')} onClick={() => setDeudaElegida('nueva')}><Plus size={16} aria-hidden="true" /> Nueva deuda</button>
               )}
               {deudasCandidatas.map((d) => (
                 <button type="button" key={d.id} className={'chip-opcion' + (deudaElegida === String(d.id) ? ' activo' : '')} onClick={() => setDeudaElegida(String(d.id))}>
@@ -203,12 +204,12 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
         )}
 
         <div className="campo">
-          <span className="campo-titulo">{m.tipo === 'transferencia' ? 'Cuenta de Origen' : m.tipo === 'egreso' ? 'Sale de la Cuenta' : 'Entra a la Cuenta'}</span>
+          <span className="campo-titulo">{m.tipo === 'transferencia' ? 'Cuenta de origen' : m.tipo === 'egreso' ? 'Sale de la cuenta' : 'Entra a la cuenta'}</span>
           {chipsCuenta({ campo: 'cuenta_id' })}
         </div>
         {m.tipo === 'transferencia' && (
           <div className="campo">
-            <span className="campo-titulo">Cuenta de Destino</span>
+            <span className="campo-titulo">Cuenta de destino</span>
             {chipsCuenta({ campo: 'cuenta_destino_id', excluir: m.cuenta_id })}
           </div>
         )}
@@ -220,10 +221,10 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
               {cats.map((c) => (
                 <button type="button" key={c.id} className={'chip-opcion' + (String(m.categoria_id) === String(c.id) ? ' activo' : '')}
                   onClick={() => { const v = String(m.categoria_id) === String(c.id) ? '' : c.id; setM({ ...m, categoria_id: v }); chequearTope(v, m.monto) }}>
-                  <span>{c.icono || '🏷️'}</span>{c.nombre}
+                  {c.icono ? <span>{c.icono}</span> : <Tag size={16} aria-hidden="true" />}{c.nombre}
                 </button>
               ))}
-              {!nuevaCat && <button type="button" className="chip-opcion chip-nueva" onClick={() => setNuevaCat({ nombre: '', icono: '🏷️' })}>＋ Nueva Categoría</button>}
+              {!nuevaCat && <button type="button" className="chip-opcion chip-nueva" onClick={() => setNuevaCat({ nombre: '', icono: '🏷️' })}><Plus size={16} aria-hidden="true" /> Nueva categoría</button>}
             </div>
             {nuevaCat && (
               <div className="nueva-cat">
@@ -235,7 +236,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
                     onChange={(e) => setNuevaCat({ ...nuevaCat, nombre: e.target.value })}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); crearCategoria() } }} style={{ flex: 1, width: 'auto' }} />
                   <button type="button" className="btn" onClick={crearCategoria}>Crear</button>
-                  <button type="button" className="btn-sec" onClick={() => setNuevaCat(null)}>✕</button>
+                  <button type="button" className="btn-sec" onClick={() => setNuevaCat(null)} aria-label="Cancelar"><X size={18} aria-hidden="true" /></button>
                 </div>
               </div>
             )}
@@ -244,7 +245,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
 
         {motivo === 'propio' && m.tipo !== 'transferencia' && (
           <details className="opcional" open={!!m.tercero_id}>
-            <summary>Persona o Entidad (Opcional)</summary>
+            <summary>Persona o entidad (opcional)</summary>
             <BuscadorTercero terceros={terceros} valor={m.tercero_id} onElegir={(id) => setM({ ...m, tercero_id: id })} onCrear={crearTercero} />
           </details>
         )}

@@ -1,3 +1,5 @@
+import { Banknote, Landmark } from 'lucide-react'
+
 // Catálogo de bancos y billeteras de Colombia con sus colores de marca.
 // Los "logos" son insignias SVG con los colores y el nombre de cada entidad.
 // Si quieres el logo oficial, guarda un archivo en public/bancos/<id>.svg (o .png)
@@ -13,8 +15,8 @@ export const BANCOS = [
   { id: 'uala', nombre: 'Ualá', tipo: 'banco', fondo: '#3E6BFD', texto: '#fff', sigla: 'U' },
   { id: 'davivienda', nombre: 'Davivienda', tipo: 'banco', fondo: '#ED1C27', texto: '#fff', sigla: 'D' },
   { id: 'bogota', nombre: 'Banco de Bogotá', tipo: 'banco', fondo: '#002E6D', texto: '#fff', sigla: 'BdB' },
-  { id: 'efectivo', nombre: 'Efectivo', tipo: 'efectivo', fondo: '#15803D', texto: '#fff', emoji: '💵' },
-  { id: 'otro', nombre: 'Otro', tipo: 'otro', fondo: '#334155', texto: '#fff', emoji: '🏦' },
+  { id: 'efectivo', nombre: 'Efectivo', tipo: 'efectivo', fondo: '#15803D', texto: '#fff', Icono: Banknote },
+  { id: 'otro', nombre: 'Otro', tipo: 'otro', fondo: '#334155', texto: '#fff', Icono: Landmark },
 ]
 export const bancoPorId = (id) => BANCOS.find((b) => b.id === id)
 
@@ -37,7 +39,7 @@ export function BancoLogo({ banco, color, nombre, size = 36 }) {
     <svg width={size} height={size} viewBox="0 0 40 40" style={{ flex: 'none' }} aria-label={b.nombre}>
       <rect width="40" height="40" rx="11" fill={b.fondo} />
       {b.path ? <g transform="translate(8 8) scale(1)"><path d={b.path} fill={b.texto} /></g>
-        : b.emoji ? <text x="20" y="27" textAnchor="middle" fontSize="20">{b.emoji}</text>
+        : b.Icono ? <b.Icono x={8} y={8} size={24} color={b.texto} aria-hidden="true" />
         : <text x="20" y={20 + fs * 0.36} textAnchor="middle" fontSize={fs} fontWeight="800" fill={b.texto} fontFamily="system-ui, Arial" letterSpacing="-0.5">{sigla}</text>}
     </svg>
   )

@@ -104,10 +104,10 @@ export const nombreQuincena = ({ ym, tipo }) => {
 
 // ---------- Cálculo ----------
 export const CATEGORIAS = [
-  ['ord_diu', 'Ordinaria Diurna'], ['ord_noc', 'Recargo Nocturno'],
-  ['ord_dom_diu', 'Dominical/Festiva Diurna'], ['ord_dom_noc', 'Dominical/Festiva Nocturna'],
-  ['extra_diu', 'Extra Diurna'], ['extra_noc', 'Extra Nocturna'],
-  ['extra_dom_diu', 'Extra Dominical/Festiva Diurna'], ['extra_dom_noc', 'Extra Dominical/Festiva Nocturna'],
+  ['ord_diu', 'Ordinaria diurna'], ['ord_noc', 'Recargo nocturno'],
+  ['ord_dom_diu', 'Dominical/festiva diurna'], ['ord_dom_noc', 'Dominical/festiva nocturna'],
+  ['extra_diu', 'Extra diurna'], ['extra_noc', 'Extra nocturna'],
+  ['extra_dom_diu', 'Extra dominical/festiva diurna'], ['extra_dom_noc', 'Extra dominical/festiva nocturna'],
 ]
 // Porcentaje que se paga ADEMÁS del salario por cada hora de la categoría.
 // Las horas ordinarias ya están pagadas en el salario: solo se suma el recargo (ej. nocturna 35 %).
@@ -245,7 +245,7 @@ export function resumenPeriodo(turnos, config, { desde, hasta, tipo }, ahora = D
   const alertas = []
   if (config.salario_base > 0 && config.salario_base < smmlv) alertas.push(`El salario base es menor que el mínimo legal de ${anio} ($${smmlv.toLocaleString('es-CO')}). Si su jornada es completa, revíselo.`)
   const maxSem = jornadaMaxima(hasta)
-  for (const [lunes, m] of Object.entries(semanas)) if (m / 60 > maxSem + 12) alertas.push(`La semana del ${lunes.slice(8)}/${lunes.slice(5, 7)}/${lunes.slice(0, 4)} suma ${(m / 60).toFixed(1)} h: supera la jornada máxima más 12 h extra permitidas.`)
+  for (const [lunes, m] of Object.entries(semanas)) if (m / 60 > maxSem + 12) alertas.push(`La semana del ${new Date(lunes + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} suma ${(m / 60).toFixed(1)} h: supera la jornada máxima más 12 h extra permitidas.`)
   const dias = new Set(filas.filter((r) => r.trabajados > 0).map((r) => r.dia)).size
   return { dias, filas: filas.sort((a, b) => (a.turno.entrada < b.turno.entrada ? 1 : -1)), tot, semanas, pago, alertas, smmlv, auxilioLegal: auxilio }
 }
