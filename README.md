@@ -77,11 +77,13 @@ npx netlify dev              # frontend + función del asesor
 - **Lista de Compras:** ingredientes por comprar y para qué comida son. Lo comprado pasa a su sección de la despensa.
 - **Recetas:** DeepSeek propone tres, en modo Ahorro o Libre, con lo que hay en casa. Quedan guardadas; qué falta se calcula en la app contra la despensa actual. En Ahorro se puede incluir, si se marca, el presupuesto de comida por día de `plan_dinero()`.
 - **Favoritas y receta elegida:** `recetas.favorita` y `recetas.elegida` (máximo una, con `elegir_receta()`). La lista de compras muestra qué falta para las favoritas (`faltanFavoritas()` en `src/lib/mercado.js`).
-- **Compartido con Alexa:** `server/recetas.js` (pedir recetas a DeepSeek) y `src/lib/mercado.js` (comparar con la despensa); ninguno tiene dependencias.
+- **Cocinar:** al elegir una receta, lo que falta pasa a la lista de compras, la receta queda en verde, sus pasos se marcan (`recetas.hechos` y `paso`) y se puede charlar con la IA para reformularla (`recetas.chat`). «Ya la Preparé» la anota en `recetas_preparadas`, y la app avisa si se repite.
+- **Tiempo antes del turno:** sale del horario; una receta alcanza si su duración más 45 minutos cabe antes de la entrada (`src/lib/cocina.js`). A DeepSeek solo van los minutos libres, no el horario.
+- **Compartido con Alexa:** `src/lib/cocina.js`, `server/recetas.js` (pedir recetas a DeepSeek) y `src/lib/mercado.js` (comparar con la despensa); ninguno usa red ni navegador, salvo la llamada a DeepSeek.
 - **Precios:** `server/mercado.js` usa la búsqueda web de DeepSeek (`deepseek_web_search`, que no filtra por ubicación) de a cuatro productos. Se descarta todo precio cuya página no esté entre las fuentes de la búsqueda; eso no garantiza que el precio sea exacto ni que esté vigente en la tienda.
 - **Historial:** `consultas_precios` guarda cada consulta, también las que no encuentran nada, y se reutiliza 7 días por producto y ciudad.
 - **Permiso:** nada se envía sin marcar la autorización, que se recuerda en el navegador.
-- Requiere `supabase/migrations/20261228_despensa.sql`, `20261228_despensa_secciones.sql` y `20261228_recetas_favoritas.sql`. Pruebas: `npm run test:mercado` y `supabase/pruebas/escenarios_despensa.sql`.
+- Requiere `supabase/migrations/20261228_despensa.sql`, `20261228_despensa_secciones.sql`, `20261228_recetas_favoritas.sql` y `20261228_cocina.sql`. Pruebas: `npm run test:mercado` y `supabase/pruebas/escenarios_despensa.sql`.
 
 ## Alexa (skill privada, solo para el propietario)
 

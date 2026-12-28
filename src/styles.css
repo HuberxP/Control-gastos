@@ -599,3 +599,13 @@ button, a, summary, label.check, select, .clic { touch-action:manipulation; }
 .btn-link:disabled { opacity:.45; cursor:default; }
 .campo > .campo-fecha { flex:none; }
 .estrella { margin-left:.35rem; vertical-align:-2px; } .falta-favorita { flex:1; min-width:0; display:flex; flex-direction:column; padding:.55rem 0; }
+.receta.elegida { border-color:var(--pos); background:color-mix(in srgb, var(--pos) 13%, var(--card)); box-shadow:0 0 0 1px var(--pos) inset; }
+.nota-receta { display:flex; align-items:flex-start; gap:.3rem; margin-top:.15rem; } .nota-receta svg { flex:none; margin-top:.15rem; }
+.pasos-marcar { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.35rem; } .pasos-marcar li { padding:.15rem .6rem; border-left:3px solid transparent; border-radius:8px; }
+.pasos-marcar .check { align-items:flex-start; gap:.7rem; padding:.45rem 0; font-size:.95rem; cursor:pointer; } .pasos-marcar input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--pos); }
+.pasos-marcar .actual { border-left-color:var(--pos); background:color-mix(in srgb, var(--pos) 10%, transparent); } .pasos-marcar .hecho span { color:var(--tenue); text-decoration:line-through; }
+.consejo { display:flex; gap:.55rem; margin:.2rem 0; padding:.6rem .75rem; background:var(--hundido); border-radius:10px; font-size:.92rem; } .consejo svg { flex:none; color:var(--naranja); }
+.charla { display:flex; flex-direction:column; gap:.55rem; } .mensajes { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.4rem; max-height:320px; overflow-y:auto; }
+.mensajes li { max-width:86%; padding:.5rem .75rem; border-radius:12px; font-size:.92rem; overflow-wrap:anywhere; } .mensajes small { display:block; font-weight:600; }
+.de-ia { align-self:flex-start; background:var(--hundido); } .de-usuario { align-self:flex-end; background:var(--hover); }
+.charla-enviar { display:flex; gap:.5rem; } .charla-enviar input { flex:1; min-width:0; } .charla-enviar .btn { flex:none; }

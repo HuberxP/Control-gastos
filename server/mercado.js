@@ -1,7 +1,7 @@
 // Recetas y precios de mercado con DeepSeek. Misma clave y misma verificación de propietario que el Asesor IA.
 // La IA propone; esta función valida la forma de lo que llega y descarta lo que no tenga respaldo.
 import { esPropietario } from './asesor.js'
-import { UNIDADES, leerJSON, pedirRecetas, positivo, preguntarIA, texto } from './recetas.js'
+import { UNIDADES, ajustarReceta, leerJSON, pedirRecetas, positivo, preguntarIA, texto } from './recetas.js'
 
 const ESPERA = 52000 // Netlify corta a los 60 segundos
 export const MAX_PRECIOS = 4 // productos por búsqueda, para terminar dentro de ese tiempo
@@ -50,8 +50,12 @@ export function limpiarPrecios(j, productos, vistas) {
   return { precios: validos, descartados: lista.length - validos.length }
 }
 
-async function recetas(env, { modo, porciones, hay, antojo, evitar, presupuesto_dia }) {
-  return Response.json(await pedirRecetas({ apiKey: env('DEEPSEEK_API_KEY'), modelo: env('DEEPSEEK_MODEL') || undefined, espera: ESPERA, modo, porciones, hay, antojo, evitar, presupuesto_dia }))
+async function recetas(env, { modo, porciones, hay, antojo, evitar, presupuesto_dia, preparadas, minutos_libres }) {
+  return Response.json(await pedirRecetas({ apiKey: env('DEEPSEEK_API_KEY'), modelo: env('DEEPSEEK_MODEL') || undefined, espera: ESPERA, modo, porciones, hay, antojo, evitar, presupuesto_dia, preparadas, minutos_libres }))
+}
+
+async function ajustar(env, { receta, mensaje, hay, chat }) {
+  return Response.json(await ajustarReceta({ apiKey: env('DEEPSEEK_API_KEY'), modelo: env('DEEPSEEK_MODEL') || undefined, espera: ESPERA, receta, mensaje, hay, chat }))
 }
 
 async function precios(env, c) {
@@ -80,10 +84,11 @@ export async function manejarMercado(req, env) {
   if (!env('DEEPSEEK_API_KEY')) return error('Falta configurar DEEPSEEK_API_KEY en las variables de entorno del hosting.', 500)
 
   const crudo = await req.text()
-  if (crudo.length > 30000) return error('Datos demasiado grandes', 400)
+  if (crudo.length > 60000) return error('Datos demasiado grandes', 400)
   const c = leerJSON(crudo)
   try {
     if (c?.accion === 'recetas') return await recetas(env, c)
+    if (c?.accion === 'ajustar') return await ajustar(env, c)
     if (c?.accion === 'precios') return await precios(env, c)
     return error('Acción desconocida', 400)
   } catch (e) {
