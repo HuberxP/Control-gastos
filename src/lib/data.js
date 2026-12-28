@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { sinAviso } from '../../supabase/functions/alexa/regano.js'
 
 // Capa de acceso a datos: todas las lecturas/escrituras pasan por aquí.
 // Así, si mañana migramos a un backend Express propio, solo cambia este archivo.
@@ -81,8 +82,10 @@ export const guardarTonoIA = async (tono_ia) =>
   check(await supabase.from('ajustes').update({ tono_ia }).eq('id', 1).select('tono_ia').single()).tono_ia
 
 // Análisis de DeepSeek guardados (de la app y de Alexa). Leerlos no envía datos a nadie.
-export const getUltimoAnalisis = async () =>
-  check(await supabase.from('analisis_ia').select('id,creado,origen,resumen').eq('estado', 'listo').order('creado', { ascending: false }).limit(1).maybeSingle())
+export const getUltimoAnalisis = async () => {
+  const a = check(await supabase.from('analisis_ia').select('id,creado,origen,resumen').eq('estado', 'listo').order('creado', { ascending: false }).limit(1).maybeSingle())
+  return a && { ...a, resumen: sinAviso(a.resumen) }
+}
 
 export const guardarAnalisis = async ({ datos, resumen, modelo }) =>
   check(await supabase.rpc('guardar_analisis_web', { p_datos: datos, p_resumen: resumen, p_modelo: modelo ?? null }))

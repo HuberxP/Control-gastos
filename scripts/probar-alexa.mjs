@@ -5,7 +5,7 @@ import { armarSemana, corregirTurno, cruzaMedianoche, lunesDe, minutosTurno, mov
 import { diceTotal, interpretar, montoNuevo, numero, periodo, pinDictado, responder, semanaDicha } from '../supabase/functions/alexa/preguntas.js'
 import { anonimizar, atender, autorizada, MAX_ENVIOS_DIA, buscar, paraVoz, pesos, textos } from '../supabase/functions/alexa/logica.js'
 import { FRASES, SISTEMA, leerInterpretacion, sePuedeEnviar } from '../supabase/functions/alexa/ia.js'
-import { separarRegano } from '../supabase/functions/alexa/regano.js'
+import { analisisColoquial, INSULTOS, separarRegano, sinAviso } from '../supabase/functions/alexa/regano.js'
 
 const RESUMEN = {
   hoy: '2026-12-23', saldo_total: 1500000, fijos_pendientes: 300000, saldo_libre: 1200000, gasto_diario: 40000,
@@ -173,9 +173,16 @@ const casos = {
     const s = simular({ filas: [{ id: 1, creado: '2026-12-21T03:00:00Z', estado: 'listo', resumen: `## Diagnóstico\n${'Una frase corta. '.repeat(200)}\n\n**Regaño:** deja esa pendejada.` }] })
     const t = voz(await s.pedir('UltimoAnalisisIntent'))
     assert.match(t, /^Análisis del 20 de diciembre\. Diagnóstico\. Una frase/)
-    assert.match(t, /corta\. Regaño: deja esa pendejada\.$/)
+    assert.match(t, /corta\. Deja esa pendejada\.$/) // sin anunciarlo, también en los guardados antes
     assert.ok(t.length < 1400)
     assert.deepEqual(separarRegano('Todo bien.'), ['Todo bien.', ''])
+    assert.deepEqual(separarRegano('Todo bien.\n\n¿Otra vez domicilios, botaratas?'), ['Todo bien.', '¿Otra vez domicilios, botaratas?'])
+    for (const x of ['Regaño: deja eso.', '**Regaño:** deja eso.', '## Regaño\n\ndeja eso.', '**Regaño final**\ndeja eso.', '*Insulto:* deja eso.']) assert.equal(sinAviso(`Bien.\n\n${x}`), 'Bien.\n\nDeja eso.', x)
+    assert.equal(sinAviso('Te regaño: ojo. Regaño merecido.'), 'Te regaño: ojo. Regaño merecido.')
+  },
+  'el insulto se sortea en cada análisis': async () => {
+    const dichos = new Set(INSULTOS.map((_, i) => { const p = analisisColoquial(() => i / INSULTOS.length); assert.ok(p.includes(`"${INSULTOS[i]}"`)); return p }))
+    assert.equal(dichos.size, INSULTOS.length)
   },
   'últimos movimientos: cuántos, de qué tipo y de cuándo': async () => {
     const s = simular()
@@ -479,6 +486,37 @@ const casos = {
     assert.match(await di('cuándo descanso'), /No tienes descansos guardados/)
     assert.match(await di('qué días trabajo esta semana'), /No tienes horario guardado para esta semana/)
   },
+  'turno de una fecha y descanso que sigue': async () => {
+    const dias = (fs, a, b) => fs.map((f) => turno(f, a, b))
+    const guardados = [...dias(['2026-12-26', '2026-12-27', '2026-12-28']), ...dias(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'], '14:00', '22:00'), ...dias(['2027-01-02', '2027-01-03', '2027-01-04'], '06:00', '18:00'), ...dias(['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'], '06:00', '14:00')]
+    const s = (hoy, tono = 'formal', turnos = guardados) => {
+      const x = simular({ tono, pin: '0412' }) // sigue sin pedir PIN
+      x.deps.hoy = () => hoy
+      x.deps.horario = async (a, b) => turnos.filter((d) => d.fecha >= a && d.fecha <= b)
+      return async (t) => voz(await x.preguntar(t))
+    }
+    const aviso = 'Tenga en cuenta que esto no está guardado y es una estimación según su ciclo de turnos'
+    const di = s('2026-12-27')
+    for (const t of ['qué turno me toca el 5 de enero', 'qué turno tengo el cinco de enero', 'qué me toca el martes cinco de enero', 'y el 5 de enero'])
+      assert.equal(await di(t), 'El martes 5 de enero le toca turno de 8 horas de día, de 6 de la mañana a 2 de la tarde.', t)
+    assert.equal(await di('qué turno me toca el 26 de diciembre'), 'El sábado 26 de diciembre le tocó descanso.')
+    assert.equal(await di('qué turno me toca el nueve de enero'), `El sábado 9 de enero le toca turno de 12 horas de noche, de 6 de la tarde a 6 de la mañana. ${aviso}.`)
+    assert.match(await di('qué turno me toca el 20 de marzo'), /^El sábado 20 de marzo le toca .*estimación/)
+    assert.equal(await di('qué turno me toca el 1 de diciembre'), 'No tiene horario guardado para el martes 1 de diciembre.') // los días pasados no se calculan
+    assert.equal(await di('qué turno me toca el 31 de febrero'), 'Esa fecha no existe en el calendario.')
+    // La burla, solo con 12 horas y en tono cercano.
+    const amigo = s('2026-12-27', 'cercano')
+    assert.match(await amigo('qué turno me toca el 2 de enero'), /^El sábado 2 de enero te toca turno de 12 horas de día, de 6 de la mañana a 6 de la tarde, .*baboso/)
+    assert.doesNotMatch(await amigo('qué turno me toca el 5 de enero'), /baboso/)
+    assert.doesNotMatch(await s('2027-01-04', 'cercano', dias(['2027-01-06'], '06:00', '18:00'))('qué turno me toca el 6 de enero'), /fin de semana/)
+    // Próximo descanso: si ya está descansando, el que sigue.
+    const proximo = `del sábado 16 de enero al lunes 18 de enero. ${aviso}: del sábado 16 de enero al lunes 18 de enero.`
+    assert.equal(await di('cuándo es mi próximo descanso'), `Hoy está en descanso, hasta mañana lunes 28 de diciembre. El próximo es ${proximo}`)
+    assert.equal(await s('2026-12-26')('cuándo descanso'), `Hoy está en descanso, hasta el lunes 28 de diciembre. El próximo es ${proximo}`)
+    assert.equal(await s('2026-12-28')('cuándo descanso'), `Hoy está en descanso. El próximo es ${proximo}`)
+    assert.equal(await s('2026-12-25')('cuándo descanso'), 'Su próximo descanso es mañana, sábado 26 de diciembre, hasta el lunes 28 de diciembre.')
+    assert.equal(await s('2026-12-27', 'formal', dias(['2026-12-27']))('cuándo descanso'), 'Hoy está en descanso. No tiene más descansos guardados en los próximos días.')
+  },
   '"mi horario" cuenta hoy, mañana y lo que sigue sin repetir días, y calcula lo que falta': async () => {
     const tarde = ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'].map((f) => turno(f, '14:00', '22:00'))
     const descanso = ['2026-12-26', '2026-12-27', '2026-12-28'].map((f) => turno(f))
@@ -506,7 +544,7 @@ const casos = {
     const aviso = 'Tenga en cuenta que esto no está guardado y es una estimación según su ciclo de turnos'
     assert.equal(await s(descanso, '2026-12-27', 'formal')('mi horario'), `Hoy domingo y mañana lunes le toca descanso. De martes a viernes, ${T}. ${F}. ${aviso}: del martes 29 de diciembre al lunes 4 de enero.`)
     assert.equal(await s(todo, '2027-01-04', 'formal')('a qué hora entro mañana'), `Mañana entra a las 6 de la mañana y sale a las 2 de la tarde. ${aviso}.`)
-    assert.equal(await s(todo, '2027-01-05', 'formal')('cuándo es mi próximo descanso'), `Su próximo descanso es el sábado 16 de enero. Después, el domingo 17 de enero. ${aviso}.`)
+    assert.equal(await s(todo, '2027-01-05', 'formal')('cuándo es mi próximo descanso'), `Su próximo descanso es del sábado 16 de enero al lunes 18 de enero. ${aviso}.`)
     assert.match(await s(todo, '2027-01-04', 'formal')('qué días trabajo la próxima semana'), /trabaja 5 días.*Descansa sábado y domingo\. Tenga en cuenta/)
     assert.doesNotMatch(await s(todo, '2026-12-27')('qué días trabajo esta semana'), /cálculo/) // los días pasados sin guardar no se calculan
     // Sin turnos para reconocer el ciclo, no inventa nada.
@@ -792,7 +830,7 @@ const casos = {
     assert.equal(voz(r), 'Le entendí: cuánto gasté en comida este mes. Este mes ha gastado 30000 pesos en Comidas.')
   },
   'IA: cada pregunta de su lista la responde la app con una consulta': async () => {
-    const datos = { cuenta: 'nu', periodo: 'este mes', categoría: 'comida', persona: 'Juan', meta: 'viaje', día: 'mañana' }
+    const datos = { cuenta: 'nu', periodo: 'este mes', categoría: 'comida', persona: 'Juan', meta: 'viaje', día: 'mañana', fecha: '5 de enero' }
     for (const f of FRASES) {
       const s = simular()
       s.ia = { pregunta: f.replace(/{(.+?)}/g, (_, k) => datos[k]), nombre: null }

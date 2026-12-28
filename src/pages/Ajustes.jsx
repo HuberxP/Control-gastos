@@ -175,7 +175,7 @@ function FormCategoria({ inicial, onClose, onSaved }) {
 // ---------------- Perfil IA ----------------
 const TONOS = [
   ['formal', 'Formal', 'Su saldo va bien. Le recomiendo reducir los gastos en restaurantes.'],
-  ['cercano', 'Cercano', 'Quiubo, vas bien de plata. Pero ojo con los restaurantes, por ahí se te está yendo. Regaño: deja la sinvergüencería con los domicilios.'],
+  ['cercano', 'Cercano', 'Quiubo, vas bien de plata. Pero ojo con los restaurantes, por ahí se te está yendo. Deja la sinvergüencería con los domicilios.'],
 ]
 
 function Tono() {
