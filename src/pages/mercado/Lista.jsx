@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { ExternalLink, PackageCheck, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react'
-import { agregarMercado, borrarDeMercado, getDespensa, getMercado, getPrecios, guardarCompras, guardarPrecios, marcarComprado, pedirMercado } from '../../lib/data'
+import { ExternalLink, PackageCheck, Plus, RefreshCw, Star, Tag, Trash2 } from 'lucide-react'
+import { agregarMercado, borrarDeMercado, getDespensa, getMercado, getPrecios, getRecetas, guardarCompras, guardarPrecios, marcarComprado, pedirMercado } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
 import { money, ddmmaaaa } from '../../lib/format'
-import { DIAS_PRECIO, clave, opciones, totalMercado, ultimasConsultas, verCantidad } from '../../lib/mercado'
+import { DIAS_PRECIO, clave, faltanFavoritas, opciones, totalMercado, ultimasConsultas, verCantidad } from '../../lib/mercado'
 import FormProducto from './FormProducto'
 import { Permiso, usePreferencia } from './permiso'
 
@@ -11,8 +11,8 @@ const POR_BUSQUEDA = 4 // igual que MAX_PRECIOS en server/mercado.js
 
 export default function Lista() {
   const datos = useAsync(async () => {
-    const [lista, despensa] = await Promise.all([getMercado(), getDespensa()])
-    return { lista, despensa, consultas: await getPrecios(lista.map((i) => i.clave)) }
+    const [lista, despensa, recetas] = await Promise.all([getMercado(), getDespensa(), getRecetas()])
+    return { lista, despensa, recetas, consultas: await getPrecios(lista.map((i) => i.clave)) }
   })
   const [ciudad, setCiudad] = usePreferencia('ciudad', '')
   const [acepto, setAcepto] = usePreferencia('permiso', 'no')
@@ -23,7 +23,8 @@ export default function Lista() {
 
   if (datos.error) return <p className="error">{datos.error}</p>
   if (!datos.data) return <p>Cargando…</p>
-  const { lista, despensa, consultas } = datos.data
+  const { lista, despensa, recetas, consultas } = datos.data
+  const favoritas = faltanFavoritas(recetas, despensa, lista)
   const precios = ultimasConsultas(consultas, ciudad)
   const pendientes = lista.filter((i) => !i.comprado)
   const comprados = lista.length - pendientes.length
@@ -63,6 +64,18 @@ export default function Lista() {
       {error && <p className="error">{error}</p>}
       {mensaje && <p className="aviso-suave">{mensaje}</p>}
       {lista.length === 0 && <section className="tarjeta vacio"><p>Aquí van los ingredientes que falta comprar para sus comidas. Añádalos uno por uno, desde una receta o desde lo agotado en la despensa.</p></section>}
+
+      {favoritas.length > 0 && (
+        <section className="tarjeta">
+          <h3 className="seccion-titulo"><Star size={20} aria-hidden="true" /> Falta para sus Favoritas</h3>
+          {favoritas.map(({ receta, faltan }) => (
+            <div key={receta.id} className="producto">
+              <span className="falta-favorita"><b>{receta.nombre}</b><small className="tenue">{faltan.map((i) => i.nombre + (i.cantidad != null ? ` (${verCantidad(i)})` : '')).join(', ')}</small></span>
+              <button className="btn-sec btn-mini" onClick={() => hacer(() => agregarMercado(faltan))} aria-label={`Agregar lo que falta para ${receta.nombre}`}><Plus size={14} aria-hidden="true" /> Agregar</button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {pendientes.length > 0 && (
         <section className="tarjeta stack">

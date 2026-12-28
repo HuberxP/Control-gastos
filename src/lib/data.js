@@ -208,7 +208,11 @@ export const marcarComprado = async (id, comprado) => check(await supabase.from(
 export const borrarDeMercado = async (id) => check(await supabase.from('mercado').delete().eq('id', id))
 export const guardarCompras = async () => check(await supabase.rpc('guardar_compras'))
 
-export const getRecetas = async () => check(await supabase.from('recetas').select('*').order('id', { ascending: false }).limit(30))
+// Primero la elegida y las favoritas, para que nunca queden fuera del límite.
+export const getRecetas = async () =>
+  check(await supabase.from('recetas').select('*').order('elegida', { ascending: false }).order('favorita', { ascending: false }).order('id', { ascending: false }).limit(60))
+export const marcarFavorita = async (id, favorita) => check(await supabase.from('recetas').update({ favorita }).eq('id', id))
+export const elegirReceta = async (id) => check(await supabase.rpc('elegir_receta', { p_id: id }))
 export const guardarRecetas = async (modo, recetas) =>
   check(await supabase.from('recetas').insert(recetas.map(({ nombre, ...datos }) => ({ modo, nombre, datos }))))
 export const borrarReceta = async (id) => check(await supabase.from('recetas').delete().eq('id', id))

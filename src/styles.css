@@ -598,3 +598,4 @@ button, a, summary, label.check, select, .clic { touch-action:manipulation; }
 .oferta small { display:block; } .oferta .der { white-space:nowrap; } .total-mercado { font-size:1.3rem; }
 .btn-link:disabled { opacity:.45; cursor:default; }
 .campo > .campo-fecha { flex:none; }
+.estrella { margin-left:.35rem; vertical-align:-2px; } .falta-favorita { flex:1; min-width:0; display:flex; flex-direction:column; padding:.55rem 0; }

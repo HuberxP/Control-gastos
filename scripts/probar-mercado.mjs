@@ -1,8 +1,9 @@
 // Pruebas de despensa, recetas y precios con datos simulados: node scripts/probar-mercado.mjs
 // No llama a DeepSeek ni a Supabase: fetch está simulado.
 import assert from 'node:assert/strict'
-import { aBase, clave, compararReceta, opciones, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
+import { aBase, clave, compararReceta, faltanFavoritas, opciones, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
 import { manejarMercado } from '../server/mercado.js'
+import { pedirRecetas } from '../server/recetas.js'
 
 const env = (k) => ({ SUPABASE_URL: 'https://base.prueba', SUPABASE_PUBLISHABLE_KEY: 'k', DEEPSEEK_API_KEY: 'secreta' })[k]
 let enviado
@@ -57,6 +58,20 @@ const casos = {
     assert.equal(o[1].cambio, 500)
     assert.deepEqual(totalMercado([{ nombre: 'Arroz', cantidad: 800, unidad: 'g' }, { nombre: 'Sal' }], { arroz: consulta }), { total: 5000, con: 1, sin: 1 })
   },
+  'dice qué falta para las favoritas y no repite lo que ya está en la lista': () => {
+    const r = (nombre, favorita, ...ing) => ({ nombre, favorita, datos: { ingredientes: ing.map((n) => ({ nombre: n, cantidad: 100, unidad: 'g', seccion: 'otros' })) } })
+    const recetas = [r('Arepas', true, 'Harina', 'Queso'), r('Pasta', true, 'Pasta'), r('Sopa', false, 'Papa'), r('Arroz', true, 'Arroz')]
+    const f = faltanFavoritas(recetas, [{ nombre: 'Harina', cantidad: 40, unidad: 'g' }, { nombre: 'Arroz', cantidad: 500, unidad: 'g' }], [{ nombre: 'pasta', comprado: false }, { nombre: 'Queso', comprado: true }])
+    assert.deepEqual(f.map((x) => [x.receta.nombre, x.faltan]), [['Arepas', [{ nombre: 'Harina', cantidad: 60, unidad: 'g', seccion: 'otros', para: 'Arepas' }, { nombre: 'Queso', cantidad: 100, unidad: 'g', seccion: 'otros', para: 'Arepas' }]]])
+  },
+  'pedido desde Alexa: una sola receta, con antojo y sin despensa': async () => {
+    simular({ content: JSON.stringify({ recetas: [receta(), receta({ nombre: 'Otra' })] }) })
+    const j = await pedirRecetas({ apiKey: 'k', espera: 6000, cuantas: 1, modo: 'libre', hay: [], antojo: 'pasta' })
+    assert.equal(j.recetas.length, 1)
+    assert.match(enviado.messages[0].content, /exactamente 1 receta/)
+    assert.equal(enviado.model, 'deepseek-flash')
+    await assert.rejects(pedirRecetas({ apiKey: 'k', hay: [] }), /despensa/)
+  },
   'solo entra el propietario': async () => {
     simular({}, { propietario: false })
     assert.equal((await llamar({ accion: 'recetas' }))[0], 403)
@@ -64,7 +79,7 @@ const casos = {
     assert.equal(enviado, null)
     simular({})
     assert.equal((await llamar({ accion: 'otra' }))[0], 400)
-    assert.equal((await llamar({ accion: 'recetas', hay: [] }))[0], 400)
+    assert.equal((await llamar({ accion: 'recetas', hay: [] }))[0], 502)
     assert.equal(enviado, null)
   },
   'recetas: envía solo lo anunciado y limpia la respuesta': async () => {
