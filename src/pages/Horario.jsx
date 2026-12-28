@@ -29,6 +29,7 @@ export default function Horario() {
   const [repetir, setRepetir] = useState(false)
   const [prediciendo, setPrediciendo] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [borrados, setBorrados] = useState(null) // días quitados al limpiar una semana, para poder deshacer
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
 
@@ -40,8 +41,8 @@ export default function Horario() {
   const proximo = proximoTurno(cerca.data || [], hoy, horaLocal(Date.now()))
   const descanso = proximoDescanso(cerca.data || [], hoy)
 
-  const listo = (texto) => { setAviso(texto); setError(''); plan.reload(); cerca.reload() }
-  const ir = (n) => { setLunes(sumarDias(lunes, n * 7)); setAviso(''); setError('') }
+  const listo = (texto) => { setBorrados(null); setAviso(texto); setError(''); plan.reload(); cerca.reload() }
+  const ir = (n) => { setLunes(sumarDias(lunes, n * 7)); setBorrados(null); setAviso(''); setError('') }
   const copiarAnterior = async () => {
     setOcupado(true); setAviso(''); setError('')
     try {
@@ -50,6 +51,23 @@ export default function Horario() {
       if (plan.data?.length && !window.confirm('Esta semana ya tiene horario. ¿Desea reemplazarlo con el de la semana anterior?')) return
       await guardarHorario(moverHorario(previa, 7))
       listo('Horario copiado de la semana anterior.')
+    } catch (e) { setError(e.message) } finally { setOcupado(false) }
+  }
+  const limpiarSemana = async () => {
+    const dias = plan.data
+    if (!window.confirm(`¿Desea quitar el horario de la semana del ${corta(semana[0])} al ${corta(semana[6])}? Los turnos marcados en Jornada no cambian.`)) return
+    setOcupado(true); setAviso(''); setError('')
+    try {
+      await borrarHorario(dias.map((d) => d.fecha))
+      listo('Horario de la semana eliminado.')
+      setBorrados(dias)
+    } catch (e) { setError(e.message) } finally { setOcupado(false) }
+  }
+  const deshacer = async () => {
+    setOcupado(true); setError('')
+    try {
+      await agregarHorario(borrados)
+      listo('Horario de la semana recuperado.')
     } catch (e) { setError(e.message) } finally { setOcupado(false) }
   }
   const descansarVacios = async () => {
@@ -82,7 +100,7 @@ export default function Horario() {
           <div className="semana-titulo"><b>{actual ? 'Esta Semana' : `Semana del ${corta(semana[0])}`}</b><small className="tenue">{corta(semana[0])} – {corta(semana[6])}</small></div>
           <button className="btn-sec" onClick={() => ir(1)} aria-label="Semana siguiente"><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
-        {!actual && <button className="enlace" onClick={() => { setLunes(lunesDe(hoy)); setAviso('') }}>Volver a esta semana</button>}
+        {!actual && <button className="enlace" onClick={() => { setLunes(lunesDe(hoy)); setBorrados(null); setAviso('') }}>Volver a esta semana</button>}
 
         {plan.loading ? <p>Cargando…</p> : plan.error ? <p className="error">{plan.error}</p> : (
           <>
@@ -117,7 +135,8 @@ export default function Horario() {
           { icono: Repeat, texto: 'Repetir Esta Semana', color: 'violeta', onClick: () => { setAviso(''); setRepetir(true) }, disabled: !plan.data?.length },
           { icono: Sparkles, texto: 'Predecir Turnos', color: 'verde', onClick: () => { setAviso(''); setPrediciendo(true) } },
         ]} />
-        {aviso && <p className="pos icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>}
+        {plan.data?.length > 0 && <button type="button" className="btn-sec limpiar-semana" disabled={ocupado || plan.loading} onClick={limpiarSemana}><Trash2 size={18} aria-hidden="true" /> Limpiar Semana</button>}
+        {aviso && <div className="fila-entre"><p className="pos icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>{borrados && <button type="button" className="enlace" disabled={ocupado} onClick={deshacer}>Deshacer</button>}</div>}
         {error && <p className="error">{error}</p>}
       </section>
 
