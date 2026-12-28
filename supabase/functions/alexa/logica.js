@@ -42,7 +42,7 @@ const DATOS_ENVIADOS = (tus, meses) =>
 // Lo que dice Alexa en cada tono. El permiso informa exactamente lo mismo en los dos.
 const TEXTOS = {
   formal: {
-    saludo: 'Hola, soy Kaede. ¿Qué desea?',
+    saludo: 'Hola, soy Airi. ¿Qué desea?',
     queDesea: '¿Qué desea?',
     estimado: (dias) => `Tenga en cuenta que esto no está guardado y es una estimación según su ciclo de turnos${dias && `: ${dias}`}.`,
     burla: null, // sin chistes en este tono
@@ -97,7 +97,7 @@ const TEXTOS = {
     falloRegistro: 'No pude guardar el movimiento. Revise en la aplicación antes de intentarlo de nuevo.',
   },
   cercano: {
-    saludo: '¡Quiubo! Soy Kaede. ¿Qué hacemos?',
+    saludo: '¡Quiubo! Soy Airi. ¿Qué hacemos?',
     queDesea: '¿Qué hacemos?',
     estimado: (dias) => `Ojo, esto no lo tienes guardado y es un cálculo según tu ciclo de turnos${dias && `: ${dias}`}.`,
     // Huber pidió este humor para los fines de semana de 12 horas, cuando cubre a un compañero.
@@ -591,7 +591,7 @@ async function conversar(cuerpo, deps, inicio) {
   if (request.type === 'LaunchRequest') return respuesta(t.saludo, { seguir: true, repetir: t.queDesea })
   if (request.type !== 'IntentRequest') return respuesta('No puedo atender esa solicitud.')
 
-  // En una conversación abierta se puede seguir preguntando; una pregunta suelta ("dile a Kaede…") termina ahí.
+  // En una conversación abierta se puede seguir preguntando; una pregunta suelta ("dile a Airi…") termina ahí.
   const contestar = (texto) =>
     session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
 

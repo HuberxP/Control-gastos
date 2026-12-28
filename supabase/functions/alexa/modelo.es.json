@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "mi ayudante",
+      "invocationName": "airi",
       "intents": [
         {
           "name": "PreguntaIntent",

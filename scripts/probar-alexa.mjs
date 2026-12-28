@@ -814,7 +814,7 @@ const casos = {
   'saludo corto, ayuda solo si se pide y cierre con no, ya o gracias': async () => {
     const s = simular()
     const abrir = await atender({ request: { type: 'LaunchRequest' } }, s.deps)
-    assert.equal(voz(abrir), 'Hola, soy Kaede. ¿Qué desea?')
+    assert.equal(voz(abrir), 'Hola, soy Airi. ¿Qué desea?')
     assert.doesNotMatch(voz(await s.preguntar('qué clima hace')), /horario|quincena/)
     for (const t of ['no recuerdo', 'no me acuerdo qué puedo preguntar', 'ayuda', 'qué puedes hacer']) assert.match(voz(await s.preguntar(t)), /quién le debe.*quincena/, t)
     assert.equal(interpretar('no recuerdo cuánto debo').tema, 'deudas')
