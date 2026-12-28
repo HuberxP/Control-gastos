@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { ExternalLink, PackageCheck, Plus, RefreshCw, Star, Tag, Trash2 } from 'lucide-react'
+import { ExternalLink, PackageCheck, Plus, RefreshCw, ShoppingCart, Star, Tag, Trash2 } from 'lucide-react'
 import { agregarMercado, borrarDeMercado, getDespensa, getMercado, getPrecios, getRecetas, guardarCompras, guardarPrecios, marcarComprado, pedirMercado } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
+import Cargando from '../../lib/Cargando'
+import Plegable from '../../lib/Plegable'
 import { money, ddmmaaaa } from '../../lib/format'
 import { DIAS_PRECIO, clave, faltanFavoritas, opciones, totalMercado, ultimasConsultas, verCantidad } from '../../lib/mercado'
 import FormProducto from './FormProducto'
@@ -22,7 +24,7 @@ export default function Lista() {
   const [error, setError] = useState('')
 
   if (datos.error) return <p className="error">{datos.error}</p>
-  if (!datos.data) return <p>Cargando…</p>
+  if (!datos.data) return <Cargando filas={5} />
   const { lista, despensa, recetas, consultas } = datos.data
   const favoritas = faltanFavoritas(recetas, despensa, lista)
   const precios = ultimasConsultas(consultas, ciudad)
@@ -66,15 +68,14 @@ export default function Lista() {
       {lista.length === 0 && <section className="tarjeta vacio"><p>Aquí van los ingredientes que falta comprar para sus comidas. Añádalos uno por uno, desde una receta o desde lo agotado en la despensa.</p></section>}
 
       {favoritas.length > 0 && (
-        <section className="tarjeta">
-          <h3 className="seccion-titulo"><Star size={20} aria-hidden="true" /> Falta para sus Favoritas</h3>
-          {favoritas.map(({ receta, faltan }) => (
+        <Plegable id="favoritas" titulo="Falta para sus Favoritas" Icono={Star} tono="naranja-tono">
+          <div className="filas">{favoritas.map(({ receta, faltan }) => (
             <div key={receta.id} className="producto">
               <span className="falta-favorita"><b>{receta.nombre}</b><small className="tenue">{faltan.map((i) => i.nombre + (i.cantidad != null ? ` (${verCantidad(i)})` : '')).join(', ')}</small></span>
               <button className="btn-sec btn-mini" onClick={() => hacer(() => agregarMercado(faltan))} aria-label={`Agregar lo que falta para ${receta.nombre}`}><Plus size={14} aria-hidden="true" /> Agregar</button>
             </div>
-          ))}
-        </section>
+          ))}</div>
+        </Plegable>
       )}
 
       {pendientes.length > 0 && (
@@ -93,9 +94,9 @@ export default function Lista() {
       )}
 
       {lista.length > 0 && (
-        <section className="tarjeta">
-          {lista.map((i) => <Item key={i.id} i={i} consulta={precios[i.clave]} puede={acepto === 'si' && !progreso} hacer={hacer} onActualizar={() => consultar([i])} />)}
-        </section>
+        <Plegable id="compras" titulo="Mi Lista" Icono={ShoppingCart} tono="verde" cuenta={lista.length === 1 ? '1 producto' : `${lista.length} productos`}>
+          <div className="filas">{lista.map((i) => <Item key={i.id} i={i} consulta={precios[i.clave]} puede={acepto === 'si' && !progreso} hacer={hacer} onActualizar={() => consultar([i])} />)}</div>
+        </Plegable>
       )}
       {comprados > 0 && <button className="btn" onClick={() => hacer(guardarCompras, 'Lo comprado ya está en la despensa.')}><PackageCheck size={18} aria-hidden="true" /> Pasar {comprados === 1 ? '1 Comprado' : `${comprados} Comprados`} a la Despensa</button>}
       {anadiendo && <FormProducto titulo="Añadir a la Lista de Compras" productos={despensa} enLista={pendientes} conComida onGuardar={async (p) => { await agregarMercado([p]); datos.reload() }} onClose={() => setAnadiendo(false)} />}

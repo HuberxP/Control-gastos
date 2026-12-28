@@ -20,8 +20,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#040817',
-        theme_color: '#040817',
+        background_color: '#101827',
+        theme_color: '#141e30',
         // Chrome solo actualiza el ícono de la app instalada si cambia la dirección del archivo: al cambiar la imagen, cambiar también el nombre.
         icons: [
           { src: 'esx-icono-192.png', sizes: '192x192', type: 'image/png' },

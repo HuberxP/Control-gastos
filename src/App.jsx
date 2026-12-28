@@ -84,15 +84,16 @@ export default function App() {
       <div className={'actividad' + (actividad ? ' activa' : '')} aria-hidden="true" />
       <Avisos />
       <header className="barra-superior">
-        <button className="nav-toggle" onClick={() => setAbierto(true)} aria-label="Abrir Menú" aria-expanded={abierto} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
+        <button className="nav-toggle solo-movil" onClick={() => setAbierto(true)} aria-label="Abrir Menú" aria-expanded={abierto} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
+        <button className="nav-toggle solo-escritorio" onClick={alternarNav} aria-label={plegado ? 'Expandir Menú' : 'Contraer Menú'} title={plegado ? 'Expandir Menú' : 'Contraer Menú'} aria-expanded={!plegado} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
         <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
       </header>
       {abierto && <div className="nav-fondo" onClick={() => setAbierto(false)} />}
+      <div className="cuerpo">
       <nav id="menu" className={'nav' + (abierto ? ' abierto' : '')} aria-label="Menú principal">
-        <div className="nav-cabecera">
-          <button className="nav-toggle solo-escritorio" onClick={alternarNav} aria-label="Menú" title={plegado ? 'Expandir Menú' : 'Contraer Menú'}><Menu size={20} aria-hidden="true" /></button>
-          <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
-          <button className="nav-toggle solo-movil nav-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar Menú"><X size={20} aria-hidden="true" /></button>
+        <div className="nav-cabecera solo-movil">
+          <b>Menú</b>
+          <button className="nav-toggle nav-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar Menú"><X size={20} aria-hidden="true" /></button>
         </div>
         {NAV.map(([grupo, enlaces]) => (
           <div key={grupo} className="nav-grupo">
@@ -136,6 +137,7 @@ export default function App() {
         </Suspense>
         </LimiteError>
       </main>
+      </div>
     </div>
   )
 }

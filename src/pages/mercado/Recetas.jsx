@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, ChefHat, ChevronDown, CircleHelp, Clock, History, Lightbulb, Plus, Star, Trash2 } from 'lucide-react'
 import { agregarMercado, borrarReceta, cambiarReceta, elegirReceta, getDespensa, getHorario, getMercado, getPlan, getPreparadas, getRecetas, guardarRecetas, marcarFavorita, marcarPreparada, pedirMercado } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
+import Cargando from '../../lib/Cargando'
 import { money, horaCO, hoyCO } from '../../lib/format'
 import { agotado, compararReceta, paraComprar, porAgregar, verCantidad } from '../../lib/mercado'
 import { alcanzaTiempo, antesDelTurno, duracion, fraseSinTiempo, haceDias, marcarPaso, preparadaHace } from '../../lib/cocina'
@@ -45,7 +46,7 @@ export default function Recetas({ irA }) {
   }, [reload])
 
   if (datos.error) return <p className="error">{datos.error}</p>
-  if (!datos.data) return <p>Cargando…</p>
+  if (!datos.data) return <Cargando filas={5} />
   const { despensa, recetas, lista, preparadas, horario } = datos.data
   const hoy = hoyCO()
   const turno = antesDelTurno(horario, hoy, horaCO())
@@ -161,7 +162,7 @@ function Receta({ r, despensa, lista, irA, turno, frase, hace, charla, onAgregar
   useEffect(() => setMarcas(null), [r])
 
   return (
-    <section className={'tarjeta receta' + (abierta ? ' abierta' : '') + (r.elegida ? ' elegida' : '')}>
+    <section className={'tarjeta clara receta' + (abierta ? ' abierta' : '') + (r.elegida ? ' elegida' : '')}>
       <button className="pago-cabeza" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}>
         <span className="pago-titulo"><b>{r.nombre}{r.favorita && <Star size={15} className="naranja estrella" fill="currentColor" role="img" aria-label="Favorita" />}</b>
           <small className="tenue">{[r.datos.minutos && `${r.datos.minutos} min`, r.datos.porciones && `${r.datos.porciones} ${r.datos.porciones === 1 ? 'porción' : 'porciones'}`, MODOS[r.modo][0]].filter(Boolean).join(' · ')}</small>
