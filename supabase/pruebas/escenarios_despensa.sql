@@ -1,4 +1,4 @@
--- Pruebas locales de 20261228_despensa.sql y 20261228_despensa_secciones.sql con datos simulados. NO se ejecuta en producción.
+-- Pruebas locales de 20261228_despensa.sql, 20261228_despensa_secciones.sql y 20261228_recetas_favoritas.sql con datos simulados. NO se ejecuta en producción.
 -- Uso: psql -f escenarios_despensa.sql (en una base vacía).
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
@@ -9,6 +9,7 @@ create or replace function public.es_propietario() returns boolean language sql 
 grant usage on schema public to anon, authenticated, service_role;
 \i ../migrations/20261228_despensa.sql
 \i ../migrations/20261228_despensa_secciones.sql
+\i ../migrations/20261228_recetas_favoritas.sql
 create temp table r (n text, ok boolean);
 grant all on r to public;
 create or replace function pg_temp.espera_error(sql text) returns boolean language plpgsql as $$
@@ -57,9 +58,26 @@ insert into r select 'D18 sin comida queda vacío', para is null from mercado wh
 update mercado set comprado = true;
 select guardar_compras();
 insert into r select 'D19 lo comprado llega a su sección', (select seccion from despensa where clave='queso') = 'nevera' and (select seccion from despensa where clave='te') = 'otros';
+insert into recetas (modo, nombre, datos) values ('ahorro', 'A', '{}'), ('libre', 'B', '{}');
+select elegir_receta(id) from recetas where nombre = 'A'; select elegir_receta(id) from recetas where nombre = 'B';
+insert into r select 'R1 una sola elegida', string_agg(nombre, ',') = 'B' from recetas where elegida;
+insert into r select 'R2 receta inexistente no cambia nada', pg_temp.espera_error('select elegir_receta(999)') and (select elegida from recetas where nombre = 'B');
+insert into r select 'R3 no admite dos elegidas', pg_temp.espera_error('update recetas set elegida = true');
+select elegir_receta(null);
+insert into r select 'R4 se puede quitar', not exists (select 1 from recetas where elegida);
+update recetas set favorita = true where nombre = 'A';
+reset role; set role service_role;
+select elegir_receta(id) from recetas where nombre = 'A'; select agregar_mercado('[{"nombre":"Ajo"}]');
+insert into recetas (modo, nombre, datos) values ('libre', 'C', '{}');
+insert into r select 'R5 Alexa lee, elige, guarda y agrega a la lista', (select count(*) from recetas) = 3 and (select elegida and favorita from recetas where nombre = 'A') and exists (select 1 from mercado where clave = 'ajo') and (select count(*) from despensa) > 0;
+reset role; set role anon;
+insert into r select 'R6 anon no puede elegir', pg_temp.espera_error('select elegir_receta(null)');
+reset role; set role authenticated;
 set prueba.propietario = 'no';
 insert into r select 'D20 no propietario ve 0', (select count(*) from despensa) + (select count(*) from mercado) = 0;
 reset role;
+\i ../migrations/20261228_recetas_favoritas_revertir.sql
+insert into r select 'R7 revertir favoritas', count(*) = 3 and to_regprocedure('public.elegir_receta(bigint)') is null from recetas;
 \i ../migrations/20261228_despensa_secciones_revertir.sql
 insert into r select 'D21 revertir secciones', (select cantidad is null from despensa where clave='pan') and not exists (select 1 from information_schema.columns where table_name in ('despensa','mercado') and column_name in ('seccion','para'));
 \i ../migrations/20261228_despensa_revertir.sql

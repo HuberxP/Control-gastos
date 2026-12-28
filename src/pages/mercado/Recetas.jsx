@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Check, ChefHat, ChevronDown, CircleHelp, Plus, Trash2 } from 'lucide-react'
-import { agregarMercado, borrarReceta, getDespensa, getPlan, getRecetas, guardarRecetas, pedirMercado } from '../../lib/data'
+import { Check, ChefHat, ChevronDown, CircleHelp, Plus, Star, Trash2 } from 'lucide-react'
+import { agregarMercado, borrarReceta, elegirReceta, getDespensa, getPlan, getRecetas, guardarRecetas, marcarFavorita, pedirMercado } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
 import { money, hoyCO } from '../../lib/format'
-import { agotado, compararReceta, verCantidad } from '../../lib/mercado'
+import { agotado, compararReceta, paraComprar, verCantidad } from '../../lib/mercado'
 import { Permiso, usePreferencia } from './permiso'
 
 const MODOS = {
@@ -20,6 +20,7 @@ export default function Recetas({ irA }) {
   const [porciones, setPorciones] = usePreferencia('porciones', '2')
   const [antojo, setAntojo] = useState('')
   const [conPlan, setConPlan] = useState(false)
+  const [filtro, setFiltro] = useState('todas')
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [nuevas, setNuevas] = useState([]) // recetas ya pagadas que no se pudieron guardar
@@ -37,7 +38,7 @@ export default function Recetas({ irA }) {
       const r = await pedirMercado({
         accion: 'recetas', modo, porciones, antojo, ...(usaPlan && { presupuesto_dia: porDia }),
         hay: vigentes.map(({ nombre, cantidad, unidad, vence }) => ({ nombre, cantidad, unidad, vence })),
-        evitar: recetas.slice(0, 10).map((x) => x.nombre),
+        evitar: [...recetas].sort((a, b) => b.id - a.id).slice(0, 10).map((x) => x.nombre),
       })
       try { await guardarRecetas(modo, r.recetas); datos.reload() } catch (e) {
         setNuevas(r.recetas.map(({ nombre, ...d }, i) => ({ id: 'n' + i, modo, nombre, datos: d })))
@@ -47,8 +48,18 @@ export default function Recetas({ irA }) {
     setOcupado(false)
   }
 
+  const elegida = recetas.find((r) => r.elegida)
+  const favoritas = recetas.filter((r) => r.favorita).length
+  const visibles = [...nuevas, ...recetas].filter((r) => !r.elegida && (filtro === 'todas' || r.favorita))
+  const cambiar = async (f) => { setError(''); try { await f() } catch (e) { setError(e.message) } await datos.reload() }
+  const tarjeta = (r) => (
+    <Receta key={r.id} r={r} despensa={despensa} irA={irA} onFavorita={() => cambiar(() => marcarFavorita(r.id, !r.favorita))}
+      onElegir={() => cambiar(() => elegirReceta(r.elegida ? null : r.id))} onBorrar={() => cambiar(() => borrarReceta(r.id))} />
+  )
+
   return (
     <>
+      {elegida && <><h3 className="seccion-titulo"><ChefHat size={20} aria-hidden="true" /> Receta Elegida</h3>{tarjeta(elegida)}</>}
       <section className="tarjeta stack">
         <h3>Pedir Recetas</h3>
         <div className="segmentado azul">
@@ -70,27 +81,34 @@ export default function Recetas({ irA }) {
           : <div><button className="btn" onClick={pedir} disabled={acepto !== 'si' || ocupado}><ChefHat size={18} aria-hidden="true" /> {ocupado ? 'Pensando Recetas…' : 'Pedir 3 Recetas'}</button></div>}
       </section>
       {error && <p className="error">{error}</p>}
-      {[...nuevas, ...recetas].map((r) => <Receta key={r.id} r={r} despensa={despensa} irA={irA} onBorrar={async () => { try { await borrarReceta(r.id); datos.reload() } catch (e) { setError(e.message) } }} />)}
+      {recetas.length + nuevas.length > 0 && (
+        <div className="segmentado" role="group" aria-label="Recetas guardadas">
+          {[['todas', 'Todas'], ['favoritas', `Favoritas (${favoritas})`]].map(([id, t]) => <button key={id} className={filtro === id ? 'activo' : ''} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{t}</button>)}
+        </div>
+      )}
+      {filtro === 'favoritas' && favoritas === 0 && <section className="tarjeta vacio"><p>Aún no tiene favoritas. Abra una receta y toque Favorita para guardarla aquí.</p></section>}
+      {visibles.map(tarjeta)}
     </>
   )
 }
 
 const ESTADOS = { hay: ['pos', Check, 'En casa'], revisar: ['naranja', CircleHelp, 'Hay, revise si alcanza'], falta: ['neg', Plus, 'Falta'] }
 
-function Receta({ r, despensa, irA, onBorrar }) {
-  const [abierta, setAbierta] = useState(false)
+function Receta({ r, despensa, irA, onFavorita, onElegir, onBorrar }) {
+  const [abierta, setAbierta] = useState(r.elegida === true)
   const [estado, setEstado] = useState('')
   const [error, setError] = useState('')
   const ingredientes = compararReceta(r.datos.ingredientes, despensa)
-  const faltan = ingredientes.filter((i) => i.estado === 'falta')
+  const faltan = paraComprar(r, despensa)
+  const guardada = typeof r.id === 'number'
   const agregar = async () => {
     setEstado('agregando'); setError('')
-    try { await agregarMercado(faltan.map((i) => ({ nombre: i.nombre, cantidad: i.falta, unidad: i.unidad, seccion: i.seccion, para: r.nombre }))); setEstado('listo') } catch (e) { setError(e.message); setEstado('') }
+    try { await agregarMercado(faltan); setEstado('listo') } catch (e) { setError(e.message); setEstado('') }
   }
   return (
     <section className={'tarjeta receta' + (abierta ? ' abierta' : '')}>
       <button className="pago-cabeza" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}>
-        <span className="pago-titulo"><b>{r.nombre}</b>
+        <span className="pago-titulo"><b>{r.nombre}{r.favorita && <Star size={15} className="naranja estrella" fill="currentColor" role="img" aria-label="Favorita" />}</b>
           <small className="tenue">{[r.datos.minutos && `${r.datos.minutos} min`, r.datos.porciones && `${r.datos.porciones} ${r.datos.porciones === 1 ? 'porción' : 'porciones'}`, MODOS[r.modo][0]].filter(Boolean).join(' · ')}</small>
           <small className={faltan.length ? 'naranja' : 'pos'}>{faltan.length === 0 ? 'Tiene todo en casa' : faltan.length === 1 ? 'Falta 1 ingrediente' : `Faltan ${faltan.length} ingredientes`}</small>
         </span>
@@ -112,11 +130,17 @@ function Receta({ r, despensa, irA, onBorrar }) {
           {r.datos.consejo && <p className="tenue sin-margen">{r.datos.consejo}</p>}
           {error && <p className="error">{error}</p>}
           <div className="fila-entre">
-            {faltan.length === 0 ? <span /> : estado === 'listo'
+            {faltan.length === 0 ? null : estado === 'listo'
               ? <button className="btn-sec" onClick={() => irA('lista')}><Check size={18} aria-hidden="true" /> Agregado: Ver la Lista</button>
-              : <button className="btn" onClick={agregar} disabled={estado === 'agregando'}><Plus size={18} aria-hidden="true" /> Agregar Faltantes a la Lista de Compras</button>}
-            {typeof r.id === 'number' && <button className="btn-peligro" onClick={onBorrar} aria-label={`Eliminar receta ${r.nombre}`}><Trash2 size={18} aria-hidden="true" /></button>}
+              : <button className="btn" onClick={agregar} disabled={estado === 'agregando'}><Plus size={18} aria-hidden="true" /> Agregar Faltantes a la Lista</button>}
           </div>
+          {guardada && (
+            <div className="fila fila-pareja">
+              <button className="btn-sec" onClick={onElegir}><ChefHat size={18} aria-hidden="true" /> {r.elegida ? 'Terminar Receta' : 'Preparar Esta'}</button>
+              <button className="btn-sec" onClick={onFavorita} aria-pressed={r.favorita}><Star size={18} fill={r.favorita ? 'currentColor' : 'none'} aria-hidden="true" /> {r.favorita ? 'Quitar Favorita' : 'Favorita'}</button>
+            </div>
+          )}
+          {guardada && !r.favorita && !r.elegida && <button className="btn-link neg icono-texto" onClick={onBorrar}><Trash2 size={16} aria-hidden="true" /> Eliminar Receta</button>}
         </div>
       )}
     </section>
