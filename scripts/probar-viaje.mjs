@@ -1,5 +1,6 @@
 // Pruebas de los viajes de Airi con datos simulados: npm run test:viaje
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { interpretar } from '../supabase/functions/alexa/preguntas.js'
 import { atender } from '../supabase/functions/alexa/logica.js'
 import { leerViaje, limpiarLugar, veredicto } from '../supabase/functions/alexa/viaje.js'
@@ -47,6 +48,13 @@ const casos = {
       assert.equal(interpretar(f)?.tema, 'viaje', f)
     for (const f of ['cuánto gasté en viajes', 'registra un gasto de 20 mil en pasajes', 'cómo va mi meta de viaje', 'cómo va mi presupuesto de viajes', 'cuánto puedo gastar', 'gasté 50 mil en pasajes'])
       assert.notEqual(interpretar(f)?.tema, 'viaje', f)
+  },
+  'el modelo de Alexa trae las frases para retomar un viaje': () => {
+    // Sin ellas llegan como FallbackIntent, sin texto, y Airi dice que no entendió.
+    const { types } = JSON.parse(readFileSync(new URL('../supabase/functions/alexa/modelo.es.json', import.meta.url))).interactionModel.languageModel
+    const frases = types.find((t) => t.name === 'TEXTO').values.map((v) => v.name.value).filter((f) => /viaje$/.test(f))
+    assert.ok(frases.length >= 5)
+    for (const f of frases) assert.deepEqual(interpretar(f), { tema: 'viaje', accion: 'retomar' }, f)
   },
   'lee lo que se dijo de una vez': () => {
     assert.deepEqual(leerViaje('tengo planeado viajar el 31 de diciembre para mi casa', HOY), { destino: 'Mi casa', ida: '2026-12-31' })
