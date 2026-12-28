@@ -71,6 +71,15 @@ npx netlify dev              # frontend + función del asesor
 - **Cálculo** (`src/lib/ciclo.js`, sin IA ni base de datos): `findesConocidos()` reconoce los fines de semana registrados, `tipoFinde()` continúa el ciclo desde el último y `predecir()` devuelve los días que faltan. Las horas habituales se cambian solo si otra se repite.
 - Pruebas: `npm run test:ciclo`.
 
+## Despensa, recetas y mercado
+
+- **Despensa** (`/mercado`): productos en casa, escritos como una lista («2 libras de arroz, 12 huevos»). `src/lib/mercado.js` los interpreta sin IA y los guarda en g, ml o unidad.
+- **Recetas:** DeepSeek propone tres, en modo Ahorro o Libre, con lo que hay en casa. Quedan guardadas; qué falta se calcula en la app contra la despensa actual. En Ahorro se puede incluir, si se marca, el presupuesto de comida por día de `plan_dinero()`.
+- **Precios:** `server/mercado.js` usa la búsqueda web de DeepSeek (`deepseek_web_search`, que no filtra por ubicación) de a cuatro productos. Se descarta todo precio cuya página no esté entre las fuentes de la búsqueda; eso no garantiza que el precio sea exacto ni que esté vigente en la tienda.
+- **Historial:** `consultas_precios` guarda cada consulta, también las que no encuentran nada, y se reutiliza 7 días por producto y ciudad.
+- **Permiso:** nada se envía sin marcar la autorización, que se recuerda en el navegador.
+- Requiere `supabase/migrations/20261228_despensa.sql`. Pruebas: `npm run test:mercado` y `supabase/pruebas/escenarios_despensa.sql`.
+
 ## Alexa (skill privada, solo para el propietario)
 
 `supabase/functions/alexa/` responde por voz el saldo, el saldo por cuenta y un análisis de DeepSeek.
