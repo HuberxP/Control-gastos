@@ -190,3 +190,40 @@ export const borrarHorario = async (fechas) => check(await supabase.from('horari
 // La app solo sabe si hay un PIN: la base guarda su hash y no lo devuelve.
 export const tienePinAlexa = async () => check(await supabase.rpc('tiene_pin_alexa'))
 export const guardarPinAlexa = async (pin) => check(await supabase.rpc('guardar_pin_alexa', { p_pin: pin }))
+
+// ---------- Despensa, recetas y mercado ----------
+export const getDespensa = async () => check(await supabase.from('despensa').select('*').order('nombre'))
+export const agregarDespensa = async (items) => check(await supabase.rpc('agregar_despensa', { p_items: items }))
+export const guardarProducto = async ({ id, nombre, cantidad, unidad, vence }) => {
+  const { error } = await supabase.from('despensa').update({ nombre, cantidad, unidad, vence: vence || null }).eq('id', id)
+  if (error) throw new Error(error.code === '23505' ? 'Ya hay otro producto con ese nombre.' : error.message)
+}
+export const borrarProducto = async (id) => check(await supabase.from('despensa').delete().eq('id', id))
+
+export const getMercado = async () => check(await supabase.from('mercado').select('*').order('comprado').order('nombre'))
+export const agregarMercado = async (items) => check(await supabase.rpc('agregar_mercado', { p_items: items }))
+export const marcarComprado = async (id, comprado) => check(await supabase.from('mercado').update({ comprado }).eq('id', id))
+export const borrarDeMercado = async (id) => check(await supabase.from('mercado').delete().eq('id', id))
+export const guardarCompras = async () => check(await supabase.rpc('guardar_compras'))
+
+export const getRecetas = async () => check(await supabase.from('recetas').select('*').order('id', { ascending: false }).limit(30))
+export const guardarRecetas = async (modo, recetas) =>
+  check(await supabase.from('recetas').insert(recetas.map(({ nombre, ...datos }) => ({ modo, nombre, datos }))))
+export const borrarReceta = async (id) => check(await supabase.from('recetas').delete().eq('id', id))
+
+export const getPrecios = async (claves) =>
+  claves.length ? check(await supabase.from('consultas_precios').select('*').in('clave', claves).order('consultado', { ascending: false }).limit(500)) : []
+export const guardarPrecios = async (filas) => check(await supabase.from('consultas_precios').insert(filas))
+
+// DeepSeek para recetas y precios, a través de nuestra función del hosting.
+export const pedirMercado = async (cuerpo) => {
+  const { data } = await supabase.auth.getSession()
+  const r = await fetch('/api/mercado', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+    body: JSON.stringify(cuerpo),
+  })
+  const j = await r.json().catch(() => ({ error: `Error ${r.status}` }))
+  if (!r.ok) throw new Error(j.error)
+  return j
+}

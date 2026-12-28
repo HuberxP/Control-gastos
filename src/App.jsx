@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, Navigate, Link, useLocation } from 'react-router-dom'
 import { useInstalar } from './lib/instalar'
 import { supabase } from './lib/supabase'
-import { CalendarDays, ChartColumn, Clock, Download, Handshake, House, LogOut, Menu, Plus, ReceiptText, Settings, Sparkles, Target, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, Clock, Download, Handshake, House, LogOut, Menu, Plus, ReceiptText, Settings, ShoppingBasket, Sparkles, Target, X } from 'lucide-react'
 import Login from './pages/Login'
 const Resumen = lazy(() => import('./pages/Resumen'))
 const Movimientos = lazy(() => import('./pages/Movimientos'))
@@ -14,6 +14,7 @@ const Planificacion = lazy(() => import('./pages/Planificacion'))
 const Jornada = lazy(() => import('./pages/Jornada'))
 const Colilla = lazy(() => import('./pages/Colilla'))
 const Horario = lazy(() => import('./pages/Horario'))
+const Mercado = lazy(() => import('./pages/Mercado'))
 
 // Menú por grupos: [título, [ruta, etiqueta, ícono][]]
 const NAV = [
@@ -29,6 +30,7 @@ const NAV = [
     ['/jornada', 'Jornada Laboral', Clock],
     ['/horario', 'Mi Horario', CalendarDays],
   ]],
+  ['Hogar', [['/mercado', 'Despensa y Mercado', ShoppingBasket]]],
   ['General', [['/ajustes', 'Ajustes', Settings]]],
 ]
 
@@ -107,6 +109,7 @@ export default function App() {
           <Route path="/jornada/colilla" element={<Colilla />} />
           <Route path="/horario" element={<Horario />} />
           <Route path="/jornada/horario" element={<Navigate to="/horario" replace />} />
+          <Route path="/mercado" element={<Mercado />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         </Suspense>

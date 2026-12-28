@@ -544,3 +544,17 @@ p.aviso.icono-texto { margin:0; display:flex; }
 .fila-presupuesto .barra { width:100%; height:10px; margin:0; } .fila-presupuesto .barra i { min-width:0; }
 input[type=range] { padding:0; border:0; background:none; min-height:36px; accent-color:var(--acento); }
 @media (max-width:760px) { .cifras-plan { gap:.4rem; } .cifras-plan > div { padding:.6rem .45rem; } }
+
+/* ---------- Despensa, recetas y mercado ---------- */
+.fila-producto { display:flex; justify-content:space-between; align-items:center; gap:.75rem; width:100%; min-height:50px; padding:.55rem 0; background:none; border:0; border-bottom:1px solid var(--borde); color:var(--txt); font:inherit; text-align:left; cursor:pointer; }
+.fila-producto:last-child, .item-mercado:last-child { border-bottom:0; } .fila-producto:hover b { color:var(--acento); }
+.fila-producto > span:first-child { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; } .fila-producto > span:last-child { white-space:nowrap; }
+.ingredientes svg { flex:none; } .ingredientes li > small { text-align:right; }
+.pago-detalle h4 { margin:.4rem 0 0; } .preparacion { margin:0; padding-left:1.3rem; display:flex; flex-direction:column; gap:.45rem; }
+.item-mercado { padding:.65rem 0; border-bottom:1px solid var(--borde); } .item-mercado.comprado b { text-decoration:line-through; color:var(--tenue); }
+.item-mercado .fila-entre { flex-wrap:nowrap; } .item-mercado .check { font-size:.95rem; min-height:38px; flex:1; } .item-mercado .check input { width:20px; height:20px; flex:none; }
+.ofertas { display:flex; flex-direction:column; gap:.4rem; margin:.4rem 0 .2rem 1.75rem; }
+.oferta { display:flex; justify-content:space-between; gap:.75rem; padding:.5rem .7rem; background:var(--hundido); border:1px solid var(--borde); border-radius:10px; color:var(--txt); text-decoration:none; } .oferta:hover { border-color:var(--acento); }
+.oferta small { display:block; } .oferta .der { white-space:nowrap; } .total-mercado { font-size:1.3rem; }
+.btn-link:disabled { opacity:.45; cursor:default; }
+.campo > .campo-fecha { flex:none; }

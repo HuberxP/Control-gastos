@@ -12,7 +12,7 @@
 
 import { analisisColoquial, sinAviso } from '../supabase/functions/alexa/regano.js'
 
-async function esPropietario(token, env) {
+export async function esPropietario(token, env) {
   const url = env('SUPABASE_URL') || env('VITE_SUPABASE_URL')
   const key = env('SUPABASE_PUBLISHABLE_KEY') || env('VITE_SUPABASE_PUBLISHABLE_KEY')
   if (!url || !key) throw new Error('Faltan SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY en las variables del hosting')

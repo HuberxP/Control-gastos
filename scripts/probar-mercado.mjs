@@ -1,0 +1,110 @@
+// Pruebas de despensa, recetas y precios con datos simulados: node scripts/probar-mercado.mjs
+// No llama a DeepSeek ni a Supabase: fetch está simulado.
+import assert from 'node:assert/strict'
+import { clave, compararReceta, leerProductos, opciones, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
+import { manejarMercado } from '../server/mercado.js'
+
+const env = (k) => ({ SUPABASE_URL: 'https://base.prueba', SUPABASE_PUBLISHABLE_KEY: 'k', DEEPSEEK_API_KEY: 'secreta' })[k]
+let enviado
+const simular = (mensaje, { propietario = true, estado = 200 } = {}) => {
+  enviado = null
+  globalThis.fetch = async (url, o) => {
+    if (String(url).includes('es_propietario')) return Response.json(propietario)
+    enviado = JSON.parse(o.body)
+    if (mensaje instanceof Error) throw mensaje
+    return estado === 200 ? Response.json({ choices: [{ message: mensaje }], usage: { total_tokens: 1 } }) : new Response('falla', { status: estado })
+  }
+}
+const llamar = async (cuerpo, token = 'x') => {
+  const r = await manejarMercado(new Request('https://app.prueba/api/mercado', { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: JSON.stringify(cuerpo) }), env)
+  return [r.status, await r.json()]
+}
+const receta = (extra) => ({ nombre: 'Arroz con huevo', minutos: 20, porciones: 2, ingredientes: [{ nombre: 'Arroz', cantidad: 200, unidad: 'g' }], pasos: ['Cocinar'], ...extra })
+const url = 'https://www.exito.com/arroz-500g/p'
+const oferta = (extra) => ({ producto: 'Arroz', tienda: 'Éxito', presentacion: 'Bolsa 500 g', contenido: 500, unidad: 'g', precio: 2500, url, ...extra })
+const busqueda = { server_tool_calls: [{ index: 0, calls: [{ kind: 'web_search', sources: [{ url: 'https://exito.com/arroz-500g/p/' }] }] }] }
+
+const casos = {
+  'lee una lista escrita': () => {
+    assert.deepEqual(leerProductos('2 libras de papa, 12 huevos,arroz\n1,5 litros de leche; 1.500 g de Carne, 500g pasta, 2 lb'), [
+      { nombre: 'Papa', cantidad: 1000, unidad: 'g' }, { nombre: 'Huevos', cantidad: 12, unidad: 'unidad' }, { nombre: 'Arroz', cantidad: null, unidad: 'unidad' },
+      { nombre: 'Leche', cantidad: 1500, unidad: 'ml' }, { nombre: 'Carne', cantidad: 1500, unidad: 'g' }, { nombre: 'Pasta', cantidad: 500, unidad: 'g' }])
+    assert.equal(leerProductos('3 limones')[0].nombre, 'Limones')
+    assert.equal(leerProductos('2 latas de atún')[0].nombre, 'Latas de atún')
+  },
+  'muestra cantidades': () => {
+    assert.deepEqual([[1500, 'g'], [1, 'unidad'], [250, 'ml'], [null, 'g']].map(([cantidad, unidad]) => verCantidad({ cantidad, unidad })), ['1,5 kg', '1 unidad', '250 ml', ''])
+  },
+  'compara la receta con la despensa': () => {
+    const casa = [{ nombre: 'Plátano', cantidad: 2, unidad: 'unidad' }, { nombre: 'Arroz', cantidad: 100, unidad: 'g' }, { nombre: 'Sal', cantidad: null, unidad: 'unidad' }, { nombre: 'Tomate', cantidad: 3, unidad: 'unidad' }]
+    const r = compararReceta([{ nombre: 'platano', cantidad: 2, unidad: 'unidad' }, { nombre: 'Arroz', cantidad: 300, unidad: 'g' }, { nombre: 'Sal', cantidad: 5, unidad: 'g' }, { nombre: 'Tomate', cantidad: 200, unidad: 'g' }, { nombre: 'Queso', cantidad: 50, unidad: 'g' }, { nombre: 'Sal', cantidad: null, unidad: 'unidad' }], casa)
+    assert.deepEqual(r.map((i) => [i.estado, i.falta]), [['hay', undefined], ['falta', 200], ['revisar', undefined], ['revisar', undefined], ['falta', 50], ['hay', undefined]])
+  },
+  'reutiliza precios de menos de 7 días y separa por ciudad': () => {
+    const c = (dias, ciudad, resultados = []) => ({ clave: 'arroz', ciudad, resultados, consultado: new Date(Date.now() - dias * 864e5).toISOString() })
+    assert.equal(ultimasConsultas([c(6, 'cali'), c(20, 'cali')], ' Cali').arroz.vigente, true)
+    assert.ok(ultimasConsultas([c(6, 'cali'), c(20, 'cali')], 'Cali').arroz.anterior)
+    assert.equal(ultimasConsultas([c(8, 'cali')], 'Cali').arroz.vigente, false)
+    assert.deepEqual(ultimasConsultas([c(1, 'cali')], 'Medellín'), {})
+  },
+  'calcula paquetes, costo, cambio y total': () => {
+    const consulta = { resultados: [oferta({ precio: 3000 }), oferta({ contenido: 1000, precio: 5000, url: 'https://x.co/2' }), oferta({ contenido: null, unidad: null, precio: 900, url: 'https://x.co/3' })], anterior: { resultados: [oferta()] } }
+    const o = opciones({ cantidad: 800, unidad: 'g' }, consulta)
+    assert.deepEqual(o.map((x) => [x.paquetes, x.costo]), [[1, 5000], [2, 6000], [1, 900]])
+    assert.equal(o[1].cambio, 500)
+    assert.deepEqual(totalMercado([{ nombre: 'Arroz', cantidad: 800, unidad: 'g' }, { nombre: 'Sal' }], { arroz: consulta }), { total: 5000, con: 1, sin: 1 })
+  },
+  'solo entra el propietario': async () => {
+    simular({}, { propietario: false })
+    assert.equal((await llamar({ accion: 'recetas' }))[0], 403)
+    assert.equal((await llamar({ accion: 'recetas' }, null))[0], 401)
+    assert.equal(enviado, null)
+    simular({})
+    assert.equal((await llamar({ accion: 'otra' }))[0], 400)
+    assert.equal((await llamar({ accion: 'recetas', hay: [] }))[0], 400)
+    assert.equal(enviado, null)
+  },
+  'recetas: envía solo lo anunciado y limpia la respuesta': async () => {
+    simular({ content: JSON.stringify({ recetas: [receta({ ingredientes: [{ nombre: 'Arroz', cantidad: 200, unidad: 'g' }, { nombre: 'Ajo', cantidad: 2, unidad: 'dientes' }, { cantidad: 1 }] }), receta({ pasos: [] }), 'basura'] }) })
+    const [estado, j] = await llamar({ accion: 'recetas', modo: 'ahorro', porciones: '2', hay: [{ nombre: 'Arroz', cantidad: 500, unidad: 'g', vence: null, id: 7 }], saldo: 99 })
+    assert.equal(estado, 200)
+    assert.equal(j.recetas.length, 1)
+    assert.deepEqual(j.recetas[0].ingredientes[1], { nombre: 'Ajo', cantidad: null, unidad: 'unidad' })
+    const datos = JSON.parse(enviado.messages[1].content)
+    assert.deepEqual(Object.keys(datos), ['hoy', 'porciones', 'hay', 'evitar'])
+    assert.deepEqual(datos.hay, [{ nombre: 'Arroz', cantidad: 500, unidad: 'g' }])
+    assert.match(enviado.messages[0].content, /Modo Ahorro/)
+    assert.equal(enviado.tools, undefined)
+  },
+  'recetas: respuesta cortada o error de DeepSeek': async () => {
+    simular({ content: '{"recetas":[{"nombre":"A' })
+    assert.equal((await llamar({ accion: 'recetas', hay: [{ nombre: 'Arroz' }] }))[0], 502)
+    simular({}, { estado: 402 })
+    assert.equal((await llamar({ accion: 'recetas', hay: [{ nombre: 'Arroz' }] }))[0], 502)
+    simular(Object.assign(new Error('x'), { name: 'TimeoutError' }))
+    assert.equal((await llamar({ accion: 'recetas', hay: [{ nombre: 'Arroz' }] }))[0], 504)
+  },
+  'precios: descarta lo que no salió de la búsqueda': async () => {
+    const precios = [oferta(), oferta({ url: 'https://exito.com/inventado' }), oferta({ url: 'javascript:alert(1)' }), oferta({ precio: 0 }), oferta({ producto: 'Oro' })]
+    simular({ content: 'Aquí está:\n```json\n' + JSON.stringify({ precios }) + '\n```', ...busqueda })
+    const [estado, j] = await llamar({ accion: 'precios', productos: ['Arroz', 'Sal', 'Ajo', 'Papa', 'Yuca'], ciudad: 'Cali' })
+    assert.equal(estado, 200)
+    assert.deepEqual(j.precios, [oferta()])
+    assert.equal(j.descartados, 4)
+    assert.equal(j.productos.length, 4)
+    assert.deepEqual(enviado.tools, [{ type: 'deepseek_web_search' }])
+    assert.equal(enviado.response_format, undefined) // con búsqueda web, DeepSeek rechaza el modo JSON
+  },
+  'precios: sin búsqueda no hay precios': async () => {
+    simular({ content: JSON.stringify({ precios: [oferta()] }) })
+    assert.deepEqual((await llamar({ accion: 'precios', productos: ['Arroz'] }))[1].precios, [])
+    simular({ content: 'No encontré nada' })
+    assert.equal((await llamar({ accion: 'precios', productos: ['Arroz'] }))[0], 502)
+  },
+  'la clave ignora tildes, mayúsculas y espacios': () => assert.equal(clave('  Café   MOLIDO '), 'cafe molido'),
+}
+let fallas = 0
+for (const [nombre, prueba] of Object.entries(casos)) {
+  try { await prueba(); console.log('OK    ', nombre) } catch (e) { fallas++; console.log('FALLA ', nombre, '\n', e.message) }
+}
+process.exitCode = fallas ? 1 : 0
