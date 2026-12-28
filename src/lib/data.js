@@ -213,6 +213,10 @@ export const getRecetas = async () =>
   check(await supabase.from('recetas').select('*').order('elegida', { ascending: false }).order('favorita', { ascending: false }).order('id', { ascending: false }).limit(60))
 export const marcarFavorita = async (id, favorita) => check(await supabase.from('recetas').update({ favorita }).eq('id', id))
 export const elegirReceta = async (id) => check(await supabase.rpc('elegir_receta', { p_id: id }))
+export const marcarPreparada = async (id) => check(await supabase.rpc('marcar_preparada', { p_id: id }))
+export const getPreparadas = async (desde) => check(await supabase.from('recetas_preparadas').select('receta_id,nombre,fecha').gte('fecha', desde).order('fecha', { ascending: false }).limit(100))
+// Pasos hechos, charla o una versión nueva de la receta.
+export const cambiarReceta = async (id, cambios) => check(await supabase.from('recetas').update(cambios).eq('id', id))
 export const guardarRecetas = async (modo, recetas) =>
   check(await supabase.from('recetas').insert(recetas.map(({ nombre, ...datos }) => ({ modo, nombre, datos }))))
 export const borrarReceta = async (id) => check(await supabase.from('recetas').delete().eq('id', id))
