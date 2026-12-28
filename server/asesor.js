@@ -10,7 +10,7 @@
 //
 // `env(nombre)` es una función que lee una variable de entorno del hosting.
 
-import { ANALISIS_COLOQUIAL } from '../supabase/functions/alexa/regano.js'
+import { analisisColoquial, sinAviso } from '../supabase/functions/alexa/regano.js'
 
 async function esPropietario(token, env) {
   const url = env('SUPABASE_URL') || env('VITE_SUPABASE_URL')
@@ -92,7 +92,7 @@ export async function manejarAsesor(req, env) {
       temperature: colilla ? 0.2 : 0.4,
       max_tokens: 1800,
       messages: [
-        { role: 'system', content: `${colilla ? SISTEMA_COLILLA : SISTEMA}\n\n${tono !== 'cercano' ? TONOS.formal : colilla ? TONOS.cercano : ANALISIS_COLOQUIAL}` },
+        { role: 'system', content: `${colilla ? SISTEMA_COLILLA : SISTEMA}\n\n${tono !== 'cercano' ? TONOS.formal : colilla ? TONOS.cercano : analisisColoquial()}` },
         { role: 'user', content: `Datos (JSON):\n${JSON.stringify(datos)}\n\n${pregunta ? `Pregunta específica: ${String(pregunta).slice(0, 1000)}` : colilla ? 'Analiza esta colilla de pago.' : 'Haz el análisis general.'}` },
       ],
     }),
@@ -103,5 +103,5 @@ export async function manejarAsesor(req, env) {
     return Response.json({ error: `DeepSeek respondió ${r.status}: ${detalle.slice(0, 300)}` }, { status: 502 })
   }
   const j = await r.json()
-  return Response.json({ texto: j.choices?.[0]?.message?.content ?? '', modelo: j.model, uso: j.usage })
+  return Response.json({ texto: colilla ? j.choices?.[0]?.message?.content ?? '' : sinAviso(j.choices?.[0]?.message?.content), modelo: j.model, uso: j.usage })
 }

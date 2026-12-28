@@ -12,7 +12,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir } from './logica.js'
 import { SISTEMA } from './ia.js'
-import { ANALISIS_COLOQUIAL } from './regano.js'
+import { analisisColoquial } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
@@ -22,14 +22,11 @@ const firma = crearVerificador()
 const VIGENCIA_MS = 3 * 60_000
 
 // Cómo habla la IA según el tono elegido en la app (Ajustes → Perfil IA).
-const TONOS: Record<string, string> = {
-  formal: 'Trate a la persona de usted, con tono profesional y respetuoso.',
-  cercano: ANALISIS_COLOQUIAL,
-}
+const FORMAL = 'Trate a la persona de usted, con tono profesional y respetuoso.'
 
 const sistema = (tono: string) => `Eres un asesor de finanzas personales para una persona en Colombia.
 Tu respuesta se leerá en voz alta por un altavoz. Responde en español, en máximo ${tono === 'cercano' ? 170 : 130} palabras.
-${TONOS[tono] ?? TONOS.formal}
+${tono === 'cercano' ? analisisColoquial() : FORMAL}
 Usa frases cortas en texto corrido: sin Markdown, listas, títulos, emojis ni símbolos.
 Escribe los montos como números enteros sin puntos ni comas, seguidos de la palabra pesos.
 Di primero cómo va su dinero, luego la alerta más importante y después dos consejos concretos.

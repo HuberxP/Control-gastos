@@ -119,7 +119,7 @@ export function interpretar(texto) {
       return { tema: 'nomina', dato: 'pago' }
   }
 
-  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|trabaje|laboro|descansos?|descansar|descanse|jornada)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
+  if ((es(/\b(horarios?|turnos?|trabajo|trabajar|trabaje|laboro|descansos?|descansar|descanse|jornada)\b/) || es(/\bque (me )?toca (el|hoy|manana|pasado)\b/) || es(/\b(a que hora|que horas?|cuando|que dias?)\b.*\b(entro|entrar|salgo|salir|me toca|voy)\b/)) && !es(/\b(gast|gan[eo]|pag|cobr|ingres|deb)/))
     return { tema: 'horario', dato: es(/\b(entro|entrar)\b/) ? 'entrada' : es(/\b(salgo|salir)\b/) ? 'salida' : es(/\b(descans\w*|libro)\b/) ? (es(/\b(cuando|proximo|siguiente|cuanto)\b/) ? 'proximo_descanso' : 'descanso') : es(/\bque dias?\b|\bcuantos dias\b|\bresumen\b/) ? 'dias' : null }
 
   // Plan de ahorro de la app ("¿cuánto paso a Nu?"). Va antes de deudas: "cuánto debería ahorrar" no es una deuda.
@@ -156,6 +156,7 @@ export function interpretar(texto) {
   if (es(/\b(saldo|plata|platica|dinero|billete|fondos|efectivo|cuenta|tengo|hay)\b/)) return { tema: 'saldo' }
   // "¿Y la próxima semana?", después de oír el horario.
   if (es(/^(y )?(de |en |para )?(la )?((proxima|otra|siguiente) semana|semana (que viene|entrante|siguiente))$/)) return { tema: 'horario', dato: null }
+  if (new RegExp(`^(y )?(para )?(el )?(dia )?((${DIAS_NOMBRE.join('|')}) )?(treinta y )?\\w+ de (${MESES_NOMBRE.join('|')})$`).test(t)) return { tema: 'horario', dato: null }
   return { tema: null }
 }
 
@@ -208,11 +209,33 @@ const DIAS_VOZ = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado
 const mover = (f, n) => iso(new Date(Date.parse(`${f}T12:00:00Z`) + n * 864e5))
 const diaSemana = (f) => (new Date(`${f}T12:00:00Z`).getUTCDay() + 6) % 7 // 0 = lunes
 
+// "el 5 de enero", "el cinco de enero de 2027" o "el 5": la fecha más cercana a hoy (sin mes, la que viene).
+// null si no dijo una fecha; `false` si esa fecha no existe.
+const numeroDia = (p) => (/^\d+$/.test(p) ? Number(p) : /^(primero|uno)$/.test(p) ? 1 : p.split(' ').every((x) => x === 'y' || x in NUM) ? numero(p) : null)
+export function fechaDicha(texto, hoy) {
+  const t = normalizar(texto)
+  const [anio, mes] = hoy.split('-').map(Number)
+  const crear = (a, m, d) => { const f = new Date(Date.UTC(a, m, d)); return f.getUTCDate() === d ? iso(f) : null }
+  const c = t.match(new RegExp(`\\b((?:treinta y )?\\w+) (?:de|del) (${MESES_NOMBRE.join('|')})(?: (?:de|del) (\\d{4}))?\\b`))
+  const d = c && numeroDia(c[1])
+  if (d != null) {
+    const m = MESES_NOMBRE.indexOf(c[2])
+    const cerca = (f) => Math.abs(Date.parse(f) - Date.parse(hoy))
+    return (c[3] ? [Number(c[3])] : [anio, anio + 1, anio - 1]).map((a) => crear(a, m, d)).filter(Boolean).sort((x, y) => cerca(x) - cerca(y))[0] ?? false
+  }
+  const solo = t.match(/\b(?:el|dia) (treinta y uno|\w+)$/)
+  const n = solo && numeroDia(solo[1])
+  if (n == null) return null
+  return [0, 1, 2].map((i) => crear(anio, mes - 1 + i, n)).find((f) => f && f >= hoy) ?? false
+}
+
 // null = no dijo cuándo.
 export function rangoHorario(texto, hoy) {
   const t = normalizar(texto)
   const uno = (f, nombre) => ({ desde: f, hasta: f, nombre })
   const semana = (n, nombre) => { const l = mover(hoy, 7 * n - diaSemana(hoy)); return { desde: l, hasta: mover(l, 6), nombre } }
+  const fecha = fechaDicha(t, hoy)
+  if (fecha) return { ...uno(fecha, `el ${nombreDia(fecha)} ${fechaVoz(fecha)}`), fecha }
   if (/pasado manana/.test(t)) return uno(mover(hoy, 2), 'pasado mañana')
   if (/\bmanana\b/.test(t)) return uno(mover(hoy, 1), 'mañana')
   if (/\bhoy\b/.test(t)) return uno(hoy, 'hoy')
@@ -262,10 +285,13 @@ const jornadaVoz = (d) => (d.libre ? 'descanso' : `${horasVoz(minutosDe(d))} ${d
 
 // Los turnos guardados y, desde hoy, los que faltan según el ciclo de la app (`estimado: true`).
 // Lee una sola vez todo lo que necesita una respuesta. Devuelve (desde, hasta) => días.
-async function leerTurnos(deps) {
+// `fecha`: un día más lejano que también hace falta.
+async function leerTurnos(deps, fecha = deps.hoy()) {
   const hoy = deps.hoy()
-  const filas = await deps.horario(mover(hoy, -HISTORIA), mover(hoy, 37))
-  const dias = [...filas, ...predecir(filas, hoy, mover(hoy, 37)).map((d) => ({ ...d, estimado: true }))].sort((a, b) => (a.fecha < b.fecha ? -1 : 1))
+  const [antes, despues] = [mover(hoy, -HISTORIA), mover(hoy, 37)]
+  const fin = fecha > despues ? fecha : despues
+  const filas = await deps.horario(fecha < antes ? fecha : antes, fin)
+  const dias = [...filas, ...predecir(filas, hoy, fin).map((d) => ({ ...d, estimado: true }))].sort((a, b) => (a.fecha < b.fecha ? -1 : 1))
   return (desde, hasta) => dias.filter((d) => d.fecha >= desde && d.fecha <= hasta)
 }
 const fechasVoz = (g) => { const f = (x) => `${nombreDia(x)} ${fechaVoz(x)}`; return g.n === 1 ? `el ${f(g.ini)}` : `del ${f(g.ini)} al ${f(g.fin)}` }
@@ -279,7 +305,8 @@ function avisoEstimado(dias, v) {
 const burlaDe = (d, fin, v) => {
   const lunes = mover(fin, -diaSemana(fin))
   if (!v.burla || !(d.libre || minutosDe(d) >= 600)) return ''
-  const frases = d.libre ? v.burla.descanso : v.burla.turno
+  const finde = [5, 6, 0].includes(diaSemana(d.fecha))
+  const frases = d.libre ? v.burla.descanso : v.burla.turno.filter((x) => finde || !/fin de semana/.test(x))
   return `, ${frases[Math.floor(Date.parse(lunes) / 6048e5) % frases.length]}`
 }
 
@@ -316,13 +343,22 @@ export async function resumenHorario(deps, v) {
 
 async function responderHorario(q, texto, deps, v) {
   const hoy = deps.hoy()
+  if (fechaDicha(texto, hoy) === false) return 'Esa fecha no existe en el calendario.'
   const r = rangoHorario(texto, hoy)
-  const turnos = await leerTurnos(deps)
-  // "¿Cuándo me toca descanso?" sin decir la semana: los próximos dos, aunque sean de otra semana.
+  const turnos = await leerTurnos(deps, r?.fecha)
+  // "¿Cuándo es mi próximo descanso?" sin decir la semana. Los días seguidos son un solo descanso:
+  // si hoy ya está descansando, lo dice y busca el que sigue después de ese.
   if (q.dato === 'proximo_descanso' && !r) {
-    const libres = turnos(hoy, mover(hoy, 30)).filter((d) => d.libre).slice(0, 2)
-    const [uno, dos] = libres.map((d) => `${DIAS_VOZ[diaSemana(d.fecha)]} ${fechaVoz(d.fecha)}`.replace(/^/, d.fecha === hoy ? 'hoy, ' : d.fecha === mover(hoy, 1) ? 'mañana, ' : 'el '))
-    return uno ? `${mayuscula(v.tu)} próximo descanso es ${uno}.${dos ? ` Después, ${dos}.` : ''}${avisoEstimado(libres, v)}` : `No ${v.tienes} descansos guardados en los próximos días.`
+    const libres = turnos(hoy, mover(hoy, 37)).filter((d) => d.libre)
+    const grupos = agrupar(libres, () => '')
+    const actual = grupos[0]?.ini === hoy ? grupos.shift() : null
+    const cuando = (g) => (g.ini === mover(hoy, 1) ? `mañana, ${nombreDia(g.ini)} ${fechaVoz(g.ini)}${g.n > 1 ? `, hasta el ${nombreDia(g.fin)} ${fechaVoz(g.fin)}` : ''}` : fechasVoz(g))
+    const [uno, dos] = grupos
+    const ahora = actual ? `Hoy ${v.estas} en descanso${actual.n > 1 ? `, hasta ${actual.n === 2 ? 'mañana' : 'el'} ${nombreDia(actual.fin)} ${fechaVoz(actual.fin)}` : ''}. ` : ''
+    if (!uno) return `${ahora}No ${v.tienes} ${actual ? 'más ' : ''}descansos guardados en los próximos días.`
+    const otro = uno.n === 1 && dos // un día suelto: también sirve saber el que sigue
+    const dichos = libres.filter((d) => [actual, uno, otro].some((g) => g && d.fecha >= g.ini && d.fecha <= g.fin))
+    return `${ahora}${actual ? 'El próximo' : `${mayuscula(v.tu)} próximo descanso`} es ${cuando(uno)}.${otro ? ` Después, ${fechasVoz(otro)}.` : ''}${avisoEstimado(dichos, v)}`
   }
   // "¿A qué hora entro?" sin decir el día: el próximo turno que todavía sirve para esa pregunta.
   if (!r && q.dato !== 'descanso' && q.dato !== 'dias') {
@@ -343,7 +379,10 @@ async function responderHorario(q, texto, deps, v) {
   const [trabajas, descansas] = hasta < hoy ? [v.trabajaste, v.descansaste] : [v.trabajas, v.descansas]
   if (desde === hasta) {
     const [d] = dias
-    return `${mayuscula(nombre)} ${d.libre ? `${v.tienes} descanso` : `${v.entras} a ${conArticulo(d.entrada)} y ${v.sales} a ${conArticulo(d.salida)}`}.${aviso}`
+    const burla = !d.libre && d.fecha >= hoy ? burlaDe(d, d.fecha, v) : ''
+    // "¿Qué turno me toca el 5 de enero?": el día en que cae, las horas y el turno.
+    if (r.fecha) return `${mayuscula(nombre)} ${d.fecha < hoy ? v.teToco : `${v.te} toca`} ${d.libre ? 'descanso' : `turno de ${jornadaVoz(d)}, ${turnoVoz(d)}`}${burla}.${aviso}`
+    return `${mayuscula(nombre)} ${d.libre ? `${v.tienes} descanso` : `${v.entras} a ${conArticulo(d.entrada)} y ${v.sales} a ${conArticulo(d.salida)}`}${burla}.${aviso}`
   }
   if (q.dato === 'descanso' || q.dato === 'proximo_descanso') {
     const libres = dias.filter((d) => d.libre).map((d) => DIAS_VOZ[diaSemana(d.fecha)])
