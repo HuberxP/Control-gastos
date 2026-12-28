@@ -38,6 +38,7 @@ export const duracion = (min) => {
 }
 
 // Sin tú ni usted, para que sirvan en cualquier tono. r = minutos de la receta, l = tiempo libre, ambos ya escritos.
+// La receta dura más que el tiempo libre.
 export const FRASES_SIN_TIEMPO = [
   (r, l) => `¿${r} de cocina con ${l} libres? Claro, y de postre un viaje en el tiempo.`,
   (r, l) => `Quedan ${l} y esto pide ${r}. El arroz crudo también tiene su encanto, dicen.`,
@@ -52,6 +53,17 @@ export const FRASES_SIN_TIEMPO = [
   (r) => `Esta receta queda deliciosa... para quien no tenga que marcar entrada. Son ${r}.`,
   (r, l) => `Faltan ${l} para entrar. Esta la termina de cocinar el vecino.`,
 ]
+// La receta cabe, pero no deja los 45 minutos para comer y salir.
+export const FRASES_JUSTO = [
+  (r, l) => `${r} de cocina y ${l} libres. Alcanza para cocinar, pero comer queda para otra vida.`,
+  (r) => `Son ${r}. Se puede, si el plan es almorzar corriendo detrás del bus.`,
+  (r, l) => `Con ${l} queda lista y servida. Probarla ya es otro asunto.`,
+  (r) => `${r} de receta, cero para masticar. Un plan redondo.`,
+  (r, l) => `En ${l} sale, sí. Y la loza que la lave el espíritu santo.`,
+  (r) => `${r}: tiempo justo para olerla y salir a trabajar con hambre.`,
+]
 // `n` cambia la frase. Sin él rota con el minuto, así no hay que recordar cuál se dijo antes.
-export const fraseSinTiempo = (minutos, turno, n = Math.floor(Date.now() / 60000)) =>
-  FRASES_SIN_TIEMPO[n % FRASES_SIN_TIEMPO.length](duracion(Number(minutos)), duracion(turno.libres))
+export const fraseSinTiempo = (minutos, turno, n = Math.floor(Date.now() / 60000)) => {
+  const frases = Number(minutos) > turno.libres ? FRASES_SIN_TIEMPO : FRASES_JUSTO
+  return frases[n % frases.length](duracion(Math.round(Number(minutos))), duracion(turno.libres))
+}

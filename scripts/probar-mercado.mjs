@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { aBase, clave, compararReceta, faltanFavoritas, opciones, porAgregar, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
 import { manejarMercado } from '../server/mercado.js'
-import { FRASES_SIN_TIEMPO, alcanzaTiempo, antesDelTurno, duracion, fraseSinTiempo, haceDias, marcarPaso, preparadaHace } from '../src/lib/cocina.js'
+import { FRASES_JUSTO, FRASES_SIN_TIEMPO, alcanzaTiempo, antesDelTurno, duracion, fraseSinTiempo, haceDias, marcarPaso, preparadaHace } from '../src/lib/cocina.js'
 import { ajustarReceta, pedirRecetas } from '../server/recetas.js'
 
 const env = (k) => ({ SUPABASE_URL: 'https://base.prueba', SUPABASE_PUBLISHABLE_KEY: 'k', DEEPSEEK_API_KEY: 'secreta' })[k]
@@ -108,6 +108,8 @@ const casos = {
     const v = FRASES_SIN_TIEMPO.map((_, n) => fraseSinTiempo(75, { libres: 60 }, n))
     assert.equal(new Set(v).size, FRASES_SIN_TIEMPO.length)
     assert.ok(v.every((x) => !/undefined|null|NaN/.test(x)))
+    const w = FRASES_JUSTO.map((_, n) => fraseSinTiempo(30, { libres: 60 }, n))
+    assert.deepEqual([new Set(w).size, w.some((x) => v.includes(x) || /undefined/.test(x))], [FRASES_JUSTO.length, false])
     assert.deepEqual([60, 75, 1, 120].map(duracion), ['1 hora', '1 hora y 15 minutos', '1 minuto', '2 horas'])
   },
   'recetas: envía lo preparado y los minutos libres solo si llegan': async () => {
