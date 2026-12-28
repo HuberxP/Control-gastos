@@ -12,6 +12,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir } from './logica.js'
 import { SISTEMA } from './ia.js'
+import { pedirRecetas } from '../../../server/recetas.js'
 import { analisisColoquial } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -77,6 +78,18 @@ async function consultarDeepSeek(id: number, datos: unknown, tono: string) {
     console.error('alexa/deepseek', e)
     const { error } = await db.from('analisis_ia').update({ estado: 'error', error: String((e as Error).message).slice(0, 300) }).eq('id', id)
     if (error) console.error('alexa/analisis_ia', error.message)
+  }
+}
+
+// Alexa pregunta después si ya llegaron: si DeepSeek falla no aparece ninguna, y a los 60 segundos lo dice.
+async function guardarRecetas(pedido: { modo: string } & Record<string, unknown>) {
+  const inicio = Date.now()
+  try {
+    const { recetas, uso } = await pedirRecetas({ apiKey: env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY'), modelo: env('DEEPSEEK_MODEL') || undefined, ...pedido })
+    ok(await db.from('recetas').insert(recetas.map(({ nombre, ...datos }: { nombre: string }) => ({ modo: pedido.modo, nombre, datos }))))
+    console.log('alexa/recetas ms', Date.now() - inicio, 'tokens', uso?.prompt_tokens, uso?.completion_tokens)
+  } catch (e) {
+    console.error('alexa/recetas', Date.now() - inicio, (e as Error).message)
   }
 }
 
@@ -155,6 +168,18 @@ const deps = {
   marcaciones: async (desde: string, hasta: string) =>
     ok(await db.from('marcaciones').select('entrada,salida')
       .gte('entrada', new Date(Date.parse(`${desde}T00:00:00-05:00`) - 864e5).toISOString()).lte('entrada', `${hasta}T23:59:59-05:00`)),
+  // Despensa, lista de compras y recetas: las mismas tablas y funciones de la app.
+  despensa: async () => ok(await db.from('despensa').select('nombre,cantidad,unidad,vence,seccion').order('nombre')),
+  compras: async () => ok(await db.from('mercado').select('nombre,cantidad,unidad,seccion,para,comprado').order('nombre')),
+  recetas: async () => ok(await db.from('recetas').select('id,nombre,datos,favorita,elegida,paso').order('id', { ascending: false }).limit(200)),
+  buscarRecetas: async (pedido: { modo: string } & Record<string, unknown>) => {
+    // @ts-ignore EdgeRuntime solo existe en Supabase
+    EdgeRuntime.waitUntil(guardarRecetas(pedido))
+  },
+  elegirReceta: async (id: number) => ok(await db.rpc('elegir_receta', { p_id: id })),
+  marcarPaso: async (id: number, paso: number) => ok(await db.from('recetas').update({ paso }).eq('id', id)),
+  marcarFavorita: async (id: number) => ok(await db.from('recetas').update({ favorita: true }).eq('id', id)),
+  agregarCompras: async (items: unknown[]) => ok(await db.rpc('agregar_mercado', { p_items: items })),
   // Si no se puede comprobar el PIN, la solicitud falla: nunca se responde sin él.
   estadoPin: async () => ok(await db.rpc('estado_pin_alexa')),
   verificarPin: async (pin: string) => ok(await db.rpc('verificar_pin_alexa', { p_pin: pin })),

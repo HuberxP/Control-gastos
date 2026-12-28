@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "kaede",
+      "invocationName": "mi ayudante",
       "intents": [
         {
           "name": "PreguntaIntent",
@@ -326,6 +326,63 @@
           ]
         },
         {
+          "name": "AntojoIntent",
+          "slots": [
+            {
+              "name": "antojo",
+              "type": "AMAZON.SearchQuery",
+              "samples": [
+                "{antojo}"
+              ]
+            }
+          ],
+          "samples": [
+            "dame una receta de {antojo}",
+            "una receta de {antojo}",
+            "quiero comer {antojo}",
+            "quiero cocinar {antojo}",
+            "quiero preparar {antojo}",
+            "se me antoja {antojo}",
+            "qué puedo cocinar con {antojo}",
+            "qué puedo preparar con {antojo}"
+          ]
+        },
+        {
+          "name": "PrepararIntent",
+          "slots": [
+            {
+              "name": "receta",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "cómo preparo {receta}",
+            "cómo se prepara {receta}",
+            "cómo cocino {receta}",
+            "dime cómo preparar {receta}",
+            "cómo se hace {receta}"
+          ]
+        },
+        {
+          "name": "AgregarCompraIntent",
+          "slots": [
+            {
+              "name": "producto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "agrega {producto} a la lista",
+            "agrega {producto} a la lista de compras",
+            "añade {producto} a la lista de compras",
+            "añade {producto} a la lista",
+            "pon {producto} en la lista de compras",
+            "pon {producto} en la lista",
+            "anota {producto} en la lista de compras",
+            "apunta {producto} en la lista de compras"
+          ]
+        },
+        {
           "name": "AnalisisIntent",
           "slots": [
             {
@@ -437,6 +494,31 @@
         {
           "name": "AMAZON.FallbackIntent",
           "samples": []
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": [
+            "siguiente paso",
+            "el siguiente",
+            "sigue",
+            "sigamos",
+            "continúa"
+          ]
+        },
+        {
+          "name": "AMAZON.PreviousIntent",
+          "samples": [
+            "paso anterior",
+            "el paso anterior"
+          ]
+        },
+        {
+          "name": "AMAZON.RepeatIntent",
+          "samples": [
+            "repite el paso",
+            "repíteme el paso",
+            "otra vez"
+          ]
         }
       ],
       "types": [
@@ -1337,6 +1419,211 @@
               "name": {
                 "value": "sin descripción"
               }
+            },
+            {
+              "name": {
+                "value": "qué puedo cocinar hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "qué cocino hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "qué hay para comer"
+              }
+            },
+            {
+              "name": {
+                "value": "qué hago de almuerzo"
+              }
+            },
+            {
+              "name": {
+                "value": "dame ideas para la cena"
+              }
+            },
+            {
+              "name": {
+                "value": "qué puedo cocinar con lo que tengo"
+              }
+            },
+            {
+              "name": {
+                "value": "con lo que tengo"
+              }
+            },
+            {
+              "name": {
+                "value": "algo sencillo con lo que tengo"
+              }
+            },
+            {
+              "name": {
+                "value": "algo rápido"
+              }
+            },
+            {
+              "name": {
+                "value": "la primera"
+              }
+            },
+            {
+              "name": {
+                "value": "la segunda"
+              }
+            },
+            {
+              "name": {
+                "value": "la tercera"
+              }
+            },
+            {
+              "name": {
+                "value": "la primera receta"
+              }
+            },
+            {
+              "name": {
+                "value": "esa"
+              }
+            },
+            {
+              "name": {
+                "value": "otras"
+              }
+            },
+            {
+              "name": {
+                "value": "otras recetas"
+              }
+            },
+            {
+              "name": {
+                "value": "ninguna de esas"
+              }
+            },
+            {
+              "name": {
+                "value": "voy de compras"
+              }
+            },
+            {
+              "name": {
+                "value": "voy a mercar"
+              }
+            },
+            {
+              "name": {
+                "value": "voy a hacer mercado"
+              }
+            },
+            {
+              "name": {
+                "value": "voy para el supermercado"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es mi lista de compras"
+              }
+            },
+            {
+              "name": {
+                "value": "qué hay en la lista de compras"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me falta comprar"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me falta para la receta"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo la preparo"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo se prepara"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo preparo la receta"
+              }
+            },
+            {
+              "name": {
+                "value": "dame las indicaciones"
+              }
+            },
+            {
+              "name": {
+                "value": "dime los pasos"
+              }
+            },
+            {
+              "name": {
+                "value": "paso dos"
+              }
+            },
+            {
+              "name": {
+                "value": "paso tres"
+              }
+            },
+            {
+              "name": {
+                "value": "qué ingredientes lleva"
+              }
+            },
+            {
+              "name": {
+                "value": "cuál es la receta elegida"
+              }
+            },
+            {
+              "name": {
+                "value": "cuáles son mis recetas favoritas"
+              }
+            },
+            {
+              "name": {
+                "value": "mis recetas favoritas"
+              }
+            },
+            {
+              "name": {
+                "value": "guárdala en favoritas"
+              }
+            },
+            {
+              "name": {
+                "value": "guarda esta receta en favoritas"
+              }
+            },
+            {
+              "name": {
+                "value": "qué tengo en la despensa"
+              }
+            },
+            {
+              "name": {
+                "value": "qué tengo en la nevera"
+              }
+            },
+            {
+              "name": {
+                "value": "qué hay en la alacena"
+              }
             }
           ]
         },
@@ -1620,6 +1907,22 @@
               }
             }
           ]
+        },
+        {
+          "name": "AntojoIntent",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "antojo",
+              "type": "AMAZON.SearchQuery",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.AntojoIntent.antojo"
+              }
+            }
+          ]
         }
       ]
     },
@@ -1693,6 +1996,15 @@
           {
             "type": "PlainText",
             "value": "¿Cuál es su PIN?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.AntojoIntent.antojo",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿Qué se le antoja?"
           }
         ]
       }
