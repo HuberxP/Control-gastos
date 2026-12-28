@@ -58,8 +58,11 @@ const lugarTras = (texto, prep) => {
 // Un nombre de ciudad razonable, o null. Llega de la voz y termina en el texto que lee Gemini.
 export function limpiarLugar(texto) {
   const l = String(texto ?? '').replace(/^(?:(?:es|queda|vivo|viajo|voy|salgo|quiero ir|a|para|hacia|desde|de|en)\s+)+/i, '').replace(/[^\p{L}\p{N}\s.'-]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/[.]$/, '')
-  return l.length >= 3 && l.length <= 40 && l.split(' ').length <= 5 && !/^\d/.test(l) ? l[0].toUpperCase() + l.slice(1) : null
+  return l.length >= 3 && l.length <= 40 && l.split(' ').length <= 5 && !/^\d/.test(l) && !NO_ES_LUGAR.test(normalizar(l)) ? l[0].toUpperCase() + l.slice(1) : null
 }
+// "El fin de semana a Pereira" o "de paseo a Cali": lo que va antes de "a" no es la ciudad de salida.
+const NO_ES_ORIGEN = /\b(semana|puente|festivos?|vacaciones|paseo|viaje|trabajo|visita|descanso|turno|ida|regreso|vuelta|afan|urgencia|manana|tarde|noche|madrugada)\b/
+const NO_ES_LUGAR = /^((yo |aun |todavia )?no (lo )?(se|recuerdo)\b.*|ni idea|cualquier\w*( \w+)?|donde sea|repit\w*.*|otra vez)$/
 const esCasa = (l) => /^(la |mi )?(casa|pueblo|tierra)( mia)?$/.test(normalizar(l)) || /\bmi (casa|pueblo|tierra)\b/.test(normalizar(l))
 const MES = /^(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/
 const soloIda = (t) => /\bsolo (de )?ida\b|\b(no (regreso|vuelvo|se)|sin regreso)\b/.test(t)
@@ -82,7 +85,7 @@ export function leerViaje(texto, hoy) {
   const destino = lugarTras(texto, 'a|para|hacia')
   if (destino) v.destino = destino
   // "De Medellín a Cali", sin confundirlo con "el 31 de diciembre a Cali".
-  const origen = lugarTras(texto, 'desde') ?? [...texto.matchAll(/(?:^|\s)de\s+(\S+(?:\s+\S+){0,3}?)\s+(?:a|para|hacia)\s/giu)].map((m) => limpiarLugar(m[1])).find((l) => l && !MES.test(normalizar(l)))
+  const origen = lugarTras(texto, 'desde') ?? [...texto.matchAll(/(?:^|\s)de\s+(\S+(?:\s+\S+){0,3}?)\s+(?:a|para|hacia)\s/giu)].map((m) => limpiarLugar(m[1])).find((l) => l && !MES.test(normalizar(l)) && !NO_ES_ORIGEN.test(normalizar(l)))
   if (origen && fechaEn(origen, hoy) == null && !esCasa(origen)) v.origen = origen
   const [antes, despues] = [t.split(/\b(?:regres\w*|volv\w*|vuelv\w*)\b|\bal (?=\d|primero)/)].map((p) => [p[0], p.slice(1).join(' ')])[0]
   const ida = fechaEn(antes, hoy)
