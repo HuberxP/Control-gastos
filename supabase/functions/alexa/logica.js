@@ -18,12 +18,14 @@
 //   cierre(atras): resultado de cierre_quincena(), o null si esa función no existe todavía
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id, descripcion } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
+//   (lo de cocinar y mercar está descrito en cocina.js)
 //   interpretarIA(texto): el JSON con que DeepSeek identifica la pregunta, o null si falla o está apagado
 //   esperar(ms), ahora()
 // }
 
 import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSemana, fechaVoz, interpretar, mencionadas, mesesDichos, montoNuevo, numero, palabras, pinDictado, quiereGuardado, quiereNuevo, responder, resumenHorario, semanaDicha } from './preguntas.js'
 import { leerInterpretacion, sePuedeEnviar } from './ia.js'
+import { atenderCocina, PASOS_COCINA } from './cocina.js'
 import { separarRegano } from './regano.js'
 
 // Periodos que se pueden analizar: 1 son los últimos 30 días; 3 y 6 cuentan el mes en curso.
@@ -47,7 +49,7 @@ const TEXTOS = {
     diga: 'Lo escucho. Diga la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quiere el total o lo de una sola persona? ${dir === 'debo' ? 'Le debe a' : 'Le deben'} ${nombres}.`,
     cualSemana: '¿De esta semana, de la pasada o de la próxima?',
-    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos o el pago de la quincena. También puedo registrar, corregir o borrar un gasto o un ingreso, decirle cómo cerró la quincena o hacer un análisis. ¿Qué desea?',
+    ayuda: 'Pregúnteme con sus palabras por su saldo, quién le debe, a quién le debe, sus gastos, ingresos, metas, horario de trabajo, descansos, el pago de la quincena, qué cocinar o su lista de compras. También puedo registrar, corregir o borrar un gasto o un ingreso, decirle cómo cerró la quincena o hacer un análisis. ¿Qué desea?',
     algoMas: '¿Desea algo más?',
     sinDeudaCon: 'No encontré una deuda pendiente así con esa persona.',
     te: 'le', estas: 'está', teToco: 'le tocó', Te: 'Le', tu: 'su', has: 'ha', tienes: 'tiene', Tienes: 'Tiene', debes: 'debe', Debes: 'Debe', llevas: 'lleva', entras: 'entra', sales: 'sale', descansas: 'descansa', trabajas: 'trabaja', trabajaste: 'trabajó', descansaste: 'descansó', Puedes: 'Puede',
@@ -106,7 +108,7 @@ const TEXTOS = {
     diga: 'Te escucho. Dime la pregunta completa, por ejemplo: cuánto tengo en Nequi.',
     totalOPersona: (dir, nombres) => `¿Quieres saber el total o lo de una sola persona? ${dir === 'debo' ? 'Le debes a' : 'Te deben'} ${nombres}.`,
     cualSemana: '¿La de esta semana, la pasada o la próxima?',
-    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos o cuánto te llega de quincena. También te anoto, corrijo o borro un gasto o un ingreso, te digo cómo cerró la quincena o te hago un análisis. ¿Qué hacemos?',
+    ayuda: 'Pregúntame como quieras: tu saldo, quién te debe, a quién le debes, en qué se te va la plata, cómo van tus metas, tu horario, tus descansos, cuánto te llega de quincena, qué cocinar o qué falta por comprar. También te anoto, corrijo o borro un gasto o un ingreso, te digo cómo cerró la quincena o te hago un análisis. ¿Qué hacemos?',
     algoMas: '¿Algo más?',
     sinDeudaCon: 'No encontré ninguna deuda pendiente así con esa persona.',
     te: 'te', estas: 'estás', teToco: 'te tocó', Te: 'Te', tu: 'tu', has: 'has', tienes: 'tienes', Tienes: 'Tienes', debes: 'debes', Debes: 'Debes', llevas: 'llevas', entras: 'entras', sales: 'sales', descansas: 'descansas', trabajas: 'trabajas', trabajaste: 'trabajaste', descansaste: 'descansaste', Puedes: 'Puedes',
@@ -412,9 +414,11 @@ async function movimientoLibre(tipo, texto, deps, t) {
   }, deps, t)
 }
 
-async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
+async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar, cocinar) {
   const texto = cuerpo.request.intent.slots?.texto?.value ?? ''
   const q = interpretar(texto)
+  const cocina = await cocinar({ texto }, q)
+  if (cocina) return cocina
   const hoy = fechaBogota(deps.ahora())
   const como = (name) => conversar({ ...cuerpo, request: { ...cuerpo.request, intent: { name } } }, deps, inicio)
   // La descripción es texto libre: aunque parezca una pregunta o un "no", es la respuesta.
@@ -467,9 +471,13 @@ async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar) {
 const SIN_PIN = ['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.HelpIntent', 'AMAZON.NoIntent', 'AMAZON.FallbackIntent']
 const textoDe = (intent) => intent.slots?.texto?.value ?? ''
 function esLibre(intent, atributos) {
-  if (atributos.paso && atributos.paso !== 'semana') return false
+  // Cocinar y mercar no dicen cifras de dinero. El antojo es texto libre: aunque suene a otra pregunta, es la respuesta.
+  const enCocina = PASOS_COCINA.includes(atributos.paso)
+  if (atributos.paso === 'antojo' && intent.name === 'PreguntaIntent') return true
+  if (enCocina && intent.name === 'AMAZON.YesIntent') return true
+  if (atributos.paso && atributos.paso !== 'semana' && !enCocina) return false
   if (SIN_PIN.includes(intent.name) || (atributos.paso === 'semana' && intent.name === 'AMAZON.YesIntent')) return true
-  return intent.name === 'PreguntaIntent' && ['horario', 'ayuda', 'cerrar', null, undefined].includes(interpretar(textoDe(intent))?.tema)
+  return intent.name === 'PreguntaIntent' && ['horario', 'cocina', 'ayuda', 'cerrar', null, undefined].includes(interpretar(textoDe(intent))?.tema)
 }
 
 const pedirPin = (texto, pedido) => {
@@ -480,6 +488,16 @@ const pedirPin = (texto, pedido) => {
 
 // Alexa separa el verbo del resto de la frase: aquí se vuelve a unir y sigue como pregunta libre.
 const VERBOS = { BorrarIntent: 'borra', CorregirIntent: 'corrige' }
+
+// Lo de la cocina llega en intenciones propias, porque Alexa no reconoce bien un plato o un producto suelto. Aquí vuelve a ser una frase.
+const FRASES_COCINA = {
+  AntojoIntent: (x, paso) => (paso === 'antojo' ? x : `dame una receta de ${x}`),
+  PrepararIntent: (x) => `cómo preparo ${x}`,
+  AgregarCompraIntent: (x) => `agrega ${x} a la lista de compras`,
+  'AMAZON.NextIntent': () => 'siguiente paso',
+  'AMAZON.PreviousIntent': () => 'paso anterior',
+  'AMAZON.RepeatIntent': () => 'repite el paso',
+}
 
 // Dónde buscar el nombre que se dijo, según la pregunta.
 async function nombresDe(q, deps) {
@@ -522,6 +540,7 @@ export async function atender(cuerpo, deps, inicio = deps.ahora()) {
   const libre = (value) => ({ name: 'PreguntaIntent', slots: { texto: { name: 'texto', value } } })
   const { name, slots: dichos } = request.intent
   let intent = name === 'PinIntent' && atributos.paso !== 'pin' ? libre(dichos?.pin?.value)
+    : FRASES_COCINA[name] ? libre(FRASES_COCINA[name](Object.values(dichos ?? {})[0]?.value ?? '', atributos.paso))
     : name === 'SaldoCuentaIntent' ? libre(dichos?.cuenta?.value ? `cuánto tengo en ${reconocido(dichos.cuenta) ?? dichos.cuenta.value}` : 'saldo por cuentas')
     // Al dictar una descripción, Alexa a veces oye un "corrige" que nadie dijo: se pregunta otra vez, no se guarda algo inventado.
     : VERBOS[name] && atributos.slot === 'descripcion' ? libre('')
@@ -568,11 +587,18 @@ async function conversar(cuerpo, deps, inicio) {
   const contestar = (texto) =>
     session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
 
+  const cocinar = (que, q) => atenderCocina(que, q, atributos, { deps, inicio, limite: LIMITE_MS, pausa: PAUSA_MS, tono, respuesta, contestar })
+  if (PASOS_COCINA.includes(atributos.paso) && !['PreguntaIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.HelpIntent'].includes(request.intent.name)) {
+    const que = { 'AMAZON.YesIntent': { si: true }, 'AMAZON.NoIntent': { no: true }, 'AMAZON.FallbackIntent': { texto: '' } }[request.intent.name]
+    const r = que && (await cocinar(que, null))
+    if (r) return r
+  }
+
   switch (request.intent.name) {
     case 'PreguntaIntent': {
       // Si la interpretó la IA, dice qué entendió: así se nota cuando se equivoca.
       const entendido = request.intent.slots?.entendido?.value
-      return atenderPregunta(cuerpo, atributos, deps, inicio, t, entendido ? (x) => contestar(`${t.entendi(entendido)} ${x}`) : contestar)
+      return atenderPregunta(cuerpo, atributos, deps, inicio, t, entendido ? (x) => contestar(`${t.entendi(entendido)} ${x}`) : contestar, cocinar)
     }
     case 'SaldoIntent':
       return contestar(await responder({ tema: 'saldo' }, '', deps, t, pesos))

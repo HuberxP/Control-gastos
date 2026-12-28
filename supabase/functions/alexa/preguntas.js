@@ -3,6 +3,7 @@
 // Sin red ni base de datos, para poder probarlo en Node (scripts/probar-alexa.mjs).
 
 import { HISTORIA, predecir } from '../../../src/lib/ciclo.js'
+import { interpretarCocina } from './cocina.js'
 import { horasVoz, responderNomina } from './nomina.js'
 
 export const normalizar = (s) =>
@@ -92,6 +93,9 @@ export function interpretar(texto) {
   if (es(/^((no|ya|gracias|muchas|bueno|nada|mas|eso|es|todo|seria) ?)+$/) && es(/^no$|\b(ya|gracias|nada|eso)\b|^no mas$/)) return { tema: 'cerrar' }
   if (es(/^(es que )?(ya )?(no (me )?(recuerdo|acuerdo)|se me olvido)( (de )?(que|como|nada)\b.*)?$|^ayuda(me)?$|\bque (mas )?(puedes hacer|puede hacer|sabes hacer|sabe hacer|(te |le )?puedo (preguntar|pedir)\w*)\b/)) return { tema: 'ayuda' }
   const pregunta = es(/\b(cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|como|dime|cuentame|muestrame)\b/)
+
+  const cocina = interpretarCocina(t)
+  if (cocina) return cocina
 
   // Corregir algo ya guardado. Solo gastos e ingresos: nunca deudas, metas, turnos ni transferencias.
   const borrar = es(/\b(borr|elimin|anul|deshac|deshaz|quita)\w*/)
