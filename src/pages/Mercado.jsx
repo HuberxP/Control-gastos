@@ -7,7 +7,7 @@ import Lista from './mercado/Lista'
 const PESTANAS = [
   ['despensa', Refrigerator, 'Despensa', Despensa],
   ['recetas', ChefHat, 'Recetas', Recetas],
-  ['lista', ShoppingCart, 'Lista de Mercado', Lista],
+  ['lista', ShoppingCart, 'Lista de Compras', Lista],
 ]
 
 // Despensa y Mercado: qué hay en casa, qué cocinar con eso y qué falta comprar.

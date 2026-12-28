@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { ChefHat } from 'lucide-react'
-import { agregarDespensa, borrarProducto, getDespensa, guardarProducto } from '../../lib/data'
+import { Archive, ChefHat, Plus, Refrigerator, ShoppingBasket } from 'lucide-react'
+import { agotarProducto, agregarDespensa, agregarMercado, borrarProducto, getDespensa, getMercado, guardarProducto } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
 import { ddmmaaaa, hoyCO } from '../../lib/format'
-import { MEDIDAS, aBase, verCantidad } from '../../lib/mercado'
-import CampoFecha from '../../lib/CampoFecha'
-import Agregar from './Agregar'
+import { SECCIONES, agotado, verCantidad } from '../../lib/mercado'
+import FormProducto from './FormProducto'
+
+const ICONOS = { nevera: Refrigerator, alacena: Archive, otros: ShoppingBasket }
 
 // Texto y color del vencimiento, solo si está cerca o ya pasó.
 const aviso = (vence) => {
@@ -16,68 +17,61 @@ const aviso = (vence) => {
 }
 
 export default function Despensa({ irA }) {
-  const productos = useAsync(getDespensa)
-  const [editando, setEditando] = useState(null)
-  const lista = productos.data || []
+  const datos = useAsync(async () => { const [productos, lista] = await Promise.all([getDespensa(), getMercado()]); return { productos, lista } })
+  const [form, setForm] = useState(null) // 'nuevo' o el producto que se edita
+  const [ocupado, setOcupado] = useState(null)
+  const [error, setError] = useState('')
+  if (datos.error) return <p className="error">{datos.error}</p>
+  if (!datos.data) return <p>Cargando…</p>
+
+  const { productos, lista } = datos.data
+  const porComprar = new Set(lista.filter((i) => !i.comprado).map((i) => i.clave))
+  const hay = productos.filter((p) => !agotado(p)).length
+  const hacer = async (p, f) => {
+    setOcupado(p.id); setError('')
+    try { await f(); await datos.reload() } catch (e) { setError(e.message) }
+    setOcupado(null)
+  }
+
   return (
     <>
-      <Agregar etiqueta="¿Qué Hay en Casa?" ejemplo="Ej.: 2 libras de arroz, 12 huevos, 1 litro de leche, cebolla" onAgregar={async (items) => { await agregarDespensa(items); productos.reload() }} />
-      {productos.error && <p className="error">{productos.error}</p>}
-      {!productos.data && productos.loading && <p>Cargando…</p>}
-      {productos.data && lista.length === 0 && <section className="tarjeta vacio"><p>La despensa está vacía. Agregue lo que tiene en casa y pida recetas con eso.</p></section>}
-      {lista.length > 0 && (
-        <>
-          <div className="fila-entre">
-            <p className="tenue">{lista.length === 1 ? '1 producto' : `${lista.length} productos`} en casa</p>
-            <button className="btn-sec" onClick={() => irA('recetas')}><ChefHat size={18} aria-hidden="true" /> Buscar Recetas</button>
-          </div>
-          <section className="tarjeta">
-            {lista.map((p) => {
-              const a = aviso(p.vence)
+      <div className="fila-entre">
+        <p className="tenue">{hay === 1 ? '1 producto' : `${hay} productos`} en casa{productos.length > hay && ` · ${productos.length - hay} ${productos.length - hay === 1 ? 'agotado' : 'agotados'}`}</p>
+        <div className="fila">
+          {hay > 0 && <button className="btn-sec" onClick={() => irA('recetas')}><ChefHat size={18} aria-hidden="true" /> Recetas</button>}
+          <button className="btn" onClick={() => setForm('nuevo')}><Plus size={18} aria-hidden="true" /> Añadir Producto</button>
+        </div>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {productos.length === 0 && <section className="tarjeta vacio"><p>La despensa está vacía. Añada lo que tiene en la nevera y la alacena, y pida recetas con eso.</p></section>}
+      {productos.length > 0 && Object.entries(SECCIONES).map(([id, titulo]) => {
+        const Icono = ICONOS[id]
+        // Lo agotado va al final de su sección.
+        const deAqui = productos.filter((p) => p.seccion === id).sort((a, b) => agotado(a) - agotado(b))
+        return (
+          <section key={id} className="tarjeta">
+            <h3 className="seccion-titulo"><Icono size={20} aria-hidden="true" /> {titulo} <small className="tenue">{deAqui.length}</small></h3>
+            {deAqui.length === 0 && <p className="tenue sin-margen">Sin productos.</p>}
+            {deAqui.map((p) => {
+              const fin = agotado(p)
+              const a = !fin && aviso(p.vence)
               return (
-                <button key={p.id} className="fila-producto" onClick={() => setEditando(p)} aria-label={`Editar ${p.nombre}`}>
-                  <span><b>{p.nombre}</b>{a && <small className={a[0]}>{a[1]}</small>}</span>
-                  <span className={p.cantidad == null ? 'tenue' : ''}>{verCantidad(p) || 'Sin medir'}</span>
-                </button>
+                <div key={p.id} className={'producto' + (fin ? ' agotado' : '')}>
+                  <button className="fila-producto" onClick={() => setForm(p)} aria-label={`Editar ${p.nombre}`}>
+                    <span><b>{p.nombre}</b>{a && <small className={a[0]}>{a[1]}</small>}</span>
+                    <span className={p.cantidad == null || fin ? 'tenue' : ''}>{fin ? 'Agotado' : verCantidad(p) || 'Sin medir'}</span>
+                  </button>
+                  {!fin ? <button className="btn-sec btn-mini" disabled={ocupado === p.id} onClick={() => hacer(p, () => agotarProducto(p.id))} aria-label={`Se acabó ${p.nombre}`}>Se Acabó</button>
+                    : porComprar.has(p.clave) ? <button className="btn-sec btn-mini" onClick={() => irA('lista')}>En la Lista</button>
+                    : <button className="btn-sec btn-mini" disabled={ocupado === p.id} onClick={() => hacer(p, () => agregarMercado([{ nombre: p.nombre, unidad: p.unidad, seccion: p.seccion }]))} aria-label={`Comprar ${p.nombre}`}>Comprar</button>}
+                </div>
               )
             })}
           </section>
-        </>
-      )}
-      {editando && <FormProducto inicial={editando} onClose={() => setEditando(null)} onSaved={() => { setEditando(null); productos.reload() }} />}
+        )
+      })}
+      {form === 'nuevo' && <FormProducto titulo="Añadir Producto" productos={productos} conVence onGuardar={async (p) => { await agregarDespensa([p]); datos.reload() }} onClose={() => setForm(null)} />}
+      {form && form !== 'nuevo' && <FormProducto titulo="Editar Producto" inicial={form} conVence onGuardar={async (p) => { await guardarProducto(p); datos.reload() }} onEliminar={async () => { await borrarProducto(form.id); datos.reload() }} onClose={() => setForm(null)} />}
     </>
-  )
-}
-
-function FormProducto({ inicial, onClose, onSaved }) {
-  const [nombre, setNombre] = useState(inicial.nombre)
-  const [cantidad, setCantidad] = useState(inicial.cantidad == null ? '' : String(Number(inicial.cantidad)).replace('.', ','))
-  const [medida, setMedida] = useState(inicial.unidad)
-  const [vence, setVence] = useState(inicial.vence || '')
-  const [error, setError] = useState('')
-  const hacer = async (f) => { try { await f(); onSaved() } catch (e) { setError(e.message) } }
-  const guardar = (e) => {
-    e.preventDefault()
-    const n = cantidad.trim() === '' ? null : Number(cantidad.replace(',', '.'))
-    if (n !== null && !(n > 0)) return setError('Escriba una cantidad mayor que cero, o déjela vacía.')
-    hacer(() => guardarProducto({ id: inicial.id, nombre: nombre.trim(), vence, ...aBase(n, medida) }))
-  }
-  return (
-    <div className="modal-fondo" onClick={onClose}>
-      <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>Editar Producto</h3>
-        <label>Nombre<input value={nombre} onChange={(e) => setNombre(e.target.value)} required maxLength={80} /></label>
-        <label>Cantidad (Opcional)<input inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} placeholder="Sin medir" /></label>
-        <div className="campo"><span className="campo-titulo">Medida</span>
-          <div className="chips chips-cat">{Object.entries(MEDIDAS).map(([id, [, , etiqueta]]) => <button type="button" key={id} className={'chip-opcion' + (medida === id ? ' activo' : '')} aria-pressed={medida === id} onClick={() => setMedida(id)}>{etiqueta}</button>)}</div>
-        </div>
-        <div className="campo"><span className="campo-titulo">Fecha de Vencimiento (Opcional)</span><CampoFecha valor={vence} onChange={setVence} etiqueta="Fecha de Vencimiento" /></div>
-        {error && <p className="error">{error}</p>}
-        <div className="fila-entre">
-          <button type="button" className="btn-peligro" onClick={() => hacer(() => borrarProducto(inicial.id))}>Se Acabó</button>
-          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
-        </div>
-      </form>
-    </div>
   )
 }

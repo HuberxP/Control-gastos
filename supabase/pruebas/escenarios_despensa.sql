@@ -1,4 +1,4 @@
--- Pruebas locales de 20261228_despensa.sql con datos simulados. NO se ejecuta en producción.
+-- Pruebas locales de 20261228_despensa.sql y 20261228_despensa_secciones.sql con datos simulados. NO se ejecuta en producción.
 -- Uso: psql -f escenarios_despensa.sql (en una base vacía).
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
@@ -8,6 +8,7 @@ end $$;
 create or replace function public.es_propietario() returns boolean language sql stable as $$ select coalesce(current_setting('prueba.propietario', true), 'no') = 'si' $$;
 grant usage on schema public to anon, authenticated, service_role;
 \i ../migrations/20261228_despensa.sql
+\i ../migrations/20261228_despensa_secciones.sql
 create temp table r (n text, ok boolean);
 grant all on r to public;
 create or replace function pg_temp.espera_error(sql text) returns boolean language plpgsql as $$
@@ -41,9 +42,26 @@ select agregar_mercado('[{"nombre":"Leche","cantidad":500,"unidad":"ml"}]');
 insert into r select 'D12 volver a pedir algo comprado empieza de nuevo', cantidad = 500 and not comprado from mercado;
 select agregar_mercado('[{"nombre":"Queso","cantidad":100,"unidad":"g"},{"nombre":"queso","cantidad":150,"unidad":"g"}]');
 insert into r select 'D13 repetido en el mismo envío también suma', cantidad = 250 from mercado where clave='queso';
+delete from despensa; delete from mercado;
+select agregar_despensa('[{"nombre":"Leche","cantidad":1000,"unidad":"ml","vence":"2027-01-02","seccion":"nevera"},{"nombre":"Sal"},{"nombre":"Pan","cantidad":0}]');
+insert into r select 'D14 secciones y cero', (select seccion from despensa where clave='leche') = 'nevera' and (select seccion from despensa where clave='sal') = 'otros' and (select cantidad from despensa where clave='pan') = 0;
+insert into r select 'D15 sección desconocida y negativo rechazados', pg_temp.espera_error($q$select agregar_despensa('[{"nombre":"X","seccion":"patio"}]')$q$) and pg_temp.espera_error($q$select agregar_despensa('[{"nombre":"X","cantidad":-1}]')$q$);
+update despensa set cantidad = 0 where clave = 'leche';
+select agregar_despensa('[{"nombre":"leche","cantidad":2,"unidad":"unidad"}]');
+insert into r select 'D16 lo agotado empieza de nuevo y conserva la sección', cantidad = 2 and unidad = 'unidad' and vence is null and seccion = 'nevera' from despensa where clave='leche';
+select agregar_mercado('[{"nombre":"Queso","cantidad":100,"unidad":"g","seccion":"nevera","para":"Arepas"}]');
+select agregar_mercado('[{"nombre":"Queso","cantidad":50,"unidad":"g","para":"Pasta"}]');
+select agregar_mercado('[{"nombre":"Queso","cantidad":50,"unidad":"g","para":"Pasta"},{"nombre":"Té"}]');
+insert into r select 'D17 junta las comidas sin repetir', para = 'Arepas, Pasta' and cantidad = 200 from mercado where clave='queso';
+insert into r select 'D18 sin comida queda vacío', para is null from mercado where clave='te';
+update mercado set comprado = true;
+select guardar_compras();
+insert into r select 'D19 lo comprado llega a su sección', (select seccion from despensa where clave='queso') = 'nevera' and (select seccion from despensa where clave='te') = 'otros';
 set prueba.propietario = 'no';
-insert into r select 'D14 no propietario ve 0', (select count(*) from despensa) + (select count(*) from mercado) = 0;
+insert into r select 'D20 no propietario ve 0', (select count(*) from despensa) + (select count(*) from mercado) = 0;
 reset role;
+\i ../migrations/20261228_despensa_secciones_revertir.sql
+insert into r select 'D21 revertir secciones', (select cantidad is null from despensa where clave='pan') and not exists (select 1 from information_schema.columns where table_name in ('despensa','mercado') and column_name in ('seccion','para'));
 \i ../migrations/20261228_despensa_revertir.sql
-insert into r select 'D15 revertir', to_regclass('public.despensa') is null and to_regclass('public.mercado') is null and to_regprocedure('public.clave_producto(text)') is null;
+insert into r select 'D22 revertir', to_regclass('public.despensa') is null and to_regclass('public.mercado') is null and to_regprocedure('public.clave_producto(text)') is null;
 select case when ok then 'OK' else 'FALLA' end, n from r;

@@ -3,7 +3,7 @@ import { Check, ChefHat, ChevronDown, CircleHelp, Plus, Trash2 } from 'lucide-re
 import { agregarMercado, borrarReceta, getDespensa, getPlan, getRecetas, guardarRecetas, pedirMercado } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
 import { money, hoyCO } from '../../lib/format'
-import { compararReceta, verCantidad } from '../../lib/mercado'
+import { agotado, compararReceta, verCantidad } from '../../lib/mercado'
 import { Permiso, usePreferencia } from './permiso'
 
 const MODOS = {
@@ -29,7 +29,7 @@ export default function Recetas({ irA }) {
   const { despensa, recetas } = datos.data
   const porDia = Number(plan.data?.comida?.por_dia) || 0
   const usaPlan = modo === 'ahorro' && conPlan && porDia > 0
-  const vigentes = despensa.filter((p) => !p.vence || p.vence >= hoyCO())
+  const vigentes = despensa.filter((p) => !agotado(p) && (!p.vence || p.vence >= hoyCO()))
 
   const pedir = async () => {
     setOcupado(true); setError(''); setNuevas([])
@@ -65,9 +65,9 @@ export default function Recetas({ irA }) {
         <Permiso acepto={acepto} setAcepto={setAcepto}>
           Se envía: los productos de la despensa con cantidad y vencimiento, las porciones, el antojo y los nombres de las últimas recetas{usaPlan ? ', y su presupuesto de comida por día' : ''}. Nada más de sus cuentas.
         </Permiso>
-        {despensa.length === 0
+        {vigentes.length === 0
           ? <div><button className="btn-sec" onClick={() => irA('despensa')}>Primero Agregue Productos a la Despensa</button></div>
-          : <div><button className="btn" onClick={pedir} disabled={acepto !== 'si' || ocupado || !vigentes.length}><ChefHat size={18} aria-hidden="true" /> {ocupado ? 'Pensando Recetas…' : 'Pedir 3 Recetas'}</button></div>}
+          : <div><button className="btn" onClick={pedir} disabled={acepto !== 'si' || ocupado}><ChefHat size={18} aria-hidden="true" /> {ocupado ? 'Pensando Recetas…' : 'Pedir 3 Recetas'}</button></div>}
       </section>
       {error && <p className="error">{error}</p>}
       {[...nuevas, ...recetas].map((r) => <Receta key={r.id} r={r} despensa={despensa} irA={irA} onBorrar={async () => { try { await borrarReceta(r.id); datos.reload() } catch (e) { setError(e.message) } }} />)}
@@ -85,7 +85,7 @@ function Receta({ r, despensa, irA, onBorrar }) {
   const faltan = ingredientes.filter((i) => i.estado === 'falta')
   const agregar = async () => {
     setEstado('agregando'); setError('')
-    try { await agregarMercado(faltan.map((i) => ({ nombre: i.nombre, cantidad: i.falta, unidad: i.unidad }))); setEstado('listo') } catch (e) { setError(e.message); setEstado('') }
+    try { await agregarMercado(faltan.map((i) => ({ nombre: i.nombre, cantidad: i.falta, unidad: i.unidad, seccion: i.seccion, para: r.nombre }))); setEstado('listo') } catch (e) { setError(e.message); setEstado('') }
   }
   return (
     <section className={'tarjeta receta' + (abierta ? ' abierta' : '')}>
@@ -114,7 +114,7 @@ function Receta({ r, despensa, irA, onBorrar }) {
           <div className="fila-entre">
             {faltan.length === 0 ? <span /> : estado === 'listo'
               ? <button className="btn-sec" onClick={() => irA('lista')}><Check size={18} aria-hidden="true" /> Agregado: Ver la Lista</button>
-              : <button className="btn" onClick={agregar} disabled={estado === 'agregando'}><Plus size={18} aria-hidden="true" /> Agregar Faltantes a la Lista</button>}
+              : <button className="btn" onClick={agregar} disabled={estado === 'agregando'}><Plus size={18} aria-hidden="true" /> Agregar Faltantes a la Lista de Compras</button>}
             {typeof r.id === 'number' && <button className="btn-peligro" onClick={onBorrar} aria-label={`Eliminar receta ${r.nombre}`}><Trash2 size={18} aria-hidden="true" /></button>}
           </div>
         </div>

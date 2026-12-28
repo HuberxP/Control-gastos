@@ -1,28 +1,29 @@
 import { useState } from 'react'
-import { ExternalLink, PackageCheck, RefreshCw, Tag, Trash2 } from 'lucide-react'
-import { agregarMercado, borrarDeMercado, getMercado, getPrecios, guardarCompras, guardarPrecios, marcarComprado, pedirMercado } from '../../lib/data'
+import { ExternalLink, PackageCheck, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react'
+import { agregarMercado, borrarDeMercado, getDespensa, getMercado, getPrecios, guardarCompras, guardarPrecios, marcarComprado, pedirMercado } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
 import { money, ddmmaaaa } from '../../lib/format'
 import { DIAS_PRECIO, clave, opciones, totalMercado, ultimasConsultas, verCantidad } from '../../lib/mercado'
-import Agregar from './Agregar'
+import FormProducto from './FormProducto'
 import { Permiso, usePreferencia } from './permiso'
 
 const POR_BUSQUEDA = 4 // igual que MAX_PRECIOS en server/mercado.js
 
 export default function Lista() {
   const datos = useAsync(async () => {
-    const lista = await getMercado()
-    return { lista, consultas: await getPrecios(lista.map((i) => i.clave)) }
+    const [lista, despensa] = await Promise.all([getMercado(), getDespensa()])
+    return { lista, despensa, consultas: await getPrecios(lista.map((i) => i.clave)) }
   })
   const [ciudad, setCiudad] = usePreferencia('ciudad', '')
   const [acepto, setAcepto] = usePreferencia('permiso', 'no')
+  const [anadiendo, setAnadiendo] = useState(false)
   const [progreso, setProgreso] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
 
   if (datos.error) return <p className="error">{datos.error}</p>
   if (!datos.data) return <p>Cargando…</p>
-  const { lista, consultas } = datos.data
+  const { lista, despensa, consultas } = datos.data
   const precios = ultimasConsultas(consultas, ciudad)
   const pendientes = lista.filter((i) => !i.comprado)
   const comprados = lista.length - pendientes.length
@@ -55,10 +56,13 @@ export default function Lista() {
 
   return (
     <>
-      <Agregar etiqueta="¿Qué Falta Comprar?" ejemplo="Ej.: 1 kilo de papa, 2 tomates, aceite" onAgregar={async (items) => { await agregarMercado(items); datos.reload() }} />
+      <div className="fila-entre">
+        <p className="tenue">{pendientes.length === 0 ? 'Nada por comprar' : pendientes.length === 1 ? '1 producto por comprar' : `${pendientes.length} productos por comprar`}</p>
+        <button className="btn" onClick={() => setAnadiendo(true)}><Plus size={18} aria-hidden="true" /> Añadir Producto</button>
+      </div>
       {error && <p className="error">{error}</p>}
       {mensaje && <p className="aviso-suave">{mensaje}</p>}
-      {lista.length === 0 && <section className="tarjeta vacio"><p>La lista está vacía. Agregue productos aquí o desde los ingredientes que faltan en una receta.</p></section>}
+      {lista.length === 0 && <section className="tarjeta vacio"><p>Aquí van los ingredientes que falta comprar para sus comidas. Añádalos uno por uno, desde una receta o desde lo agotado en la despensa.</p></section>}
 
       {pendientes.length > 0 && (
         <section className="tarjeta stack">
@@ -81,6 +85,7 @@ export default function Lista() {
         </section>
       )}
       {comprados > 0 && <button className="btn" onClick={() => hacer(guardarCompras, 'Lo comprado ya está en la despensa.')}><PackageCheck size={18} aria-hidden="true" /> Pasar {comprados === 1 ? '1 Comprado' : `${comprados} Comprados`} a la Despensa</button>}
+      {anadiendo && <FormProducto titulo="Añadir a la Lista de Compras" productos={despensa} enLista={pendientes} conComida onGuardar={async (p) => { await agregarMercado([p]); datos.reload() }} onClose={() => setAnadiendo(false)} />}
     </>
   )
 }
@@ -92,7 +97,7 @@ function Item({ i, consulta, puede, hacer, onActualizar }) {
   return (
     <div className={'item-mercado' + (i.comprado ? ' comprado' : '')}>
       <div className="fila-entre">
-        <label className="check"><input type="checkbox" checked={marca ?? i.comprado} disabled={marca !== null} onChange={(e) => marcar(e.target.checked)} /><span><b>{i.nombre}</b>{i.cantidad != null && <small className="tenue"> · {verCantidad(i)}</small>}</span></label>
+        <label className="check"><input type="checkbox" checked={marca ?? i.comprado} disabled={marca !== null} onChange={(e) => marcar(e.target.checked)} /><span><b>{i.nombre}</b>{i.cantidad != null && <small className="tenue"> · {verCantidad(i)}</small>}{i.para && <small className="tenue para-comida">Para: {i.para}</small>}</span></label>
         <button className="btn-icono" onClick={() => hacer(() => borrarDeMercado(i.id))} aria-label={`Quitar ${i.nombre}`}><Trash2 size={16} aria-hidden="true" /></button>
       </div>
       {!i.comprado && consulta && (
