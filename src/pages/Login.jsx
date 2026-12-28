@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { BotonGuardar } from '../lib/guardar'
 
 // Login con email + contraseña de Supabase Auth.
 // Solo el email configurado como propietario (config_privada) puede ver datos:
@@ -32,7 +33,7 @@ export default function Login() {
         {modo === 'password' && (
           <label>Contraseña<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         )}
-        <button className="btn" disabled={cargando}>{cargando ? 'Ingresando…' : modo === 'password' ? 'Iniciar Sesión' : 'Enviar Enlace'}</button>
+        <BotonGuardar ocupado={cargando}>{cargando ? 'Ingresando…' : modo === 'password' ? 'Iniciar Sesión' : 'Enviar Enlace'}</BotonGuardar>
         <button type="button" className="btn-link" onClick={() => setModo(modo === 'password' ? 'link' : 'password')}>
           {modo === 'password' ? 'Ingresar con Enlace por Correo' : 'Ingresar con Contraseña'}
         </button>

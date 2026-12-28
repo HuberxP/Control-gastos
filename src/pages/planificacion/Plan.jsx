@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, PiggyBank, SlidersHorizontal, Utensils, Wallet } from 'lucide-react'
 import { getCatalogos, getConfigPlan, getPlan, guardarConfigPlan } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
+import Cargando from '../../lib/Cargando'
+import { useGuardar, BotonGuardar } from '../../lib/guardar'
 import { money, fechaLarga } from '../../lib/format'
 import { BancoLogo } from '../../lib/bancos'
 import InputMonto from '../../lib/InputMonto'
@@ -10,9 +12,9 @@ import InputMonto from '../../lib/InputMonto'
 // Mi Plan: cuánto pasar al ahorro, cuánto gastar en comidas y cuánto queda libre hasta el próximo pago.
 // Las cifras vienen de plan_dinero() en la base de datos; aquí solo se muestran. La transferencia la hace el usuario.
 export default function Plan() {
-  const plan = useAsync(getPlan)
+  const plan = useAsync(getPlan, [], 'plan')
   const [ajustar, setAjustar] = useState(false)
-  if (plan.loading) return <p>Cargando…</p>
+  if (plan.loading) return <Cargando cifras={3} />
   if (plan.error) return <p className="error">{plan.error}</p>
   const p = plan.data
   const falta = Number(p.faltante) > 0
@@ -155,24 +157,22 @@ function Cuentas({ p }) {
 function FormPlan({ onClose, onSaved }) {
   const datos = useAsync(async () => { const [config, cat] = await Promise.all([getConfigPlan(), getCatalogos()]); return { config, cat } })
   const [cambios, setCambios] = useState({})
-  const [error, setError] = useState('')
-  const [guardando, setGuardando] = useState(false)
+  const { ocupado, error, guardar: enviar } = useGuardar()
   const c = { ...datos.data?.config, ...cambios }
   const set = (k) => (e) => setCambios({ ...cambios, [k]: e.target.value })
-  const guardar = async (e) => {
+  const guardar = (e) => {
     e.preventDefault()
-    setGuardando(true); setError('')
-    try {
+    enviar(async () => {
       await guardarConfigPlan({ cuenta_ahorro_id: c.cuenta_ahorro_id, categoria_comida_id: c.categoria_comida_id, ahorro_pct: Number(c.ahorro_pct), colchon: Number(c.colchon || 0) })
       onSaved()
-    } catch (err) { setError(err.message); setGuardando(false) }
+    }, 'Plan Guardado')
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
         <h3>Ajustar Plan</h3>
         {datos.error && <p className="error">{datos.error}</p>}
-        {datos.loading ? <p>Cargando…</p> : datos.data && <>
+        {datos.loading ? <Cargando filas={3} /> : datos.data && <>
           <label>Ahorrar el {c.ahorro_pct} % de lo que Sobra
             <input type="range" min="0" max="100" step="5" value={c.ahorro_pct} onChange={set('ahorro_pct')} />
           </label>
@@ -192,7 +192,7 @@ function FormPlan({ onClose, onSaved }) {
             <small className="tenue">Dinero que siempre quiere dejar en sus cuentas para imprevistos.</small></label>
         </>}
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn" disabled={!datos.data || guardando}>Guardar</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado} disabled={!datos.data}>Guardar</BotonGuardar></div>
       </form>
     </div>
   )

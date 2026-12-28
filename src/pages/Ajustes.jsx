@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { getCatalogos, guardarCuenta, guardarCategoria, getTonoIA, guardarTonoIA, tienePinAlexa, guardarPinAlexa } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
+import Cargando from '../lib/Cargando'
+import { useGuardar, BotonGuardar } from '../lib/guardar'
 import { money } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
 import { leerPerfil, guardarPerfil } from '../lib/perfil'
@@ -20,7 +22,7 @@ const ICONOS = ['🍽️', '🏠', '🌐', '🛋️', '🎮', '🎬', '👕', '�
 
 export default function Ajustes() {
   const [seccion, setSeccion] = useState(() => new URLSearchParams(location.search).get('seccion') || 'cuentas')
-  const cat = useAsync(getCatalogos)
+  const cat = useAsync(getCatalogos, [], 'catalogos')
 
   return (
     <div className="stack">
@@ -31,7 +33,7 @@ export default function Ajustes() {
         ))}
       </div>
       {cat.error && <p className="error">{cat.error}</p>}
-      {cat.loading ? <p>Cargando…</p> : <>
+      {cat.loading ? <Cargando /> : cat.data && <>
         {seccion === 'cuentas' && <Cuentas cuentas={cat.data.cuentas} recargar={cat.reload} />}
         {seccion === 'categorias' && <Categorias categorias={cat.data.categorias} recargar={cat.reload} />}
       </>}
@@ -70,11 +72,11 @@ function Cuentas({ cuentas, recargar }) {
 
 function FormCuenta({ inicial, onClose, onSaved }) {
   const [c, setC] = useState(inicial)
-  const [error, setError] = useState('')
+  const { ocupado, error, guardar: enviar } = useGuardar()
   const elegirBanco = (b) => setC({ ...c, banco: b.id, tipo: b.tipo, color: b.fondo, nombre: c.nombre && c.nombre !== bancoPorId(c.banco)?.nombre ? c.nombre : b.nombre })
-  const guardar = async (e) => {
+  const guardar = (e) => {
     e.preventDefault()
-    try { await guardarCuenta({ ...c, saldo_inicial: Number(c.saldo_inicial || 0), banco: c.banco || null }); onSaved() } catch (err) { setError(err.message) }
+    enviar(async () => { await guardarCuenta({ ...c, saldo_inicial: Number(c.saldo_inicial || 0), banco: c.banco || null }); onSaved() }, 'Cuenta Guardada')
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
@@ -102,7 +104,7 @@ function FormCuenta({ inicial, onClose, onSaved }) {
         </div>
         <small className="tenue">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos.</small>
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
       </form>
     </div>
   )
@@ -112,7 +114,7 @@ function FormCuenta({ inicial, onClose, onSaved }) {
 function Categorias({ categorias, recargar }) {
   const [editando, setEditando] = useState(null)
   const grupo = (tipo) => categorias.filter((c) => c.tipo === tipo)
-  const Lista = ({ tipo, titulo }) => (
+  const lista = (tipo, titulo) => (
     <section className="tarjeta">
       <div className="fila-entre">
         <h3>{titulo} <span className={'etiqueta-tipo ' + tipo}>{tipo === 'egreso' ? 'Egreso' : 'Ingreso'}</span></h3>
@@ -131,8 +133,8 @@ function Categorias({ categorias, recargar }) {
   )
   return (
     <>
-      <Lista tipo="egreso" titulo="Categorías de Gastos" />
-      <Lista tipo="ingreso" titulo="Categorías de Ingresos" />
+      {lista('egreso', 'Categorías de Gastos')}
+      {lista('ingreso', 'Categorías de Ingresos')}
       {editando && <FormCategoria inicial={editando} onClose={() => setEditando(null)} onSaved={() => { setEditando(null); recargar() }} />}
     </>
   )
@@ -140,10 +142,10 @@ function Categorias({ categorias, recargar }) {
 
 function FormCategoria({ inicial, onClose, onSaved }) {
   const [c, setC] = useState(inicial)
-  const [error, setError] = useState('')
-  const guardar = async (e) => {
+  const { ocupado, error, guardar: enviar } = useGuardar()
+  const guardar = (e) => {
     e.preventDefault()
-    try { await guardarCategoria({ ...c, tope_mensual: c.tope_mensual ? Number(c.tope_mensual) : null }); onSaved() } catch (err) { setError(err.message) }
+    enviar(async () => { await guardarCategoria({ ...c, tope_mensual: c.tope_mensual ? Number(c.tope_mensual) : null }); onSaved() }, 'Categoría Guardada')
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
@@ -166,7 +168,7 @@ function FormCategoria({ inicial, onClose, onSaved }) {
         )}
         <label className="check"><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Categoría Activa</label>
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
       </form>
     </div>
   )
@@ -195,7 +197,7 @@ function Tono() {
         <h3>Tono de la IA</h3>
         <p className="tenue">Cómo le hablan el Asesor IA, el análisis de la colilla y Alexa. En tono cercano, el análisis termina con un regaño que incluye insultos moderados. Se guarda en su cuenta y aplica en todos sus dispositivos.</p>
       </div>
-      {actual.loading ? <p>Cargando…</p> : (
+      {actual.loading ? <p className="tenue">Cargando…</p> : (
         <div className="segmentado" role="group" aria-label="Tono de la IA">
           {TONOS.map(([id, nombre]) => (
             <button key={id} type="button" className={tono === id ? 'activo' : ''} aria-pressed={tono === id} disabled={!tono || estado === 'guardando'} onClick={() => cambiar(id)}>{nombre}</button>
@@ -266,7 +268,7 @@ function PinAlexa() {
       <form className="sub-form" onSubmit={guardar} style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}>
         {campo(pin, setPin, activo.data ? 'Nuevo PIN de 4 dígitos' : 'PIN de 4 dígitos')}
         {campo(pin2, setPin2, 'Confirmar PIN')}
-        <button className="btn" disabled={ocupado}>Guardar PIN</button>
+        <BotonGuardar ocupado={ocupado}>Guardar PIN</BotonGuardar>
         {activo.data && <button type="button" className="btn-sec" disabled={ocupado} onClick={() => aplicar(null, 'PIN eliminado. Alexa ya no lo pedirá.')}>Quitar PIN</button>}
       </form>
       <small className="tenue">Se dice en voz alta, así que no use el mismo PIN de su banco.</small>

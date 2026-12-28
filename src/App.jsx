@@ -3,6 +3,10 @@ import { NavLink, Route, Routes, Navigate, Link, useLocation } from 'react-route
 import { useInstalar } from './lib/instalar'
 import { cargarPagina, LimiteError } from './lib/cargarPagina'
 import { supabase } from './lib/supabase'
+import { olvidarDatos } from './lib/useAsync'
+import { useActividad } from './lib/actividad'
+import { Avisos } from './lib/avisos'
+import Cargando from './lib/Cargando'
 import { CalendarDays, ChartColumn, Clock, Download, Handshake, House, LogOut, Menu, Plus, ReceiptText, Settings, ShoppingBasket, Sparkles, Target, X } from 'lucide-react'
 import Login from './pages/Login'
 const Resumen = cargarPagina(() => import('./pages/Resumen'))
@@ -16,6 +20,7 @@ const Jornada = cargarPagina(() => import('./pages/Jornada'))
 const Colilla = cargarPagina(() => import('./pages/Colilla'))
 const Horario = cargarPagina(() => import('./pages/Horario'))
 const Mercado = cargarPagina(() => import('./pages/Mercado'))
+const PAGINAS = [Resumen, Movimientos, Deudas, Planificacion, Jornada, Horario, Mercado, Analisis, Asesor, Ajustes, Colilla]
 
 // Menú por grupos: [título, [ruta, etiqueta, ícono][]]
 const NAV = [
@@ -57,15 +62,27 @@ export default function App() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'SIGNED_OUT') olvidarDatos(); setSession(s) })
     return () => sub.subscription.unsubscribe()
   }, [])
+
+  // Con la app ya abierta se descargan las demás secciones, para que cambiar entre ellas sea inmediato.
+  const conSesion = !!session
+  useEffect(() => {
+    if (!conSesion) return
+    const t = setTimeout(() => PAGINAS.forEach((p) => p.precargar()), 1500)
+    return () => clearTimeout(t)
+  }, [conSesion])
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname]) // con llaves: en Chrome reciente scrollTo devuelve una promesa y React la tomaría como limpieza
+  const actividad = useActividad()
 
   if (session === undefined) return <div className="centro">Cargando…</div>
   if (!session) return <Login />
 
   return (
     <div className={'app' + (plegado ? ' nav-plegado' : '')}>
+      <div className={'actividad' + (actividad ? ' activa' : '')} aria-hidden="true" />
+      <Avisos />
       <header className="barra-superior">
         <button className="nav-toggle" onClick={() => setAbierto(true)} aria-label="Abrir Menú" aria-expanded={abierto} aria-controls="menu"><Menu size={22} aria-hidden="true" /></button>
         <div className="marca"><img src="/esx-logo.png" alt="ESX" className="marca-logo" /></div>
@@ -98,7 +115,8 @@ export default function App() {
       )}
       <main className="contenido">
         <LimiteError ruta={pathname}>
-        <Suspense fallback={<p>Cargando…</p>}>
+        <Suspense fallback={<Cargando cifras={4} />}>
+        <div key={pathname} className="pagina-entra">
         <Routes>
           <Route path="/" element={<Resumen />} />
           <Route path="/movimientos" element={<Movimientos />} />
@@ -114,6 +132,7 @@ export default function App() {
           <Route path="/mercado" element={<Mercado />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </div>
         </Suspense>
         </LimiteError>
       </main>

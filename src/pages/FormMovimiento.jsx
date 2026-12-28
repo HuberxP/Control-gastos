@@ -4,6 +4,7 @@ import { money, hoyCO } from '../lib/format'
 import { TIPO_MOV } from '../lib/etiquetas'
 import { BancoLogo } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
+import { useGuardar, BotonGuardar } from '../lib/guardar'
 import BuscadorTercero from '../lib/BuscadorTercero'
 
 // ¿Por qué se movió el dinero? Define si el movimiento afecta una deuda.
@@ -46,9 +47,8 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
   const [terceros, setTerceros] = useState(cat.terceros)
   const [categorias, setCategorias] = useState(cat.categorias)
   const [nuevaCat, setNuevaCat] = useState(null)
-  const [error, setError] = useState('')
+  const { ocupado: guardando, error, setError, guardar: enviar } = useGuardar()
   const [aviso, setAviso] = useState('')
-  const [guardando, setGuardando] = useState(false)
   const esDeudaExistente = !!inicial.id && !!inicial.deuda_id // al editar, el vínculo con la deuda no se cambia
 
   useEffect(() => { getDeudas().then(setDeudas).catch(() => {}) }, [])
@@ -98,7 +98,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
     } catch (err) { setError(err.message) }
   }
 
-  const guardar = async (e) => {
+  const guardar = (e) => {
     e.preventDefault()
     setError('')
     if (!Number(m.monto)) return setError('Ingrese el monto.')
@@ -106,8 +106,7 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
     if (m.tipo === 'transferencia' && !m.cuenta_destino_id) return setError('Seleccione la cuenta de destino.')
     if (requiereTercero && !m.tercero_id && !esDeudaExistente) return setError(motivo === 'familia' ? 'Indique a qué familiar le envió el dinero.' : 'Indique la persona o entidad.')
     if ((motivo === 'pago' || motivo === 'cobro') && !deudaElegida && !esDeudaExistente) return setError('Seleccione la deuda a la que corresponde este pago.')
-    setGuardando(true)
-    try {
+    enviar(async () => {
       let deuda_id = null, deuda_rol = null
       if (esDeudaExistente) { deuda_id = inicial.deuda_id; deuda_rol = inicial.deuda_rol }
       else if (usaDeuda) {
@@ -125,15 +124,15 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
         deuda_id, deuda_rol,
       })
       onSaved()
-    } catch (err) { setError(err.message) } finally { setGuardando(false) }
+    }, m.id ? 'Movimiento Actualizado' : `Movimiento Guardado: ${money(m.monto)}`)
   }
 
-  const borrar = async () => {
+  const borrar = () => {
     if (!confirm('¿Desea eliminar este movimiento? Esta acción no se puede deshacer.')) return
-    try { await borrarMovimiento(m.id); onSaved() } catch (err) { setError(err.message) }
+    enviar(async () => { await borrarMovimiento(m.id); onSaved() }, 'Movimiento Eliminado')
   }
 
-  const ChipCuenta = ({ campo, excluir }) => (
+  const chipsCuenta = ({ campo, excluir }) => (
     <div className="chips">
       {cat.cuentas.filter((c) => c.activa && String(c.id) !== String(excluir)).map((c) => (
         <button type="button" key={c.id} className={'chip-opcion' + (String(m[campo]) === String(c.id) ? ' activo' : '')} onClick={() => setM({ ...m, [campo]: c.id })}>
@@ -205,12 +204,12 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
 
         <div className="campo">
           <span className="campo-titulo">{m.tipo === 'transferencia' ? 'Cuenta de Origen' : m.tipo === 'egreso' ? 'Sale de la Cuenta' : 'Entra a la Cuenta'}</span>
-          <ChipCuenta campo="cuenta_id" />
+          {chipsCuenta({ campo: 'cuenta_id' })}
         </div>
         {m.tipo === 'transferencia' && (
           <div className="campo">
             <span className="campo-titulo">Cuenta de Destino</span>
-            <ChipCuenta campo="cuenta_destino_id" excluir={m.cuenta_id} />
+            {chipsCuenta({ campo: 'cuenta_destino_id', excluir: m.cuenta_id })}
           </div>
         )}
 
@@ -258,8 +257,8 @@ export default function FormMovimiento({ inicial, cat, onClose, onSaved }) {
         {aviso && <p className="aviso">{aviso}</p>}
         {error && <p className="error">{error}</p>}
         <div className="fila-entre">
-          {m.id ? <button type="button" className="btn-peligro" onClick={borrar}>Eliminar</button> : <span />}
-          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button></div>
+          {m.id ? <button type="button" className="btn-peligro" disabled={guardando} onClick={borrar}>Eliminar</button> : <span />}
+          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonGuardar></div>
         </div>
       </form>
     </div>

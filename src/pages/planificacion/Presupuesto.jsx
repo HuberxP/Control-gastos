@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { getCatalogos, getHistorialMensual, guardarCategoria } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
+import Cargando from '../../lib/Cargando'
+import { useGuardar, BotonGuardar } from '../../lib/guardar'
+import { colorAvance } from '../../lib/colores'
 import { money, hoyCO, nombreMes } from '../../lib/format'
 import InputMonto from '../../lib/InputMonto'
 
@@ -8,9 +11,9 @@ const suma = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
 
 // Presupuesto: tope mensual por categoría de gasto, cuánto lleva y cuánto queda.
 export default function Presupuesto() {
-  const datos = useAsync(async () => { const [cat, movs] = await Promise.all([getCatalogos(), getHistorialMensual(2)]); return { cat, movs } })
+  const datos = useAsync(async () => { const [cat, movs] = await Promise.all([getCatalogos(), getHistorialMensual(2)]); return { cat, movs } }, [], 'presupuesto')
   const [editando, setEditando] = useState(null)
-  if (datos.loading) return <p>Cargando…</p>
+  if (datos.loading) return <Cargando cifras={3} />
   if (datos.error) return <p className="error">{datos.error}</p>
 
   const hoy = hoyCO()
@@ -43,7 +46,7 @@ export default function Presupuesto() {
           return (
             <button key={c.id} className="fila-presupuesto" onClick={() => setEditando(c)} aria-label={`Editar presupuesto de ${c.nombre}`}>
               <span className="fila-entre"><b>{c.icono} {c.nombre}</b><b className={queda < 0 ? 'neg' : ''}>{queda >= 0 ? `Quedan ${money(queda)}` : `Se pasó por ${money(-queda)}`}</b></span>
-              <span className="barra"><i style={{ width: Math.min(100, pct) + '%', background: pct >= 100 ? '#f43f5e' : pct > 80 ? '#f59e0b' : '#22c55e' }} /></span>
+              <span className="barra"><i style={{ width: Math.min(100, pct) + '%', background: colorAvance(pct) }} /></span>
               <span className="fila-entre tenue"><small>{money(c.gastado)} de {money(c.tope)} · {Math.round(pct)} %</small>{queda > 0 && <small>{money(Math.floor(queda / dias))} por día</small>}</span>
             </button>
           )
@@ -69,10 +72,8 @@ export default function Presupuesto() {
 
 function FormTope({ categoria: c, onClose, onSaved }) {
   const [tope, setTope] = useState(c.tope ?? '')
-  const [error, setError] = useState('')
-  const guardar = async (valor) => {
-    try { await guardarCategoria({ id: c.id, tope_mensual: valor }); onSaved() } catch (err) { setError(err.message) }
-  }
+  const { ocupado, error, guardar: enviar } = useGuardar()
+  const guardar = (valor) => enviar(async () => { await guardarCategoria({ id: c.id, tope_mensual: valor }); onSaved() }, valor == null ? 'Presupuesto Quitado' : 'Presupuesto Guardado')
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); guardar(Number(tope)) }}>
@@ -81,8 +82,8 @@ function FormTope({ categoria: c, onClose, onSaved }) {
         <small className="tenue">Este mes lleva {money(c.gastado)}.{c.anterior > 0 && ` El mes pasado gastó ${money(c.anterior)}.`} Recibirá un aviso al registrar un gasto que lo supere.</small>
         {error && <p className="error">{error}</p>}
         <div className="fila-entre">
-          {c.tope != null ? <button type="button" className="btn-peligro" onClick={() => guardar(null)}>Quitar</button> : <span />}
-          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+          {c.tope != null ? <button type="button" className="btn-peligro" disabled={ocupado} onClick={() => guardar(null)}>Quitar</button> : <span />}
+          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
         </div>
       </form>
     </div>

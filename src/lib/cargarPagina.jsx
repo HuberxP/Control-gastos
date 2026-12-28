@@ -8,7 +8,7 @@ const ESPERA_MS = 30_000
 // Si la app quedó abierta con la versión anterior, ese archivo ya no existe: se recarga una
 // vez para tomar la versión nueva, en la misma sección. Si vuelve a fallar enseguida (por
 // ejemplo, sin conexión), el error pasa a LimiteError en lugar de recargar sin fin.
-export const cargarPagina = (importar) => lazy(async () => {
+export const cargarPagina = (importar) => Object.assign(lazy(async () => {
   try {
     return await importar()
   } catch (e) {
@@ -17,6 +17,9 @@ export const cargarPagina = (importar) => lazy(async () => {
     window.location.reload()
     return new Promise(() => {}) // conserva la pantalla actual mientras recarga
   }
+}), {
+  // Descarga anticipada: si falla no se avisa ni se recarga; se intenta otra vez al abrir la sección.
+  precargar: () => importar().catch(() => {}),
 })
 
 // Sin esto, un error en una sección desmonta toda la app y deja la pantalla en negro.
