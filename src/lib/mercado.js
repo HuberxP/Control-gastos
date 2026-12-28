@@ -43,6 +43,16 @@ export function compararReceta(ingredientes, despensa) {
   })
 }
 
+// Lo que falta de una receta, listo para agregar_mercado().
+export const paraComprar = (receta, despensa) => compararReceta(receta.datos.ingredientes, despensa).filter((i) => i.estado === 'falta')
+  .map((i) => ({ nombre: i.nombre, cantidad: i.falta, unidad: i.unidad, seccion: i.seccion, para: receta.nombre }))
+
+// Favoritas a las que les falta algo que todavía no está en la lista de compras: [{ receta, faltan }].
+export function faltanFavoritas(recetas, despensa, lista) {
+  const pedido = new Set(lista.filter((i) => !i.comprado).map((i) => clave(i.nombre)))
+  return recetas.filter((r) => r.favorita).map((receta) => ({ receta, faltan: paraComprar(receta, despensa).filter((i) => !pedido.has(clave(i.nombre))) })).filter((x) => x.faltan.length)
+}
+
 // Última consulta de cada producto en una ciudad, y la anterior para comparar. `consultas` viene de la más nueva a la más vieja.
 export function ultimasConsultas(consultas, ciudad, ahora = Date.now()) {
   const r = {}
