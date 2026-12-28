@@ -1,19 +1,20 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, Navigate, Link, useLocation } from 'react-router-dom'
 import { useInstalar } from './lib/instalar'
+import { cargarPagina, LimiteError } from './lib/cargarPagina'
 import { supabase } from './lib/supabase'
 import { CalendarDays, ChartColumn, Clock, Download, Handshake, House, LogOut, Menu, Plus, ReceiptText, Settings, Sparkles, Target, X } from 'lucide-react'
 import Login from './pages/Login'
-const Resumen = lazy(() => import('./pages/Resumen'))
-const Movimientos = lazy(() => import('./pages/Movimientos'))
-const Analisis = lazy(() => import('./pages/Analisis'))
-const Deudas = lazy(() => import('./pages/Deudas'))
-const Asesor = lazy(() => import('./pages/Asesor'))
-const Ajustes = lazy(() => import('./pages/Ajustes'))
-const Planificacion = lazy(() => import('./pages/Planificacion'))
-const Jornada = lazy(() => import('./pages/Jornada'))
-const Colilla = lazy(() => import('./pages/Colilla'))
-const Horario = lazy(() => import('./pages/Horario'))
+const Resumen = cargarPagina(() => import('./pages/Resumen'))
+const Movimientos = cargarPagina(() => import('./pages/Movimientos'))
+const Analisis = cargarPagina(() => import('./pages/Analisis'))
+const Deudas = cargarPagina(() => import('./pages/Deudas'))
+const Asesor = cargarPagina(() => import('./pages/Asesor'))
+const Ajustes = cargarPagina(() => import('./pages/Ajustes'))
+const Planificacion = cargarPagina(() => import('./pages/Planificacion'))
+const Jornada = cargarPagina(() => import('./pages/Jornada'))
+const Colilla = cargarPagina(() => import('./pages/Colilla'))
+const Horario = cargarPagina(() => import('./pages/Horario'))
 
 // Menú por grupos: [título, [ruta, etiqueta, ícono][]]
 const NAV = [
@@ -94,6 +95,7 @@ export default function App() {
         <Link to="/movimientos?nuevo=1" className="fab" aria-label="Nuevo movimiento"><Plus size={28} aria-hidden="true" /></Link>
       )}
       <main className="contenido">
+        <LimiteError ruta={pathname}>
         <Suspense fallback={<p>Cargando…</p>}>
         <Routes>
           <Route path="/" element={<Resumen />} />
@@ -110,6 +112,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
         </Suspense>
+        </LimiteError>
       </main>
     </div>
   )
