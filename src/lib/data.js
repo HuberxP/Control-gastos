@@ -194,10 +194,12 @@ export const guardarPinAlexa = async (pin) => check(await supabase.rpc('guardar_
 // ---------- Despensa, recetas y mercado ----------
 export const getDespensa = async () => check(await supabase.from('despensa').select('*').order('nombre'))
 export const agregarDespensa = async (items) => check(await supabase.rpc('agregar_despensa', { p_items: items }))
-export const guardarProducto = async ({ id, nombre, cantidad, unidad, vence }) => {
-  const { error } = await supabase.from('despensa').update({ nombre, cantidad, unidad, vence: vence || null }).eq('id', id)
+export const guardarProducto = async ({ id, nombre, cantidad, unidad, vence, seccion }) => {
+  const { error } = await supabase.from('despensa').update({ nombre, cantidad, unidad, seccion, vence: vence || null }).eq('id', id)
   if (error) throw new Error(error.code === '23505' ? 'Ya hay otro producto con ese nombre.' : error.message)
 }
+// Agotado: queda en cero, sin borrarlo, para volver a pedirlo después.
+export const agotarProducto = async (id) => check(await supabase.from('despensa').update({ cantidad: 0, vence: null }).eq('id', id))
 export const borrarProducto = async (id) => check(await supabase.from('despensa').delete().eq('id', id))
 
 export const getMercado = async () => check(await supabase.from('mercado').select('*').order('comprado').order('nombre'))

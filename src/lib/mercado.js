@@ -5,35 +5,21 @@
 export const MEDIDAS = {
   unidad: ['unidad', 1, 'Unidades'], g: ['g', 1, 'Gramos'], lb: ['g', 500, 'Libras'], kg: ['g', 1000, 'Kilos'], ml: ['ml', 1, 'Mililitros'], l: ['ml', 1000, 'Litros'],
 }
-const ALIAS = [
-  ['unidad', /^(unidad(es)?|und?s?|u)$/], ['g', /^(g|grs?|gramos?)$/], ['lb', /^(lbs?|libras?)$/],
-  ['kg', /^(kgs?|kilos?|kilogramos?)$/], ['ml', /^(ml|mililitros?)$/], ['l', /^(l|lts?|litros?)$/],
-]
+export const SECCIONES = { nevera: 'Nevera', alacena: 'Alacena', otros: 'Otros' }
 export const DIAS_PRECIO = 7 // un precio consultado hace menos de una semana se reutiliza sin volver a preguntar
 
 const TILDES = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u' }
 // Igual que clave_producto() en la base de datos.
 export const clave = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/[áéíóúü]/g, (c) => TILDES[c])
 
-const numero = (t) => (/^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, '')) : Number(t))
-export const aBase = (cantidad, medida) => {
-  const [unidad, factor] = MEDIDAS[medida] || MEDIDAS.unidad
-  const n = Number(cantidad)
-  return { cantidad: n > 0 ? Math.round(n * factor * 100) / 100 : null, unidad }
+// Vacío = sin medir (null); cero = agotado. Devuelve null si lo escrito no es una cantidad.
+export const aBase = (texto, medida) => {
+  const [unidad, factor] = MEDIDAS[medida]
+  const t = String(texto ?? '').trim().replace(',', '.')
+  if (t === '') return { cantidad: null, unidad }
+  return /^\d+(\.\d+)?$/.test(t) ? { cantidad: Math.round(Number(t) * factor * 100) / 100, unidad } : null
 }
-
-// "2 libras de papa, 12 huevos, arroz" → productos con cantidad en unidad base.
-export function leerProductos(texto) {
-  return String(texto).replace(/(\d),(\d)/g, '$1.$2').split(/[,;\n]+/).map((t) => t.trim().replace(/^[-•*]\s*/, '')).filter(Boolean).map((t) => {
-    const m = t.match(/^(\d+(?:\.\d+)*)\s*(.*)$/)
-    if (!m) return { nombre: capital(t), cantidad: null, unidad: 'unidad' }
-    const [, palabra, resto] = m[2].match(/^(\S*)\s*(.*)$/)
-    const medida = ALIAS.find(([, re]) => re.test(palabra.toLowerCase().replace(/\.$/, '')))?.[0]
-    const nombre = (medida ? resto : m[2]).replace(/^de\s+/i, '').trim()
-    return nombre ? { nombre: capital(nombre), ...aBase(numero(m[1]), medida || 'unidad') } : null
-  }).filter((p) => p && p.nombre.length <= 80)
-}
-const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+export const agotado = (p) => p.cantidad != null && Number(p.cantidad) === 0
 
 const n2 = (n) => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 2 })
 export const verCantidad = ({ cantidad, unidad }) => {
@@ -48,7 +34,8 @@ export function compararReceta(ingredientes, despensa) {
   const casa = Object.fromEntries(despensa.map((p) => [clave(p.nombre), p]))
   return ingredientes.map((i) => {
     const p = casa[clave(i.nombre)]
-    if (!p) return { ...i, estado: 'falta', falta: i.cantidad ?? null }
+    if (p?.seccion) i = { ...i, seccion: p.seccion } // manda la sección de la despensa, no la que propuso la IA
+    if (!p || agotado(p)) return { ...i, estado: 'falta', falta: i.cantidad ?? null }
     if (i.cantidad == null) return { ...i, estado: 'hay' }
     if (p.cantidad == null || p.unidad !== i.unidad) return { ...i, estado: 'revisar' }
     const falta = Number(i.cantidad) - Number(p.cantidad)

@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 
 // Buscador de personas/entidades con coincidencia parcial (ignora mayúsculas y tildes).
-// Si no existe, ofrece crearla con el texto escrito.
+// Si no existe, ofrece crearla con el texto escrito. También lo usa la despensa para sus productos.
 const normal = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 
-export default function BuscadorTercero({ terceros, valor, onElegir, onCrear, placeholder = 'Buscar persona o entidad…', requerido }) {
+export default function BuscadorTercero({ terceros, valor, onElegir, onCrear, placeholder = 'Buscar persona o entidad…', requerido, onTexto }) {
   const actual = terceros.find((t) => String(t.id) === String(valor))
   const [texto, setTexto] = useState('')
   const [abierto, setAbierto] = useState(false)
@@ -38,7 +38,7 @@ export default function BuscadorTercero({ terceros, valor, onElegir, onCrear, pl
   return (
     <div className="buscador" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAbierto(false) }}>
       <input ref={ref} value={texto} placeholder={placeholder} onFocus={() => setAbierto(true)}
-        onChange={(e) => { setTexto(e.target.value); setAbierto(true) }}
+        onChange={(e) => { setTexto(e.target.value); setAbierto(true); onTexto?.(e.target.value) }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); if (resultados[0] && (existeExacto || !texto.trim())) elegir(resultados[0]); else if (texto.trim()) crear() }
         }} />

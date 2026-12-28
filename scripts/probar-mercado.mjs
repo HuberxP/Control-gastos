@@ -1,7 +1,7 @@
 // Pruebas de despensa, recetas y precios con datos simulados: node scripts/probar-mercado.mjs
 // No llama a DeepSeek ni a Supabase: fetch está simulado.
 import assert from 'node:assert/strict'
-import { clave, compararReceta, leerProductos, opciones, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
+import { aBase, clave, compararReceta, opciones, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
 import { manejarMercado } from '../server/mercado.js'
 
 const env = (k) => ({ SUPABASE_URL: 'https://base.prueba', SUPABASE_PUBLISHABLE_KEY: 'k', DEEPSEEK_API_KEY: 'secreta' })[k]
@@ -25,12 +25,15 @@ const oferta = (extra) => ({ producto: 'Arroz', tienda: 'Éxito', presentacion: 
 const busqueda = { server_tool_calls: [{ index: 0, calls: [{ kind: 'web_search', sources: [{ url: 'https://exito.com/arroz-500g/p/' }] }] }] }
 
 const casos = {
-  'lee una lista escrita': () => {
-    assert.deepEqual(leerProductos('2 libras de papa, 12 huevos,arroz\n1,5 litros de leche; 1.500 g de Carne, 500g pasta, 2 lb'), [
-      { nombre: 'Papa', cantidad: 1000, unidad: 'g' }, { nombre: 'Huevos', cantidad: 12, unidad: 'unidad' }, { nombre: 'Arroz', cantidad: null, unidad: 'unidad' },
-      { nombre: 'Leche', cantidad: 1500, unidad: 'ml' }, { nombre: 'Carne', cantidad: 1500, unidad: 'g' }, { nombre: 'Pasta', cantidad: 500, unidad: 'g' }])
-    assert.equal(leerProductos('3 limones')[0].nombre, 'Limones')
-    assert.equal(leerProductos('2 latas de atún')[0].nombre, 'Latas de atún')
+  'convierte lo escrito: vacío es sin medir y cero es agotado': () => {
+    assert.deepEqual([['1,5', 'kg'], ['2', 'lb'], ['', 'l'], [' 0 ', 'unidad'], ['0.5', 'l']].map(([t, m]) => aBase(t, m)), [
+      { cantidad: 1500, unidad: 'g' }, { cantidad: 1000, unidad: 'g' }, { cantidad: null, unidad: 'ml' }, { cantidad: 0, unidad: 'unidad' }, { cantidad: 500, unidad: 'ml' }])
+    assert.deepEqual(['-1', 'dos', '1.2.3'].map((t) => aBase(t, 'g')), [null, null, null])
+  },
+  'lo agotado cuenta como faltante completo': () => {
+    const r = compararReceta([{ nombre: 'Leche', cantidad: 200, unidad: 'ml', seccion: 'otros' }, { nombre: 'Sal', cantidad: null, unidad: 'unidad' }], [{ nombre: 'Leche', cantidad: 0, unidad: 'unidad', seccion: 'nevera' }, { nombre: 'Sal', cantidad: 0, unidad: 'g' }])
+    assert.deepEqual(r.map((i) => [i.estado, i.falta]), [['falta', 200], ['falta', null]])
+    assert.equal(r[0].seccion, 'nevera')
   },
   'muestra cantidades': () => {
     assert.deepEqual([[1500, 'g'], [1, 'unidad'], [250, 'ml'], [null, 'g']].map(([cantidad, unidad]) => verCantidad({ cantidad, unidad })), ['1,5 kg', '1 unidad', '250 ml', ''])
@@ -66,10 +69,10 @@ const casos = {
   },
   'recetas: envía solo lo anunciado y limpia la respuesta': async () => {
     simular({ content: JSON.stringify({ recetas: [receta({ ingredientes: [{ nombre: 'Arroz', cantidad: 200, unidad: 'g' }, { nombre: 'Ajo', cantidad: 2, unidad: 'dientes' }, { cantidad: 1 }] }), receta({ pasos: [] }), 'basura'] }) })
-    const [estado, j] = await llamar({ accion: 'recetas', modo: 'ahorro', porciones: '2', hay: [{ nombre: 'Arroz', cantidad: 500, unidad: 'g', vence: null, id: 7 }], saldo: 99 })
+    const [estado, j] = await llamar({ accion: 'recetas', modo: 'ahorro', porciones: '2', hay: [{ nombre: 'Arroz', cantidad: 500, unidad: 'g', vence: null, id: 7 }, { nombre: 'Leche', cantidad: 0, unidad: 'ml' }], saldo: 99 })
     assert.equal(estado, 200)
     assert.equal(j.recetas.length, 1)
-    assert.deepEqual(j.recetas[0].ingredientes[1], { nombre: 'Ajo', cantidad: null, unidad: 'unidad' })
+    assert.deepEqual(j.recetas[0].ingredientes[1], { nombre: 'Ajo', cantidad: null, unidad: 'unidad', seccion: 'otros' })
     const datos = JSON.parse(enviado.messages[1].content)
     assert.deepEqual(Object.keys(datos), ['hoy', 'porciones', 'hay', 'evitar'])
     assert.deepEqual(datos.hay, [{ nombre: 'Arroz', cantidad: 500, unidad: 'g' }])
