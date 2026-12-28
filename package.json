@@ -11,7 +11,8 @@
     "test:ciclo": "node scripts/probar-ciclo.mjs",
     "test:colilla": "node scripts/probar-colilla.mjs",
     "test:mercado": "node scripts/probar-mercado.mjs",
-    "test:alexa": "node scripts/probar-alexa.mjs"
+    "test:alexa": "node scripts/probar-alexa.mjs",
+    "test:viaje": "node scripts/probar-viaje.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

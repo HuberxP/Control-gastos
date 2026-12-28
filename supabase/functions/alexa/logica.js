@@ -18,7 +18,7 @@
 //   cierre(atras): resultado de cierre_quincena(), o null si esa función no existe todavía
 //   registrar(mov): guarda { tipo, monto, categoria_id, cuenta_id, descripcion } con fecha de hoy
 //   iniciar(datos, tono): crea la fila, lanza la consulta a DeepSeek en segundo plano y devuelve { id }
-//   (lo de cocinar y mercar está descrito en cocina.js)
+//   (lo de cocinar y mercar está descrito en cocina.js, y lo de viajar en viaje.js)
 //   interpretarIA(texto): el JSON con que DeepSeek identifica la pregunta, o null si falla o está apagado
 //   esperar(ms), ahora()
 // }
@@ -27,6 +27,7 @@ import { conDeuda, descripcionDicha, diceTotal, enumerar, faltaPersona, faltaSem
 import { leerInterpretacion, sePuedeEnviar } from './ia.js'
 import { atenderCocina, esDuda, PASOS_COCINA } from './cocina.js'
 import { separarRegano } from './regano.js'
+import { atenderViaje, PASOS_VIAJE } from './viaje.js'
 
 // Periodos que se pueden analizar: 1 son los últimos 30 días; 3 y 6 cuentan el mes en curso.
 export const MESES = 3
@@ -414,9 +415,12 @@ async function movimientoLibre(tipo, texto, deps, t) {
   }, deps, t)
 }
 
-async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar, cocinar) {
+async function atenderPregunta(cuerpo, atributos, deps, inicio, t, contestar, cocinar, viajar) {
   const texto = cuerpo.request.intent.slots?.texto?.value ?? ''
   const q = interpretar(texto)
+  // Dentro de un viaje, "no" o "ya" siguen cerrando la conversación.
+  const viaje = q?.tema !== 'cerrar' && (await viajar({ texto }, q))
+  if (viaje) return viaje
   const cocina = await cocinar({ texto }, q)
   if (cocina) return cocina
   const hoy = fechaBogota(deps.ahora())
@@ -494,13 +498,14 @@ const pedirPin = (texto, pedido) => {
 // Alexa separa el verbo del resto de la frase: aquí se vuelve a unir y sigue como pregunta libre.
 const VERBOS = { BorrarIntent: 'borra', CorregirIntent: 'corrige' }
 
-// Lo de la cocina llega en intenciones propias, porque Alexa no reconoce bien un plato o un producto suelto. Aquí vuelve a ser una frase.
+// Lo de la cocina y los viajes llega en intenciones propias, porque Alexa no reconoce bien un plato, un producto o una ciudad sueltos. Aquí vuelve a ser una frase.
 const FRASES_COCINA = {
   AntojoIntent: (x, paso) => (paso === 'antojo' ? x : `dame una receta de ${x}`),
   PrepararIntent: (x) => `cómo preparo ${x}`,
   DudaRecetaIntent: (x, paso) => (x ? (EN_RECETA.includes(paso) ? x : `duda de la receta ${x}`) : 'tengo una duda'),
   AjustarRecetaIntent: (x, paso) => (paso === 'duda' ? x : `cambia la receta ${x}`),
   SinIngredienteIntent: (x) => `no tengo ${x}`,
+  ViajeIntent: (x, paso) => (PASOS_VIAJE.includes(paso) ? x : `quiero viajar ${x}`.trim()),
   AgregarCompraIntent: (x) => `agrega ${x} a la lista de compras`,
   'AMAZON.NextIntent': () => 'siguiente paso',
   'AMAZON.PreviousIntent': () => 'paso anterior',
@@ -596,6 +601,12 @@ async function conversar(cuerpo, deps, inicio) {
     session?.new === false ? respuesta(`${texto} ${t.algoMas}`, { seguir: true, repetir: t.algoMas }) : respuesta(texto)
 
   const cocinar = (que, q) => atenderCocina(que, q, atributos, { deps, inicio, limite: LIMITE_MS, pausa: PAUSA_MS, tono, respuesta, contestar })
+  const viajar = (que, q) => atenderViaje(que, q, atributos, { deps, inicio, limite: LIMITE_MS, pausa: PAUSA_MS, tono, respuesta, contestar, pesos })
+  if (PASOS_VIAJE.includes(atributos.paso)) {
+    const que = { 'AMAZON.YesIntent': { si: true }, 'AMAZON.NoIntent': { no: true }, 'AMAZON.FallbackIntent': { texto: '' } }[request.intent.name]
+    const r = que && (await viajar(que, null))
+    if (r) return r
+  }
   if (PASOS_COCINA.includes(atributos.paso) && !['PreguntaIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NavigateHomeIntent', 'AMAZON.HelpIntent'].includes(request.intent.name)) {
     const que = { 'AMAZON.YesIntent': { si: true }, 'AMAZON.NoIntent': { no: true }, 'AMAZON.FallbackIntent': { texto: '' } }[request.intent.name]
     const r = que && (await cocinar(que, null))
@@ -606,7 +617,7 @@ async function conversar(cuerpo, deps, inicio) {
     case 'PreguntaIntent': {
       // Si la interpretó la IA, dice qué entendió: así se nota cuando se equivoca.
       const entendido = request.intent.slots?.entendido?.value
-      return atenderPregunta(cuerpo, atributos, deps, inicio, t, entendido ? (x) => contestar(`${t.entendi(entendido)} ${x}`) : contestar, cocinar)
+      return atenderPregunta(cuerpo, atributos, deps, inicio, t, entendido ? (x) => contestar(`${t.entendi(entendido)} ${x}`) : contestar, cocinar, viajar)
     }
     case 'SaldoIntent':
       return contestar(await responder({ tema: 'saldo' }, '', deps, t, pesos))
