@@ -63,8 +63,10 @@ select elegir_receta(id) from recetas where nombre = 'A'; select elegir_receta(i
 insert into r select 'R1 una sola elegida', string_agg(nombre, ',') = 'B' from recetas where elegida;
 insert into r select 'R2 receta inexistente no cambia nada', pg_temp.espera_error('select elegir_receta(999)') and (select elegida from recetas where nombre = 'B');
 insert into r select 'R3 no admite dos elegidas', pg_temp.espera_error('update recetas set elegida = true');
+update recetas set paso = 2 where elegida;
+insert into r select 'R3b guarda el paso y no admite cero', (select paso from recetas where elegida) = 2 and pg_temp.espera_error('update recetas set paso = 0');
 select elegir_receta(null);
-insert into r select 'R4 se puede quitar', not exists (select 1 from recetas where elegida);
+insert into r select 'R4 se puede quitar', not exists (select 1 from recetas where elegida or paso is not null);
 update recetas set favorita = true where nombre = 'A';
 reset role; set role service_role;
 select elegir_receta(id) from recetas where nombre = 'A'; select agregar_mercado('[{"nombre":"Ajo"}]');
