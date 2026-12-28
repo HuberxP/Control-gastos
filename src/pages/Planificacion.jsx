@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getMetas, guardarMeta, borrarMeta, getRecurrentes, getRecurrentesPendientes, guardarRecurrente, borrarRecurrente, registrarRecurrente, getCatalogos } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
+import Cargando from '../lib/Cargando'
+import { useGuardar, BotonGuardar } from '../lib/guardar'
 import { money, fechaLarga, hoyCO } from '../lib/format'
 import { BancoLogo } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
@@ -38,10 +40,10 @@ export default function Planificacion() {
 
 // ---------------- Metas ----------------
 function Metas() {
-  const metas = useAsync(getMetas)
+  const metas = useAsync(getMetas, [], 'metas')
   const [form, setForm] = useState(null)
   const [aporte, setAporte] = useState(null)
-  if (metas.loading) return <p>Cargando…</p>
+  if (metas.loading) return <Cargando filas={3} />
   if (metas.error) return <p className="error">{metas.error}</p>
   const activas = metas.data.filter((m) => m.activa)
   const totalAhorrado = activas.reduce((s, m) => s + Number(m.ahorrado), 0)
@@ -94,13 +96,13 @@ const ICONOS_META = ['🎯', '🛡️', '✈️', '💻', '📱', '🏍️', '�
 
 function FormMeta({ inicial, onClose, onSaved }) {
   const [m, setM] = useState(inicial)
-  const [error, setError] = useState('')
+  const { ocupado, error, guardar: enviar } = useGuardar()
   const set = (k) => (e) => setM({ ...m, [k]: e.target.value })
-  const guardar = async (e) => {
+  const guardar = (e) => {
     e.preventDefault()
-    try { await guardarMeta({ ...m, objetivo: Number(m.objetivo), ahorrado: Number(m.ahorrado || 0) }); onSaved() } catch (err) { setError(err.message) }
+    enviar(async () => { await guardarMeta({ ...m, objetivo: Number(m.objetivo), ahorrado: Number(m.ahorrado || 0) }); onSaved() }, 'Meta Guardada')
   }
-  const borrar = async () => { if (confirm('¿Desea eliminar esta meta?')) { await borrarMeta(m.id); onSaved() } }
+  const borrar = () => { if (confirm('¿Desea eliminar esta meta?')) enviar(async () => { await borrarMeta(m.id); onSaved() }, 'Meta Eliminada') }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
@@ -120,8 +122,8 @@ function FormMeta({ inicial, onClose, onSaved }) {
         </div>
         {error && <p className="error">{error}</p>}
         <div className="fila-entre">
-          {m.id ? <button type="button" className="btn-peligro" onClick={borrar}>Eliminar</button> : <span />}
-          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+          {m.id ? <button type="button" className="btn-peligro" disabled={ocupado} onClick={borrar}>Eliminar</button> : <span />}
+          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
         </div>
       </form>
     </div>
@@ -130,10 +132,13 @@ function FormMeta({ inicial, onClose, onSaved }) {
 
 function FormAporte({ meta, signo, onClose, onSaved }) {
   const [monto, setMonto] = useState('')
-  const guardar = async (e) => {
+  const { ocupado, error, guardar: enviar } = useGuardar()
+  const guardar = (e) => {
     e.preventDefault()
-    await guardarMeta({ id: meta.id, ahorrado: Math.max(0, Number(meta.ahorrado) + signo * Number(monto)) })
-    onSaved()
+    enviar(async () => {
+      await guardarMeta({ id: meta.id, ahorrado: Math.max(0, Number(meta.ahorrado) + signo * Number(monto)) })
+      onSaved()
+    }, `${signo > 0 ? 'Aporte' : 'Retiro'} de ${money(monto)} Guardado`)
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
@@ -141,7 +146,8 @@ function FormAporte({ meta, signo, onClose, onSaved }) {
         <h3>{signo > 0 ? 'Aportar a' : 'Retirar de'} {meta.nombre}</h3>
         <label>Monto (COP)<InputMonto className="input-monto" min={1} value={monto} onChange={(e) => setMonto(e.target.value)} required autoFocus /></label>
         <small className="tenue">Esto actualiza el progreso de la meta. Si además movió dinero entre cuentas, regístrelo como transferencia en Movimientos.</small>
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">{signo > 0 ? 'Aportar' : 'Retirar'}</button></div>
+        {error && <p className="error">{error}</p>}
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>{signo > 0 ? 'Aportar' : 'Retirar'}</BotonGuardar></div>
       </form>
     </div>
   )
@@ -149,12 +155,12 @@ function FormAporte({ meta, signo, onClose, onSaved }) {
 
 // ---------------- Pagos fijos ----------------
 function Fijos() {
-  const rec = useAsync(getRecurrentes)
-  const pend = useAsync(getRecurrentesPendientes)
-  const cat = useAsync(getCatalogos)
+  const rec = useAsync(getRecurrentes, [], 'fijos')
+  const pend = useAsync(getRecurrentesPendientes, [], 'fijos-pendientes')
+  const cat = useAsync(getCatalogos, [], 'catalogos')
   const [form, setForm] = useState(null)
-  const [msg, setMsg] = useState('')
-  if (rec.loading || cat.loading) return <p>Cargando…</p>
+  const registro = useGuardar()
+  if (rec.loading || cat.loading) return <Cargando cifras={3} />
   if (rec.error) return <p className="error">{rec.error}</p>
   const activos = rec.data.filter((r) => r.activo)
   const pendientes = Object.fromEntries((pend.data || []).map((p) => [p.id, p]))
@@ -163,9 +169,10 @@ function Fijos() {
   const cuenta = (id) => cat.data.cuentas.find((c) => c.id === id)
   const categoria = (id) => cat.data.categorias.find((c) => c.id === id)
 
-  const registrar = async (r) => {
-    try { await registrarRecurrente(r.id); setMsg(`Se registró "${r.nombre}" en Movimientos ✓`); rec.reload(); pend.reload() } catch (e) { setMsg(e.message) }
-  }
+  const registrar = (r) => registro.guardar(async () => {
+    await registrarRecurrente(r.id)
+    await Promise.all([rec.reload(), pend.reload()]) // el botón sigue bloqueado hasta que desaparece: así no se registra dos veces
+  }, `${r.nombre}: Registrado en Movimientos`)
 
   return (
     <>
@@ -178,7 +185,7 @@ function Fijos() {
         <p className="tenue">Arriendo, internet, suscripciones, nómina… Regístrelos una vez y márquelos como pagados cada mes.</p>
         <button className="btn" onClick={() => setForm({ nombre: '', tipo: 'egreso', monto: '', dia_mes: 1, cuenta_id: cat.data.cuentas.find((c) => c.activa)?.id, categoria_id: '', modo: 'recordar', activo: true })}><Plus size={18} aria-hidden="true" /> Nuevo Pago Fijo</button>
       </div>
-      {msg && <p className="aviso-suave">{msg}</p>}
+      {registro.error && <p className="error">{registro.error}</p>}
       <ul className="tarjeta lista-movs">
         {activos.length === 0 && <li className="tenue">Aún no hay pagos fijos registrados.</li>}
         {activos.map((r) => {
@@ -192,7 +199,7 @@ function Fijos() {
               </div>
               <div className="col-der">
                 <span className={'mov-monto ' + (r.tipo === 'ingreso' ? 'pos' : 'neg')}>{money(r.monto)}</span>
-                {p && <button className="btn-sec btn-mini" onClick={() => registrar(r)}>{r.tipo === 'ingreso' ? 'Recibido' : 'Pagado'}</button>}
+                {p && <button className="btn-sec btn-mini" disabled={registro.ocupado} onClick={() => registrar(r)}>{r.tipo === 'ingreso' ? 'Recibido' : 'Pagado'}</button>}
               </div>
             </li>
           )
@@ -205,13 +212,13 @@ function Fijos() {
 
 function FormFijo({ inicial, cat, onClose, onSaved }) {
   const [r, setR] = useState(inicial)
-  const [error, setError] = useState('')
+  const { ocupado, error, guardar: enviar } = useGuardar()
   const set = (k) => (e) => setR({ ...r, [k]: e.target.value })
-  const guardar = async (e) => {
+  const guardar = (e) => {
     e.preventDefault()
-    try { await guardarRecurrente({ ...r, monto: Number(r.monto), dia_mes: Number(r.dia_mes) }); onSaved() } catch (err) { setError(err.message) }
+    enviar(async () => { await guardarRecurrente({ ...r, monto: Number(r.monto), dia_mes: Number(r.dia_mes) }); onSaved() }, 'Pago Fijo Guardado')
   }
-  const borrar = async () => { if (confirm('¿Desea dejar de seguir este pago fijo?')) { await borrarRecurrente(r.id); onSaved() } }
+  const borrar = () => { if (confirm('¿Desea dejar de seguir este pago fijo?')) enviar(async () => { await borrarRecurrente(r.id); onSaved() }, 'Pago Fijo Eliminado') }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
@@ -248,8 +255,8 @@ function FormFijo({ inicial, cat, onClose, onSaved }) {
         </label>
         {error && <p className="error">{error}</p>}
         <div className="fila-entre">
-          {r.id ? <button type="button" className="btn-peligro" onClick={borrar}>Eliminar</button> : <span />}
-          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn">Guardar</button></div>
+          {r.id ? <button type="button" className="btn-peligro" disabled={ocupado} onClick={borrar}>Eliminar</button> : <span />}
+          <div className="fila"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
         </div>
       </form>
     </div>

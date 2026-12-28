@@ -20,5 +20,3 @@ export const rangoMes = (ym) => {
   const fin = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
   return [`${ym}-01`, fin]
 }
-
-export const COLORES = ['#38bdf8', '#f472b6', '#a3e635', '#fbbf24', '#c084fc', '#fb7185', '#34d399', '#f97316', '#60a5fa', '#e879f9', '#facc15', '#2dd4bf', '#94a3b8']

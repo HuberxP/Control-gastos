@@ -4,6 +4,8 @@ import { getCatalogos, getMovimientos, exportarCSV } from '../lib/data'
 import { BancoLogo } from '../lib/bancos'
 import FormMovimiento from './FormMovimiento'
 import { useAsync } from '../lib/useAsync'
+import Cargando from '../lib/Cargando'
+import Cifra from '../lib/Cifra'
 import { money, fechaLarga, hoyCO, rangoMes } from '../lib/format'
 import { TIPO_MOV, cap } from '../lib/etiquetas'
 import { Download, Plus, SlidersHorizontal } from 'lucide-react'
@@ -26,10 +28,10 @@ export default function Movimientos() {
     setEditando({ ...vacio(), ...Object.fromEntries(dados) })
   }, [params])
 
-  const cat = useAsync(getCatalogos)
+  const cat = useAsync(getCatalogos, [], 'catalogos')
   const [desde, hasta] =
     periodo === 'mes' && mes ? rangoMes(mes) : periodo === 'anio' ? [`${anio}-01-01`, `${anio}-12-31`] : [null, null]
-  const movs = useAsync(() => getMovimientos({ desde, hasta, ...filtros }), [desde, hasta, JSON.stringify(filtros)])
+  const movs = useAsync(() => getMovimientos({ desde, hasta, ...filtros }), [desde, hasta, JSON.stringify(filtros)], filtros.texto ? undefined : 'movimientos')
   const anios = Array.from({ length: 6 }, (_, i) => String(Number(hoyCO().slice(0, 4)) - i))
   const hayFiltros = filtros.tipo || filtros.categoria_id || filtros.cuenta_id || filtros.texto
 
@@ -91,15 +93,16 @@ export default function Movimientos() {
       </p>
 
       <div className="kpis kpis-4">
-        <div className="tarjeta kpi"><span className="tenue">Ingresos</span><strong className="pos">{money(totales.ingreso)}</strong></div>
-        <div className="tarjeta kpi"><span className="tenue">Egresos</span><strong className="neg">{money(totales.egreso)}</strong></div>
-        <div className="tarjeta kpi" title="Ingresos menos egresos del periodo filtrado"><span className="tenue">Flujo del Periodo</span><strong className={totales.ingreso - totales.egreso < 0 ? 'neg' : 'pos'}>{money(totales.ingreso - totales.egreso)}</strong></div>
-        <div className="tarjeta kpi destacado" title="Saldo inicial de cada cuenta más ingresos menos egresos"><span className="tenue">Saldo en Cuentas</span><strong>{money((cat.data?.cuentas || []).filter((c) => c.activa).reduce((a, c) => a + Number(c.saldo || 0), 0))}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Ingresos</span><Cifra className="pos">{money(totales.ingreso)}</Cifra></div>
+        <div className="tarjeta kpi"><span className="tenue">Egresos</span><Cifra className="neg">{money(totales.egreso)}</Cifra></div>
+        <div className="tarjeta kpi" title="Ingresos menos egresos del periodo filtrado"><span className="tenue">Flujo del Periodo</span><Cifra className={totales.ingreso - totales.egreso < 0 ? 'neg' : 'pos'}>{money(totales.ingreso - totales.egreso)}</Cifra></div>
+        <div className="tarjeta kpi destacado" title="Saldo inicial de cada cuenta más ingresos menos egresos"><span className="tenue">Saldo en Cuentas</span><Cifra>{money((cat.data?.cuentas || []).filter((c) => c.activa).reduce((a, c) => a + Number(c.saldo || 0), 0))}</Cifra></div>
       </div>
 
       {movs.error && <p className="error">{movs.error}</p>}
-      <ul className="tarjeta lista-movs solo-movil">
-        {movs.loading && <li>Cargando…</li>}
+      {!movs.data && movs.loading && <Cargando filas={6} />}
+      {movs.data && <>
+      <ul className={'tarjeta lista-movs solo-movil' + (movs.loading ? ' actualizando' : '')} aria-busy={movs.loading}>
         {!movs.loading && movs.data?.length === 0 && <li className="tenue">No hay movimientos para los filtros seleccionados.</li>}
         {movs.data?.map((m) => (
           <li key={m.id} onClick={() => setEditando({ ...vacio(), ...m })}>
@@ -113,11 +116,10 @@ export default function Movimientos() {
         ))}
       </ul>
 
-      <div className="tarjeta sin-padding solo-escritorio">
+      <div className={'tarjeta sin-padding solo-escritorio' + (movs.loading ? ' actualizando' : '')} aria-busy={movs.loading}>
         <table className="tabla">
           <thead><tr><th>Fecha</th><th>Detalle</th><th>Categoría</th><th>Cuenta</th><th className="der">Monto</th></tr></thead>
           <tbody>
-            {movs.loading && <tr><td colSpan={5}>Cargando…</td></tr>}
             {!movs.loading && movs.data?.length === 0 && <tr><td colSpan={5} className="tenue">No hay movimientos para los filtros seleccionados.</td></tr>}
             {movs.data?.map((m) => (
               <tr key={m.id} onClick={() => setEditando({ ...vacio(), ...m })} className="clic">
@@ -131,6 +133,7 @@ export default function Movimientos() {
           </tbody>
         </table>
       </div>
+      </>}
 
       {editando && cat.data && (
         <FormMovimiento inicial={editando} cat={cat.data} onClose={cerrar} onSaved={() => { cerrar(); movs.reload(); cat.reload() }} />

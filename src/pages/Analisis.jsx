@@ -3,7 +3,9 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, Cart
 import { getHistorialMensual, getCatalogos, getDatosAnalisis } from '../lib/data'
 import { Patrimonio, Proyeccion, Calendario, Hormiga } from './analisis/Avanzado'
 import { useAsync } from '../lib/useAsync'
-import { money, nombreMes, COLORES } from '../lib/format'
+import Cargando from '../lib/Cargando'
+import { colorSerie, tooltip, INGRESOS, EGRESOS, LINEA, GRILLA, EJE, TARJETA } from '../lib/colores'
+import { money, nombreMes } from '../lib/format'
 import { Bug, CalendarDays, ChartColumn, Landmark, TrendingUp } from 'lucide-react'
 
 const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v)
@@ -12,8 +14,8 @@ const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.
 // (Con pocos miles de filas es más simple que crear otra función SQL.)
 function General() {
   const [meses, setMeses] = useState(6)
-  const hist = useAsync(() => getHistorialMensual(meses), [meses])
-  const cat = useAsync(getCatalogos)
+  const hist = useAsync(() => getHistorialMensual(meses), [meses], 'historial')
+  const cat = useAsync(getCatalogos, [], 'catalogos')
 
   const { porMes, porCategoria, topCats } = useMemo(() => {
     const porMes = {}, porCatMes = {}, totCat = {}
@@ -39,7 +41,7 @@ function General() {
     }
   }, [hist.data, cat.data])
 
-  if (hist.loading || cat.loading) return <p>Cargando…</p>
+  if (hist.loading || cat.loading) return <Cargando cifras={3} />
   if (hist.error) return <p className="error">{hist.error}</p>
   const totalEg = topCats.reduce((s, c) => s + c.v, 0)
   const promMes = porMes.length ? totalEg / porMes.length : 0
@@ -65,12 +67,12 @@ function General() {
         <h3>Ingresos vs. Egresos por Mes</h3>
         <div className="grafico"><ResponsiveContainer width="99%" height={280}>
           <BarChart data={porMes}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
-            <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
-            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1d2128', border: 0 }} />
+            <CartesianGrid vertical={false} stroke={GRILLA} />
+            <XAxis dataKey="mes" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} />
+            <Tooltip {...tooltip} formatter={(v) => money(v)} />
             <Legend />
-            <Bar dataKey="ingresos" name="Ingresos" fill="#22c55e" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="egresos" name="Egresos" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="ingresos" name="Ingresos" fill={INGRESOS} animationBegin={0} animationDuration={350} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="egresos" name="Egresos" fill={EGRESOS} animationBegin={0} animationDuration={350} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer></div>
       </section>
@@ -79,11 +81,11 @@ function General() {
         <h3>Gasto Mensual por Categoría (Top 6)</h3>
         <div className="grafico"><ResponsiveContainer width="99%" height={300}>
           <BarChart data={porCategoria}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
-            <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
-            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1d2128', border: 0 }} />
+            <CartesianGrid vertical={false} stroke={GRILLA} />
+            <XAxis dataKey="mes" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} />
+            <Tooltip {...tooltip} formatter={(v) => money(v)} />
             <Legend />
-            {top6.map((n, i) => <Bar key={n} dataKey={n} stackId="a" fill={COLORES[i]} />)}
+            {top6.map((n, i) => <Bar key={n} dataKey={n} stackId="a" fill={colorSerie(i)} stroke={TARJETA} strokeWidth={1} animationBegin={0} animationDuration={350} />)}
           </BarChart>
         </ResponsiveContainer></div>
       </section>
@@ -92,10 +94,10 @@ function General() {
         <h3>Ahorro Mensual</h3>
         <div className="grafico"><ResponsiveContainer width="99%" height={220}>
           <LineChart data={porMes}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
-            <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" />
-            <Tooltip formatter={(v) => money(v)} contentStyle={{ background: '#1d2128', border: 0 }} />
-            <Line dataKey="ahorro" name="Ingresos − Egresos" stroke="#38bdf8" strokeWidth={2} />
+            <CartesianGrid vertical={false} stroke={GRILLA} />
+            <XAxis dataKey="mes" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} />
+            <Tooltip {...tooltip} formatter={(v) => money(v)} />
+            <Line dataKey="ahorro" name="Ingresos − Egresos" stroke={LINEA} strokeWidth={2} animationBegin={0} animationDuration={350} />
           </LineChart>
         </ResponsiveContainer></div>
       </section>
@@ -105,7 +107,7 @@ function General() {
         {topCats.map((c, i) => (
           <div key={c.n} className="tope">
             <div className="fila-entre"><span>{c.n}</span><span>{money(c.v)} · {Math.round((c.v / totalEg) * 100)}%</span></div>
-            <div className="barra"><div style={{ width: (c.v / topCats[0].v) * 100 + '%', background: COLORES[i % COLORES.length] }} /></div>
+            <div className="barra"><div style={{ width: (c.v / topCats[0].v) * 100 + '%', background: colorSerie(i) }} /></div>
           </div>
         ))}
       </section>
@@ -124,8 +126,8 @@ const PESTANAS = [
 
 export default function Analisis() {
   const [pestana, setPestana] = useState(() => new URLSearchParams(location.search).get('vista') || 'general')
-  const datos = useAsync(getDatosAnalisis)
-  const cat = useAsync(getCatalogos)
+  const datos = useAsync(getDatosAnalisis, [], 'analisis')
+  const cat = useAsync(getCatalogos, [], 'catalogos')
   const listo = !datos.loading && !cat.loading
   return (
     <div className="stack">
@@ -137,7 +139,7 @@ export default function Analisis() {
       </div>
       {datos.error && <p className="error">{datos.error}</p>}
       {pestana === 'general' && <General />}
-      {pestana !== 'general' && !listo && <p>Cargando…</p>}
+      {pestana !== 'general' && !listo && <Cargando />}
       {listo && datos.data && pestana === 'patrimonio' && <Patrimonio d={datos.data} />}
       {listo && datos.data && pestana === 'proyeccion' && <Proyeccion d={datos.data} />}
       {listo && datos.data && pestana === 'calendario' && <Calendario d={datos.data} cat={cat.data} />}

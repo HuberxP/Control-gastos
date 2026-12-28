@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getMarcaciones, getTurnoAbierto, marcarEntrada, marcarSalida, guardarMarcacion, borrarMarcacion, getConfigLaboral, guardarConfigLaboral } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
+import Cargando from '../lib/Cargando'
+import { useGuardar, BotonGuardar } from '../lib/guardar'
+import { avisar } from '../lib/avisos'
 import { money, hoyCO, ddmmaaaa } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
 import CampoFecha from '../lib/CampoFecha'
@@ -32,9 +35,9 @@ export default function Jornada() {
   const [ym, setYm] = useState(mesDe(hoy))
   const [tipo, setTipo] = useState(Number(hoy.slice(8)) <= 15 ? 'q1' : 'q2')
   const rango = rangoPeriodo(ym, tipo)
-  const turnos = useAsync(() => getMarcaciones(rango.desde, rango.hasta), [rango.desde, rango.hasta])
-  const abierto = useAsync(getTurnoAbierto)
-  const cfg = useAsync(getConfigLaboral)
+  const turnos = useAsync(() => getMarcaciones(rango.desde, rango.hasta), [rango.desde, rango.hasta], 'turnos')
+  const abierto = useAsync(getTurnoAbierto, [], 'turno-abierto')
+  const cfg = useAsync(getConfigLaboral, [], 'config-laboral')
   const [form, setForm] = useState(null)
   const [verConfig, setVerConfig] = useState(false)
   const [error, setError] = useState('')
@@ -52,7 +55,7 @@ export default function Jornada() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [turnos.data, cfg.data, rango.desde, rango.hasta, tipo, ahora])
 
-  const recargar = () => { turnos.reload(); abierto.reload() }
+  const recargar = () => Promise.all([turnos.reload(), abierto.reload()])
   const turno = abierto.data
   // Por defecto se sugiere la acción que corresponde (salida si hay turno abierto), pero el usuario elige.
   const opcion = accion || (turno ? 'salida' : 'entrada')
@@ -65,7 +68,7 @@ export default function Jornada() {
     try {
       const r = opcion === 'salida' ? await marcarSalida(turno.id) : await marcarEntrada()
       setAviso(opcion === 'salida' ? `Salida marcada a las ${hora12(r.salida)}.` : `Entrada marcada a las ${hora12(r.entrada)}.`)
-      setAccion(null); recargar()
+      await recargar(); setAccion(null)
     } catch (e) { setError(e.message.includes('un_turno_abierto') ? 'Ya hay una entrada abierta.' : e.message) }
     setOcupado(false)
   }
@@ -97,7 +100,7 @@ export default function Jornada() {
           ))}
         </div>
         <button className={'btn-marcar ' + opcion} onClick={marcar} disabled={ocupado || abierto.loading || !!bloqueo}>
-          Marcar {opcion === 'entrada' ? 'Entrada' : 'Salida'}
+          {ocupado && <span className="giro" aria-hidden="true" />} Marcar {opcion === 'entrada' ? 'Entrada' : 'Salida'}
         </button>
         {bloqueo && <p className="marcar-bloqueo">{bloqueo}</p>}
         {aviso && <p className="marcar-ok icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>}
@@ -127,7 +130,8 @@ export default function Jornada() {
         <button className="btn btn-resumen" onClick={() => setVerResumen(true)} disabled={!res}><ClipboardList size={18} aria-hidden="true" /> Resumen {tipo === 'mes' ? 'del Mes' : 'de la Quincena'}</button>
       </section>
 
-      {turnos.loading || !res ? <p>Cargando…</p> : turnos.error ? <p className="error">{turnos.error}</p> : (
+      {turnos.error && <p className="error">{turnos.error}</p>}
+      {turnos.loading ? <Cargando cifras={4} /> : res && (
         <>
           <div className="kpis kpis-4">
             <div className="tarjeta kpi"><span className="tenue">Horas Trabajadas</span><strong>{horas(res.tot.trabajados)}</strong><small>{res.filas.length} turnos</small></div>
@@ -200,10 +204,10 @@ export default function Jornada() {
         </>
       )}
 
-      {form && <FormTurno turno={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); recargar() }} />}
+      {form && <FormTurno turno={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); recargar(); avisar('Turno Guardado') }} />}
       {verResumen && res && <Resumen res={res} config={config} rango={rango} tipo={tipo} ym={ym} onClose={() => setVerResumen(false)} />}
-      {verReglas && <FormReglas config={config} onClose={() => setVerReglas(false)} onSaved={() => { setVerReglas(false); cfg.reload() }} />}
-      {verConfig && <FormConfig config={config} onClose={() => setVerConfig(false)} onSaved={() => { setVerConfig(false); cfg.reload() }} />}
+      {verReglas && <FormReglas config={config} onClose={() => setVerReglas(false)} onSaved={() => { setVerReglas(false); cfg.reload(); avisar('Reglas Guardadas') }} />}
+      {verConfig && <FormConfig config={config} onClose={() => setVerConfig(false)} onSaved={() => { setVerConfig(false); cfg.reload(); avisar('Configuración Guardada') }} />}
     </div>
   )
 }
@@ -468,7 +472,7 @@ function FormReglas({ config, onClose, onSaved }) {
         <div className="fila-fin">
           <button type="button" className="btn-sec" onClick={restablecer}>Volver a la Ley</button>
           <button type="button" className="btn-sec" onClick={onClose}>Cancelar</button>
-          <button className="btn" disabled={ocupado}>Guardar</button>
+          <BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar>
         </div>
       </form>
     </div>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { agregarHorario, getHorario, guardarHorario, borrarHorario } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
+import Cargando from '../lib/Cargando'
+import { BotonGuardar } from '../lib/guardar'
 import { hoyCO } from '../lib/format'
 import { diaIso, esFestivo, horaLocal, horas } from '../lib/laboral'
 import { armarSemana, corregirTurno, cruzaMedianoche, hora12, lunesDe, minutosTurno, moverHorario, proximoDescanso, proximoTurno, semanaDe, sumarDias, turnoSospechoso } from '../lib/horario'
@@ -22,8 +24,8 @@ export default function Horario() {
   const hoy = hoyCO()
   const [lunes, setLunes] = useState(lunesDe(hoy))
   const semana = semanaDe(lunes)
-  const plan = useAsync(() => getHorario(semana[0], semana[6]), [lunes])
-  const cerca = useAsync(() => getHorario(sumarDias(hoy, -1), sumarDias(hoy, 14)))
+  const plan = useAsync(() => getHorario(semana[0], semana[6]), [lunes], 'horario')
+  const cerca = useAsync(() => getHorario(sumarDias(hoy, -1), sumarDias(hoy, 14)), [hoy], 'horario-cerca')
   const [editando, setEditando] = useState(null)
   const [bloques, setBloques] = useState(false)
   const [repetir, setRepetir] = useState(false)
@@ -102,7 +104,7 @@ export default function Horario() {
         </div>
         {!actual && <button className="enlace" onClick={() => { setLunes(lunesDe(hoy)); setBorrados(null); setAviso('') }}>Volver a esta semana</button>}
 
-        {plan.loading ? <p>Cargando…</p> : plan.error ? <p className="error">{plan.error}</p> : (
+        {plan.loading ? <Cargando filas={7} /> : plan.error ? <p className="error">{plan.error}</p> : (
           <>
             <ul className="lista-horario">
               {semana.map((f) => {
@@ -221,7 +223,7 @@ function FormBloques({ semana, guardados, onClose, onSaved }) {
           </ul>
         </div>
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn" disabled={ocupado}>Guardar</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
       </form>
     </div>
   )
@@ -269,7 +271,7 @@ function FormDia({ fecha, semana, porFecha, onClose, onSaved }) {
         <div className="fila-fin">
           {actual && <button type="button" className="btn-peligro" disabled={ocupado} onClick={() => hacer(() => borrarHorario([fecha]), 'Día eliminado del horario.')}>Quitar</button>}
           <button type="button" className="btn-sec" onClick={onClose}>Cancelar</button>
-          <button className="btn" disabled={ocupado}>Guardar</button>
+          <BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar>
         </div>
       </form>
     </div>
@@ -296,7 +298,7 @@ function FormRepetir({ filas, lunes, onClose, onSaved }) {
         </label>
         <p className="tenue">Hasta el {corta(sumarDias(lunes, 7 * n + 6))}. Si alguno de esos días ya tiene horario, se reemplaza.</p>
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn" disabled={ocupado}>Repetir</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Repetir</BotonGuardar></div>
       </form>
     </div>
   )
@@ -337,7 +339,7 @@ function FormPredecir({ hoy, onClose, onSaved }) {
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal form-dia" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
         <div><h3>Predecir Turnos</h3><small className="tenue">Según su ciclo: descanso, 12 h de día y 12 h de noche.</small></div>
-        {datos.loading ? <p>Cargando…</p> : datos.error ? <p className="error">{datos.error}</p> : (
+        {datos.loading ? <Cargando /> : datos.error ? <p className="error">{datos.error}</p> : (
           <>
             {descanso && <p className="pos icono-texto nota-prediccion"><Coffee size={18} aria-hidden="true" /> <span>Próximo descanso: <b>{tramo(descanso)}</b></span></p>}
             <div className="campo">
@@ -367,7 +369,7 @@ function FormPredecir({ hoy, onClose, onSaved }) {
           </>
         )}
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cerrar</button><button className="btn" disabled={ocupado || !dias.length}>Guardar en Mi Horario</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cerrar</button><BotonGuardar ocupado={ocupado} disabled={!dias.length}>Guardar en Mi Horario</BotonGuardar></div>
       </form>
     </div>
   )

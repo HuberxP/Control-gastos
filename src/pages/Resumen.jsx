@@ -2,7 +2,10 @@ import { Link } from 'react-router-dom'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { getPlan, getResumen } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
-import { money, COLORES, fechaLarga } from '../lib/format'
+import Cargando from '../lib/Cargando'
+import Cifra from '../lib/Cifra'
+import { colorAvance, colorSerie, tooltip } from '../lib/colores'
+import { money, fechaLarga } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
 import { BancoLogo } from '../lib/bancos'
 import { CifrasPlan } from './planificacion/Plan'
@@ -11,8 +14,8 @@ import { Plus } from 'lucide-react'
 // Panel principal: usa la función SQL resumen() que ya existe en Supabase,
 // así el cálculo pesado vive en la base de datos (una sola consulta).
 export default function Resumen() {
-  const { data: r, error, loading } = useAsync(getResumen)
-  if (loading) return <p>Cargando…</p>
+  const { data: r, error, loading } = useAsync(getResumen, [], 'resumen')
+  if (loading) return <Cargando cifras={4} />
   if (error) return <p className="error">{error}</p>
 
   const cats = (r.mes.categorias || []).map((c) => ({ name: c.categoria === 'Sin categoría' ? 'Sin Categoría' : c.categoria, value: Number(c.total) }))
@@ -41,15 +44,15 @@ export default function Resumen() {
             <div className="pie-wrap">
               <div className="grafico"><ResponsiveContainer width="99%" height={240}>
                 <PieChart>
-                  <Pie data={cats} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2}>
-                    {cats.map((_, i) => <Cell key={i} fill={COLORES[i % COLORES.length]} />)}
+                  <Pie data={cats} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2} stroke="none" animationBegin={0} animationDuration={350}>
+                    {cats.map((_, i) => <Cell key={i} fill={colorSerie(i)} />)}
                   </Pie>
-                  <Tooltip formatter={(v) => money(v)} />
+                  <Tooltip {...tooltip} formatter={(v) => money(v)} />
                 </PieChart>
               </ResponsiveContainer></div>
               <ul className="leyenda">
                 {cats.map((c, i) => (
-                  <li key={c.name}><span className="punto" style={{ background: COLORES[i % COLORES.length] }} />{c.name}<b>{money(c.value)}</b></li>
+                  <li key={c.name}><span className="punto" style={{ background: colorSerie(i) }} />{c.name}<b>{money(c.value)}</b></li>
                 ))}
               </ul>
             </div>
@@ -81,7 +84,7 @@ export default function Resumen() {
             return (
               <div key={t.id} className="tope">
                 <div className="fila-entre"><span>{t.categoria}</span><span>{money(t.gastado)} / {money(t.tope)}</span></div>
-                <div className="barra"><div style={{ width: pct + '%', background: pct >= 100 ? '#f43f5e' : pct > 80 ? '#f59e0b' : '#22c55e' }} /></div>
+                <div className="barra"><div style={{ width: pct + '%', background: colorAvance(pct) }} /></div>
               </div>
             )
           })}
@@ -104,7 +107,7 @@ export default function Resumen() {
 
 // Las tres cifras del plan. Si el plan no se puede calcular, el resumen sigue funcionando sin esta tarjeta.
 function TarjetaPlan() {
-  const { data: p } = useAsync(getPlan)
+  const { data: p } = useAsync(getPlan, [], 'plan')
   if (!p) return null
   return (
     <Link to="/planificacion?vista=plan" className="kpi plan-inicio" aria-label="Ver Mi Plan">
@@ -121,7 +124,7 @@ function Kpi({ titulo, valor, nota, clase = '', a, ayuda }) {
   const contenido = (
     <>
       <span className="tenue">{titulo}</span>
-      <strong className={clase}>{valor}</strong>
+      <Cifra className={clase}>{valor}</Cifra>
       {nota && <small className="tenue">{nota}</small>}
       {a && <span className="kpi-ir" aria-hidden="true">›</span>}
     </>

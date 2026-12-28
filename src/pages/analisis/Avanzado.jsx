@@ -3,9 +3,12 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { money, nombreMes, hoyCO } from '../../lib/format'
 import { seriePatrimonio, proyeccionMes, gastoPorDia, gastoPorDiaSemana, gastosHormiga } from '../../lib/analitica'
 import { cap } from '../../lib/etiquetas'
+import { tooltip as estiloTooltip, EGRESOS, LINEA, GRILLA, EJE, COLORES } from '../../lib/colores'
 
 const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v)
-const tooltip = { contentStyle: { background: '#1d2128', border: '1px solid #353c47', borderRadius: 8 }, formatter: (v) => money(v) }
+const tooltip = { ...estiloTooltip, formatter: (v) => money(v) }
+// Mapa de calor: un solo tono, de apagado a intenso. Los dos más intensos llevan letra oscura.
+const CALOR = [0, 30, 50, 75, 100].map((p) => `color-mix(in srgb, var(--neg) ${p}%, var(--hundido))`)
 
 // ---------------- Patrimonio neto ----------------
 export function Patrimonio({ d }) {
@@ -38,12 +41,12 @@ export function Patrimonio({ d }) {
         </div>
         <div className="grafico"><ResponsiveContainer width="99%" height={260}>
           <AreaChart data={serie}>
-            <defs><linearGradient id="gPat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.5} /><stop offset="100%" stopColor="#38bdf8" stopOpacity={0} /></linearGradient></defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
-            <XAxis dataKey="mes" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" width={48} />
+            <defs><linearGradient id="gPat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={LINEA} stopOpacity={0.5} /><stop offset="100%" stopColor={LINEA} stopOpacity={0} /></linearGradient></defs>
+            <CartesianGrid vertical={false} stroke={GRILLA} />
+            <XAxis dataKey="mes" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} width={48} />
             <Tooltip {...tooltip} />
-            <ReferenceLine y={0} stroke="#64748b" />
-            <Area isAnimationActive={false} dataKey="patrimonio" name="Patrimonio" stroke="#38bdf8" strokeWidth={2} fill="url(#gPat)" />
+            <ReferenceLine y={0} stroke={EJE} />
+            <Area isAnimationActive={false} dataKey="patrimonio" name="Patrimonio" stroke={LINEA} strokeWidth={2} fill="url(#gPat)" />
           </AreaChart>
         </ResponsiveContainer></div>
         <table className="tabla compacta">
@@ -68,7 +71,7 @@ export function Proyeccion({ d }) {
         <span className="tenue">Saldo Estimado a Fin de Mes</span>
         <strong className={'cifra-grande ' + (p.saldoFinMes < 0 ? 'neg' : '')}>{money(p.saldoFinMes)}</strong>
         <small className="tenue">Hoy tiene {money(p.saldoActual)} · Quedan {p.restantes} días del mes</small>
-        <div className="barra grande"><div style={{ width: avance + '%', background: '#38bdf8' }} /></div>
+        <div className="barra grande"><div style={{ width: avance + '%', background: 'var(--acento)' }} /></div>
         <small className="tenue">Día {p.dia} de {p.diasMes}</small>
       </section>
       <div className="kpis">
@@ -114,11 +117,7 @@ export function Calendario({ d, cat }) {
   const movsDia = sel ? d.movs.filter((x) => x.fecha === `${mes}-${String(sel).padStart(2, '0')}` && x.tipo === 'egreso' && !x.deuda_id) : []
   const nombreCat = (id) => cat.categorias.find((c) => c.id === id)
 
-  const color = (v) => {
-    if (!v) return '#14171c'
-    const t = v / max
-    return t > 0.75 ? '#f43f5e' : t > 0.5 ? '#f97316' : t > 0.25 ? '#f59e0b' : '#22c55e99'
-  }
+  const nivel = (v) => (v ? Math.min(4, 1 + Math.floor((v / max) * 4)) : 0)
 
   return (
     <>
@@ -136,14 +135,14 @@ export function Calendario({ d, cat }) {
             const info = dias[dia]
             return (
               <button key={dia} className={'cal-dia' + (sel === dia ? ' activo' : '') + (fecha === hoy ? ' hoy' : '') + (fecha > hoy ? ' futuro' : '')}
-                style={{ background: color(info?.total) }} onClick={() => setSel(sel === dia ? null : dia)} title={info ? money(info.total) : 'Sin gastos'}>
+                style={{ background: CALOR[nivel(info?.total)], color: nivel(info?.total) > 2 ? 'var(--sobre-color)' : undefined }} onClick={() => setSel(sel === dia ? null : dia)} title={info ? money(info.total) : 'Sin gastos'}>
                 <span>{dia}</span>
                 {info && <small>{compacto(info.total)}</small>}
               </button>
             )
           })}
         </div>
-        <div className="leyenda-calor"><span>Menos</span>{['#14171c', '#22c55e99', '#f59e0b', '#f97316', '#f43f5e'].map((c) => <i key={c} style={{ background: c }} />)}<span>Más</span></div>
+        <div className="leyenda-calor"><span>Menos</span>{CALOR.map((c) => <i key={c} style={{ background: c }} />)}<span>Más</span></div>
         {sel && (
           <div className="detalle-dia">
             <h4>{sel} de {new Date(y, m - 1, 15).toLocaleDateString('es-CO', { month: 'long' })}</h4>
@@ -160,11 +159,11 @@ export function Calendario({ d, cat }) {
         <p className="tenue">Últimos 90 días. {peorDia?.promedio > 0 && <>El día que más gasta es el <b className="txt">{peorDia.nombre}</b>.</>}</p>
         <div className="grafico"><ResponsiveContainer width="99%" height={220}>
           <BarChart data={semana}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#353c47" />
-            <XAxis dataKey="dia" stroke="#94a3b8" /><YAxis tickFormatter={compacto} stroke="#94a3b8" width={44} />
+            <CartesianGrid vertical={false} stroke={GRILLA} />
+            <XAxis dataKey="dia" stroke={EJE} /><YAxis tickFormatter={compacto} stroke={EJE} width={44} />
             <Tooltip {...tooltip} />
             <Bar isAnimationActive={false} dataKey="promedio" name="Promedio" radius={[6, 6, 0, 0]}>
-              {semana.map((s) => <Cell key={s.dia} fill={s === peorDia ? '#f43f5e' : '#38bdf8'} />)}
+              {semana.map((s) => <Cell key={s.dia} fill={s === peorDia ? EGRESOS : COLORES[0]} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer></div>
@@ -214,7 +213,7 @@ export function Hormiga({ d, cat }) {
         {h.grupos.slice(0, 15).map((g) => (
           <div key={g.nombre} className="tope">
             <div className="fila-entre"><span>{cap(g.nombre)} <span className="tenue">· {g.n} {g.n === 1 ? 'vez' : 'veces'}</span></span><span>{money(g.total)}</span></div>
-            <div className="barra"><div style={{ width: (g.total / maxG) * 100 + '%', background: '#f59e0b' }} /></div>
+            <div className="barra"><div style={{ width: (g.total / maxG) * 100 + '%', background: 'var(--naranja)' }} /></div>
           </div>
         ))}
       </section>

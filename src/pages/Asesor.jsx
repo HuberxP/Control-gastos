@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getHistorialMensual, getCatalogos, getResumen, getDeudas, getMetas, getTonoIA, getUltimoAnalisis, guardarAnalisis } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
+import { BotonGuardar } from '../lib/guardar'
 import { leerPerfil } from '../lib/perfil'
 import Markdown from '../lib/Markdown'
 
@@ -47,7 +48,7 @@ export default function Asesor() {
   const [respuesta, setRespuesta] = useState(null)
   const [error, setError] = useState('')
   const [avisoGuardado, setAvisoGuardado] = useState('')
-  const ultimo = useAsync(getUltimoAnalisis)
+  const ultimo = useAsync(getUltimoAnalisis, [], 'ultimo-analisis')
 
   const preparar = async () => {
     setError(''); setAvisoGuardado(''); setRespuesta(null); setAcepto(false); setEstado('preparando')
@@ -87,7 +88,7 @@ export default function Asesor() {
           </label>
           <label>Consulta Específica (Opcional)<input value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Ej.: ¿Cómo puedo ahorrar $500.000 al mes?" /></label>
         </div>
-        <button className="btn" onClick={preparar} disabled={estado === 'preparando'}>{estado === 'preparando' ? 'Preparando…' : '1. Preparar Datos'}</button>
+        <BotonGuardar onClick={preparar} ocupado={estado === 'preparando'}>{estado === 'preparando' ? 'Preparando…' : '1. Preparar Datos'}</BotonGuardar>
       </section>
 
       {datos && (
@@ -95,7 +96,7 @@ export default function Asesor() {
           <h3>Vista Previa de los Datos a Enviar</h3>
           <pre className="json">{JSON.stringify(datos, null, 2)}</pre>
           <label className="check"><input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} /> Autorizo el envío de estos datos a DeepSeek para este análisis.</label>
-          <button className="btn" disabled={!acepto || estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : '2. Solicitar Análisis'}</button>
+          <BotonGuardar disabled={!acepto} ocupado={estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : '2. Solicitar Análisis'}</BotonGuardar>
         </section>
       )}
 
