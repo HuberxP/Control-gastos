@@ -7,12 +7,15 @@
 //   ALEXA_USER_ID     → amzn1.ask.account.… (cambia si se desactiva y reactiva la skill)
 //   DEEPSEEK_API_KEY  → clave de DeepSeek (también acepta DEEPSEEK_KEY, la del bot)
 //   DEEPSEEK_MODEL    → opcional
+//   GEMINI_API_KEY    → opcional; sin ella Airi pregunta el precio del pasaje en vez de buscarlo
+//   GEMINI_MODEL      → opcional
 //   ALEXA_IA_PREGUNTAS → opcional; "no" apaga la IA que interpreta preguntas
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
 import { anonimizar, atender, autorizada, decir } from './logica.js'
 import { SISTEMA } from './ia.js'
 import { ajustarReceta, MAX_CHAT, pedirRecetas } from '../../../server/recetas.js'
+import { buscarPasajes } from '../../../server/viajes.js'
 import { analisisColoquial } from './regano.js'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
@@ -108,6 +111,20 @@ async function conversarReceta(receta: Receta, mensaje: string, hay: unknown[], 
   }
 }
 
+// Alexa pregunta después si ya terminó. Si falla, Airi pide el precio en voz alta.
+async function guardarPasajes(id: number, viaje: Record<string, unknown>) {
+  const inicio = Date.now()
+  let cambios: Record<string, unknown> = { estado: 'error' }
+  try {
+    cambios = { estado: 'listo', ...(await buscarPasajes({ apiKey: env('GEMINI_API_KEY'), modelo: env('GEMINI_MODEL') || undefined, viaje })) }
+    console.log('alexa/pasajes ms', Date.now() - inicio, 'opciones', (cambios.opciones as unknown[]).length)
+  } catch (e) {
+    console.error('alexa/pasajes', Date.now() - inicio, (e as Error).message)
+  }
+  const { error } = await db.from('viajes').update(cambios).eq('id', id)
+  if (error) console.error('alexa/viajes', error.message)
+}
+
 // Solo se envía el texto de la pregunta. Si DeepSeek tarda o falla, Alexa responde "no le entendí".
 async function interpretarIA(texto: string) {
   if (env('ALEXA_IA_PREGUNTAS') === 'no') return null
@@ -201,6 +218,18 @@ const deps = {
   },
   marcarFavorita: async (id: number) => ok(await db.from('recetas').update({ favorita: true }).eq('id', id)),
   agregarCompras: async (items: unknown[]) => ok(await db.rpc('agregar_mercado', { p_items: items })),
+  viajes: async () => ok(await db.from('viajes').select('*').order('id', { ascending: false }).limit(20)),
+  crearViaje: async ({ origen, destino, alias = null, ida, regreso = null, transporte = null }: Record<string, unknown>) =>
+    ok(await db.from('viajes').insert({ origen, destino, alias, ida, regreso, transporte }).select('id').single()),
+  hayBusqueda: () => Boolean(env('GEMINI_API_KEY')),
+  buscarPasajes: async (id: number, viaje: Record<string, unknown>) => {
+    if (!env('GEMINI_API_KEY')) return false
+    ok(await db.from('viajes').update({ estado: 'pendiente' }).eq('id', id))
+    // @ts-ignore EdgeRuntime solo existe en Supabase
+    EdgeRuntime.waitUntil(guardarPasajes(id, viaje))
+    return true
+  },
+  guardarPrecio: async (id: number, precio: number, transporte: string | null) => ok(await db.from('viajes').update({ precio, transporte }).eq('id', id)),
   // Si no se puede comprobar el PIN, la solicitud falla: nunca se responde sin él.
   estadoPin: async () => ok(await db.rpc('estado_pin_alexa')),
   verificarPin: async (pin: string) => ok(await db.rpc('verificar_pin_alexa', { p_pin: pin })),

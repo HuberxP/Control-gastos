@@ -5,6 +5,7 @@
 import { HISTORIA, predecir } from '../../../src/lib/ciclo.js'
 import { interpretarCocina } from './cocina.js'
 import { horasVoz, responderNomina } from './nomina.js'
+import { interpretarViaje } from './viaje.js'
 
 export const normalizar = (s) =>
   String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -96,6 +97,8 @@ export function interpretar(texto) {
 
   const cocina = interpretarCocina(t)
   if (cocina) return cocina
+  const viaje = interpretarViaje(t)
+  if (viaje) return viaje
 
   // Corregir algo ya guardado. Solo gastos e ingresos: nunca deudas, metas, turnos ni transferencias.
   const borrar = es(/\b(borr|elimin|anul|deshac|deshaz|quita)\w*/)
@@ -290,7 +293,7 @@ const jornadaVoz = (d) => (d.libre ? 'descanso' : `${horasVoz(minutosDe(d))} ${d
 // Los turnos guardados y, desde hoy, los que faltan según el ciclo de la app (`estimado: true`).
 // Lee una sola vez todo lo que necesita una respuesta. Devuelve (desde, hasta) => días.
 // `fecha`: un día más lejano que también hace falta.
-async function leerTurnos(deps, fecha = deps.hoy()) {
+export async function leerTurnos(deps, fecha = deps.hoy()) {
   const hoy = deps.hoy()
   const [antes, despues] = [mover(hoy, -HISTORIA), mover(hoy, 37)]
   const fin = fecha > despues ? fecha : despues

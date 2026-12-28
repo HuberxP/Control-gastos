@@ -11,7 +11,7 @@ export function horasVoz(min) {
   return partes.join(' y ') || 'cero horas'
 }
 
-export async function responderNomina(q, deps, v, pesos) {
+async function calculos(deps) {
   const hoy = deps.hoy()
   const config = { ...configPorDefecto, ...((await deps.configLaboral()) ?? {}) }
   const desfase = Number(config.desfase_pago ?? 1)
@@ -20,7 +20,19 @@ export async function responderNomina(q, deps, v, pesos) {
   const rango = (x) => rangoPeriodo(x.ym, x.tipo)
   const turnos = await deps.marcaciones(rango(pagada).desde, rango(actual).hasta)
   const calcular = (x) => resumenPeriodo(turnos, config, { ...rango(x), tipo: x.tipo }, deps.ahora())
-  const delPago = calcular(pagada), enCurso = calcular(actual)
+  return { config, desfase, actual, pagada, delPago: calcular(pagada), enCurso: calcular(actual) }
+}
+
+const redondo = (neto) => Math.round(neto / 1000) * 1000
+
+// { neto, fecha } de la próxima quincena; neto es null si falta el salario base.
+export async function pagoEstimado(deps) {
+  const { config, actual, delPago } = await calculos(deps)
+  return { neto: Number(config.salario_base) > 0 ? redondo(delPago.pago.neto) : null, fecha: fechaPago(actual, 0) }
+}
+
+export async function responderNomina(q, deps, v, pesos) {
+  const { config, desfase, actual, pagada, delPago, enCurso } = await calculos(deps)
   const pago = `el pago del ${fechaVoz(fechaPago(actual, 0))}`
 
   if (q.dato === 'horas' || q.dato === 'extras') {
@@ -33,5 +45,5 @@ export async function responderNomina(q, deps, v, pesos) {
   const detalle = delPago.filas.length
     ? `Incluye ${horasVoz(delPago.tot.extra)} extra y ${pesos(recargos)} por extras y recargos de ${quincenaVoz(pagada)}.`
     : `No hay turnos marcados en ${quincenaVoz(pagada)}, así que no suma extras ni recargos.`
-  return `Para ${pago} ${v.te} llegarían unos ${pesos(Math.round(neto / 1000) * 1000)}, ya con descuentos. ${detalle} Es un estimado, sin contar prima ni novedades.`
+  return `Para ${pago} ${v.te} llegarían unos ${pesos(redondo(neto))}, ya con descuentos. ${detalle} Es un estimado, sin contar prima ni novedades.`
 }

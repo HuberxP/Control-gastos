@@ -437,6 +437,32 @@
           ]
         },
         {
+          "name": "ViajeIntent",
+          "slots": [
+            {
+              "name": "viaje",
+              "type": "AMAZON.SearchQuery",
+              "samples": [
+                "{viaje}"
+              ]
+            }
+          ],
+          "samples": [
+            "quiero viajar",
+            "planea un viaje",
+            "busca pasajes",
+            "quiero viajar {viaje}",
+            "voy a viajar {viaje}",
+            "tengo planeado viajar {viaje}",
+            "estoy pensando en viajar {viaje}",
+            "planea un viaje {viaje}",
+            "busca pasajes {viaje}",
+            "busca tiquetes {viaje}",
+            "cuánto cuesta viajar {viaje}",
+            "me alcanza para viajar {viaje}"
+          ]
+        },
+        {
           "name": "AnalisisIntent",
           "slots": [
             {
@@ -2113,6 +2139,22 @@
               }
             }
           ]
+        },
+        {
+          "name": "ViajeIntent",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "viaje",
+              "type": "AMAZON.SearchQuery",
+              "confirmationRequired": false,
+              "elicitationRequired": true,
+              "prompts": {
+                "elicitation": "Elicit.ViajeIntent.viaje"
+              }
+            }
+          ]
         }
       ]
     },
@@ -2204,6 +2246,15 @@
           {
             "type": "PlainText",
             "value": "¿Qué quiere saber o cambiar de la receta?"
+          }
+        ]
+      },
+      {
+        "id": "Elicit.ViajeIntent.viaje",
+        "variations": [
+          {
+            "type": "PlainText",
+            "value": "¿A qué ciudad quiere viajar?"
           }
         ]
       }
