@@ -82,12 +82,12 @@ export default function Horario() {
 
   return (
     <div className="pagina jornada">
-      <div className="titulo-fila"><h2>Mi Horario</h2></div>
+      <div className="titulo-fila"><h2>Mi horario</h2></div>
 
       <section className="tarjeta proximo-turno">
         <span className="accion-icono azul"><CalendarClock size={22} aria-hidden="true" /></span>
         <div>
-        <span className="tenue">Próximo Turno</span>
+        <span className="tenue">Próximo turno</span>
         {cerca.loading ? <b>Cargando…</b> : proximo
           ? <><b>{cuando(proximo.fecha, hoy)}</b>
             <span>Entra a las <b>{hora12(proximo.entrada)}</b> y sale a las <b>{hora12(proximo.salida)}</b></span></>
@@ -99,7 +99,7 @@ export default function Horario() {
       <section className="tarjeta periodo">
         <div className="periodo-mes">
           <button className="btn-sec" onClick={() => ir(-1)} aria-label="Semana anterior"><ChevronLeft size={18} aria-hidden="true" /></button>
-          <div className="semana-titulo"><b>{actual ? 'Esta Semana' : `Semana del ${corta(semana[0])}`}</b><small className="tenue">{corta(semana[0])} – {corta(semana[6])}</small></div>
+          <div className="semana-titulo"><b>{actual ? 'Esta semana' : `Semana del ${corta(semana[0])}`}</b><small className="tenue">{corta(semana[0])} – {corta(semana[6])}</small></div>
           <button className="btn-sec" onClick={() => ir(1)} aria-label="Semana siguiente"><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
         {!actual && <button className="enlace" onClick={() => { setLunes(lunesDe(hoy)); setBorrados(null); setAviso('') }}>Volver a esta semana</button>}
@@ -132,12 +132,12 @@ export default function Horario() {
           </>
         )}
         <Acciones items={[
-          { icono: CalendarRange, texto: 'Agregar por Bloques', color: 'verde', onClick: () => { setAviso(''); setBloques(true) }, disabled: !plan.data },
-          { icono: Copy, texto: 'Copiar Semana Anterior', color: 'azul', onClick: copiarAnterior, disabled: ocupado || plan.loading },
-          { icono: Repeat, texto: 'Repetir Esta Semana', color: 'violeta', onClick: () => { setAviso(''); setRepetir(true) }, disabled: !plan.data?.length },
-          { icono: Sparkles, texto: 'Predecir Turnos', color: 'verde', onClick: () => { setAviso(''); setPrediciendo(true) } },
+          { icono: CalendarRange, texto: 'Agregar por bloques', color: 'verde', onClick: () => { setAviso(''); setBloques(true) }, disabled: !plan.data },
+          { icono: Copy, texto: 'Copiar semana anterior', color: 'azul', onClick: copiarAnterior, disabled: ocupado || plan.loading },
+          { icono: Repeat, texto: 'Repetir esta semana', color: 'violeta', onClick: () => { setAviso(''); setRepetir(true) }, disabled: !plan.data?.length },
+          { icono: Sparkles, texto: 'Predecir turnos', color: 'verde', onClick: () => { setAviso(''); setPrediciendo(true) } },
         ]} />
-        {plan.data?.length > 0 && <button type="button" className="btn-sec limpiar-semana" disabled={ocupado || plan.loading} onClick={limpiarSemana}><Trash2 size={18} aria-hidden="true" /> Limpiar Semana</button>}
+        {plan.data?.length > 0 && <button type="button" className="btn-sec limpiar-semana" disabled={ocupado || plan.loading} onClick={limpiarSemana}><Trash2 size={18} aria-hidden="true" /> Limpiar semana</button>}
         {aviso && <div className="fila-entre"><p className="pos icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>{borrados && <button type="button" className="enlace" disabled={ocupado} onClick={deshacer}>Deshacer</button>}</div>}
         {error && <p className="error">{error}</p>}
       </section>
@@ -193,7 +193,7 @@ function FormBloques({ semana, guardados, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal form-dia" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <div><h3>Agregar por Bloques</h3><small className="tenue">Semana del {corta(semana[0])} al {corta(semana[6])}</small></div>
+        <div><h3>Agregar por bloques</h3><small className="tenue">Semana del {corta(semana[0])} al {corta(semana[6])}</small></div>
         {bloques.map((b, n) => (
           <fieldset key={b.id} className="bloque">
             <legend>Bloque {n + 1}</legend>
@@ -208,7 +208,7 @@ function FormBloques({ semana, guardados, onClose, onSaved }) {
           </fieldset>
         ))}
         {bloques.length < 7 && usados.length < 7 && (
-          <button type="button" className="btn-sec" onClick={() => editar((bs) => [...bs, nuevo(Math.max(...bs.map((b) => b.id)) + 1, bs.at(-1))])}><Plus size={18} aria-hidden="true" /> Agregar Otro Bloque</button>
+          <button type="button" className="btn-sec" onClick={() => editar((bs) => [...bs, nuevo(Math.max(...bs.map((b) => b.id)) + 1, bs.at(-1))])}><Plus size={18} aria-hidden="true" /> Agregar otro bloque</button>
         )}
         <label className="check"><input type="checkbox" checked={descansar} onChange={(e) => setDescansar(e.target.checked)} /> Los días que queden vacíos son descanso</label>
         <div className="campo">
@@ -292,7 +292,7 @@ function FormRepetir({ filas, lunes, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>Repetir Esta Semana</h3>
+        <h3>Repetir esta semana</h3>
         <label>Cuántas semanas
           <select value={n} onChange={(e) => setN(Number(e.target.value))}>{[1, 2, 3, 4, 8, 12].map((x) => <option key={x} value={x}>{x === 1 ? 'La próxima semana' : `Las próximas ${x} semanas`}</option>)}</select>
         </label>
@@ -304,7 +304,7 @@ function FormRepetir({ filas, lunes, onClose, onSaved }) {
   )
 }
 
-const FINDES = [['descanso', 'Descanso'], ['dia', '12 h de Día'], ['noche', '12 h de Noche']]
+const FINDES = [['descanso', 'Descanso'], ['dia', '12 h de día'], ['noche', '12 h de noche']]
 const diaCorto = (f, conMes = true) => `${DIAS[diaIso(f) - 1]} ${conMes ? corta(f).replace(' de ', ' ') : Number(f.slice(8))}`
 const tramo = (g) => (g.desde === g.hasta ? diaCorto(g.desde) : `${diaCorto(g.desde, g.desde.slice(0, 7) !== g.hasta.slice(0, 7))} – ${diaCorto(g.hasta)}`)
 
@@ -338,7 +338,7 @@ function FormPredecir({ hoy, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal form-dia" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <div><h3>Predecir Turnos</h3><small className="tenue">Según su ciclo: descanso, 12 h de día y 12 h de noche.</small></div>
+        <div><h3>Predecir turnos</h3><small className="tenue">Según su ciclo: descanso, 12 h de día y 12 h de noche.</small></div>
         {datos.loading ? <Cargando /> : datos.error ? <p className="error">{datos.error}</p> : (
           <>
             {descanso && <p className="pos icono-texto nota-prediccion"><Coffee size={18} aria-hidden="true" /> <span>Próximo descanso: <b>{tramo(descanso)}</b></span></p>}
@@ -352,7 +352,7 @@ function FormPredecir({ hoy, onClose, onSaved }) {
             <div className="campo">
               <span className="campo-titulo">Cuánto predecir</span>
               <div className="segmentado azul">
-                {[1, 2, 4].map((n) => <button key={n} type="button" className={ciclos === n ? 'activo' : ''} aria-pressed={ciclos === n} onClick={() => setCiclos(n)}>{n * 3} Semanas</button>)}
+                {[1, 2, 4].map((n) => <button key={n} type="button" className={ciclos === n ? 'activo' : ''} aria-pressed={ciclos === n} onClick={() => setCiclos(n)}>{n * 3} semanas</button>)}
               </div>
             </div>
             {dias.length > 0 && (
@@ -369,7 +369,7 @@ function FormPredecir({ hoy, onClose, onSaved }) {
           </>
         )}
         {error && <p className="error">{error}</p>}
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cerrar</button><BotonGuardar ocupado={ocupado} disabled={!dias.length}>Guardar en Mi Horario</BotonGuardar></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cerrar</button><BotonGuardar ocupado={ocupado} disabled={!dias.length}>Guardar en Mi horario</BotonGuardar></div>
       </form>
     </div>
   )

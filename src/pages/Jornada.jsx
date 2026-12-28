@@ -5,7 +5,7 @@ import { useAsync } from '../lib/useAsync'
 import Cargando from '../lib/Cargando'
 import { useGuardar, BotonGuardar } from '../lib/guardar'
 import { avisar } from '../lib/avisos'
-import { money, hoyCO, ddmmaaaa } from '../lib/format'
+import { money, hoyCO, fechaLarga } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
 import CampoFecha from '../lib/CampoFecha'
 import CampoHora from '../lib/CampoHora'
@@ -27,7 +27,7 @@ const DIAS_LARGOS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sáb
 const mesDe = (f) => f.slice(0, 7)
 const nombreMes = (ym) => { const [a, m] = ym.split('-').map(Number); return new Date(Date.UTC(a, m - 1, 15)).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }
 const moverMes = (ym, n) => { const [a, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
-const fechaCorta = (f) => `${DIAS_LARGOS[diaIso(f) - 1]} ${ddmmaaaa(f)}`
+const fechaCorta = (f) => `${DIAS_LARGOS[diaIso(f) - 1]} ${fechaLarga(f)}`
 const hora12 = (ts) => new Date(ts).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
 
 export default function Jornada() {
@@ -78,11 +78,11 @@ export default function Jornada() {
 
   return (
     <div className="pagina jornada">
-      <div className="titulo-fila"><h2>Jornada Laboral</h2></div>
+      <div className="titulo-fila"><h2>Jornada laboral</h2></div>
       <Acciones items={[
-        { icono: CalendarDays, texto: 'Mi Horario', color: 'azul', to: '/horario' },
-        { icono: FileSearch, texto: 'Comparar Colilla', color: 'verde', to: '/jornada/colilla' },
-        { icono: Scale, texto: 'Reglas de Pago', color: 'violeta', onClick: () => setVerReglas(true) },
+        { icono: CalendarDays, texto: 'Mi horario', color: 'azul', to: '/horario' },
+        { icono: FileSearch, texto: 'Comparar colilla', color: 'verde', to: '/jornada/colilla' },
+        { icono: Scale, texto: 'Reglas de pago', color: 'violeta', onClick: () => setVerReglas(true) },
         { icono: Settings, texto: 'Configuración', color: 'gris', onClick: () => setVerConfig(true) },
       ]} />
 
@@ -100,11 +100,11 @@ export default function Jornada() {
           ))}
         </div>
         <button className={'btn-marcar ' + opcion} onClick={marcar} disabled={ocupado || abierto.loading || !!bloqueo}>
-          {ocupado && <span className="giro" aria-hidden="true" />} Marcar {opcion === 'entrada' ? 'Entrada' : 'Salida'}
+          {ocupado && <span className="giro" aria-hidden="true" />} Marcar {opcion}
         </button>
         {bloqueo && <p className="marcar-bloqueo">{bloqueo}</p>}
         {aviso && <p className="marcar-ok icono-texto"><CircleCheck size={18} aria-hidden="true" /> {aviso}</p>}
-        <button className="btn-sec" onClick={() => setForm({})}><Plus size={18} aria-hidden="true" /> Agregar Turno Manual</button>
+        <button className="btn-sec" onClick={() => setForm({})}><Plus size={18} aria-hidden="true" /> Agregar turno manual</button>
         {error && <p className="error">{error}</p>}
       </section>
 
@@ -121,23 +121,23 @@ export default function Jornada() {
           <button className="btn-sec" onClick={() => setYm(moverMes(ym, 1))} aria-label="Mes siguiente"><ChevronRight size={18} aria-hidden="true" /></button>
         </div>
         <div className="segmentado azul">
-          {[['q1', '1ª Quincena'], ['q2', '2ª Quincena'], ['mes', 'Mes']].map(([k, l]) => (
+          {[['q1', '1ª quincena'], ['q2', '2ª quincena'], ['mes', 'Mes']].map(([k, l]) => (
             <button key={k} className={tipo === k ? 'activo' : ''} onClick={() => setTipo(k)}>{l}</button>
           ))}
         </div>
-        <small className="tenue">Del {ddmmaaaa(rango.desde)} al {ddmmaaaa(rango.hasta)}</small>
+        <small className="tenue">Del {fechaLarga(rango.desde)} al {fechaLarga(rango.hasta)}</small>
         <PagoDelPeriodo ym={ym} tipo={tipo} desfase={config.desfase_pago ?? 1} />
-        <button className="btn btn-resumen" onClick={() => setVerResumen(true)} disabled={!res}><ClipboardList size={18} aria-hidden="true" /> Resumen {tipo === 'mes' ? 'del Mes' : 'de la Quincena'}</button>
+        <button className="btn btn-resumen" onClick={() => setVerResumen(true)} disabled={!res}><ClipboardList size={18} aria-hidden="true" /> Resumen {tipo === 'mes' ? 'del mes' : 'de la quincena'}</button>
       </section>
 
       {turnos.error && <p className="error">{turnos.error}</p>}
       {turnos.loading ? <Cargando cifras={4} /> : res && (
         <>
           <div className="kpis kpis-4">
-            <div className="tarjeta kpi"><span className="tenue">Horas Trabajadas</span><strong>{horas(res.tot.trabajados)}</strong><small>{res.filas.length} turnos</small></div>
-            <div className="tarjeta kpi"><span className="tenue">Horas Extra</span><strong className={res.tot.extra ? 'naranja' : ''}>{horas(res.tot.extra)}</strong><small>Más de {horasDiarias(config, rango.hasta).toFixed(1)} h por día</small></div>
-            <div className="tarjeta kpi"><span className="tenue">Horas Nocturnas</span><strong>{horas(res.tot.nocturnas)}</strong><small>Desde las {inicioNocturno(rango.hasta) - 12}:00 p. m.</small></div>
-            <div className="tarjeta kpi"><span className="tenue">Domingos y Festivos</span><strong>{horas(res.tot.dominicales)}</strong><small>Recargo {recargoDominical(rango.hasta)} %</small></div>
+            <div className="tarjeta kpi"><span className="tenue">Horas trabajadas</span><strong>{horas(res.tot.trabajados)}</strong><small>{res.filas.length} turnos</small></div>
+            <div className="tarjeta kpi"><span className="tenue">Horas extra</span><strong className={res.tot.extra ? 'naranja' : ''}>{horas(res.tot.extra)}</strong><small>Más de {horasDiarias(config, rango.hasta).toFixed(1)} h por día</small></div>
+            <div className="tarjeta kpi"><span className="tenue">Horas nocturnas</span><strong>{horas(res.tot.nocturnas)}</strong><small>Desde las {inicioNocturno(rango.hasta) - 12}:00 p. m.</small></div>
+            <div className="tarjeta kpi"><span className="tenue">Domingos y festivos</span><strong>{horas(res.tot.dominicales)}</strong><small>Recargo {recargoDominical(rango.hasta)} %</small></div>
           </div>
 
           {res.alertas.map((a) => <p key={a} className="aviso icono-texto"><TriangleAlert size={18} aria-hidden="true" /> {a}</p>)}
@@ -145,7 +145,7 @@ export default function Jornada() {
           <section className={'tarjeta pago-tarjeta' + (verPago ? ' abierta' : '')}>
             <button type="button" className="pago-cabeza" onClick={() => setVerPago(!verPago)} aria-expanded={verPago} aria-controls="pago-detalle">
               <span className="accion-icono verde"><Banknote size={22} aria-hidden="true" /></span>
-              <span className="pago-titulo"><b>Pago Estimado</b><small className="tenue">{res.pago.colillas.length > 1 ? 'Colillas' : 'Colilla'} del {res.pago.colillas.map(ddmmaaaa).join(' y ')}</small></span>
+              <span className="pago-titulo"><b>Pago estimado</b><small className="tenue">{res.pago.colillas.length > 1 ? 'Colillas' : 'Colilla'} del {res.pago.colillas.map(fechaLarga).join(' y ')}</small></span>
               {config.salario_base > 0 && <span className="pago-neto"><strong>{money(res.pago.neto)}</strong><small className="tenue">Neto</small></span>}
               <ChevronDown size={20} className="flecha" aria-hidden="true" />
             </button>
@@ -155,7 +155,7 @@ export default function Jornada() {
                 {lineasPago(res.pago, tipo).map(([a, b, cls]) => <div key={a} className={cls || ''}><dt>{a}</dt><dd className={b.startsWith('−') ? 'neg' : ''}>{b}</dd></div>)}
               </dl>
             ) : <p className="tenue">Ingrese su salario base en Configuración para ver el pago estimado.</p>}
-            <small className="tenue">{cambiosDeLey(config) ? `Usa sus reglas de pago (${cambiosDeLey(config)} ajuste${cambiosDeLey(config) > 1 ? 's' : ''} frente a la ley).` : 'Usa los valores de la ley. Si su empresa paga distinto, ajústelo en Reglas de Pago.'} <button type="button" className="enlace" onClick={() => setVerReglas(true)}>Ajustar reglas</button></small>
+            <small className="tenue">{cambiosDeLey(config) ? `Usa sus reglas de pago (${cambiosDeLey(config)} ajuste${cambiosDeLey(config) > 1 ? 's' : ''} frente a la ley).` : 'Usa los valores de la ley. Si su empresa paga distinto, ajústelo en Reglas de pago.'} <button type="button" className="enlace" onClick={() => setVerReglas(true)}>Ajustar reglas</button></small>
             <details className="detalle-recargos">
               <summary>Detalle por tipo de hora</summary>
               <table className="tabla-recargos">
@@ -204,10 +204,10 @@ export default function Jornada() {
         </>
       )}
 
-      {form && <FormTurno turno={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); recargar(); avisar('Turno Guardado') }} />}
+      {form && <FormTurno turno={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); recargar(); avisar('Turno guardado') }} />}
       {verResumen && res && <Resumen res={res} config={config} rango={rango} tipo={tipo} ym={ym} onClose={() => setVerResumen(false)} />}
-      {verReglas && <FormReglas config={config} onClose={() => setVerReglas(false)} onSaved={() => { setVerReglas(false); cfg.reload(); avisar('Reglas Guardadas') }} />}
-      {verConfig && <FormConfig config={config} onClose={() => setVerConfig(false)} onSaved={() => { setVerConfig(false); cfg.reload(); avisar('Configuración Guardada') }} />}
+      {verReglas && <FormReglas config={config} onClose={() => setVerReglas(false)} onSaved={() => { setVerReglas(false); cfg.reload(); avisar('Reglas guardadas') }} />}
+      {verConfig && <FormConfig config={config} onClose={() => setVerConfig(false)} onSaved={() => { setVerConfig(false); cfg.reload(); avisar('Configuración guardada') }} />}
     </div>
   )
 }
@@ -217,9 +217,9 @@ function PagoDelPeriodo({ ym, tipo, desfase }) {
   const fechas = tipo === 'mes' ? [fechaPago({ ym, tipo: 'q1' }, desfase), fechaPago({ ym, tipo: 'q2' }, desfase)] : [fechaPago({ ym, tipo }, desfase)]
   return (
     <div className="pago-periodo">
-      <span>Las horas extra y recargos de este periodo se pagan en {fechas.length > 1 ? 'las colillas' : 'la colilla'} del <b>{fechas.map(ddmmaaaa).join(' y ')}</b>.</span>
+      <span>Las horas extra y recargos de este periodo se pagan en {fechas.length > 1 ? 'las colillas' : 'la colilla'} del <b>{fechas.map(fechaLarga).join(' y ')}</b>.</span>
       <div className="fila">
-        {fechas.map((f) => <Link key={f} className="btn-sec btn-chico" to={`/jornada/colilla?fecha=${f}`}><FileSearch size={16} aria-hidden="true" /> Comparar con la del {ddmmaaaa(f).slice(0, 5)}</Link>)}
+        {fechas.map((f) => <Link key={f} className="btn-sec btn-chico" to={`/jornada/colilla?fecha=${f}`}><FileSearch size={16} aria-hidden="true" /> Comparar con la del {fechaLarga(f).replace(/ de \d{4}$/, '')}</Link>)}
       </div>
     </div>
   )
@@ -269,7 +269,7 @@ function FormTurno({ turno, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal form-turno" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{turno.id ? 'Editar Turno' : 'Agregar Turno Manual'}</h3>
+        <h3>{turno.id ? 'Editar turno' : 'Agregar turno manual'}</h3>
         <fieldset className="bloque-marca entrada">
           <legend>Entrada</legend>
           <CampoFecha etiqueta="Fecha de entrada" valor={fecha} max={hoy} onChange={(f) => { setFecha(f); if (!turno.id && f) setFechaSalida(f) }} />
@@ -278,7 +278,7 @@ function FormTurno({ turno, onClose, onSaved }) {
         <fieldset className="bloque-marca salida">
           <legend>Salida</legend>
           <CampoFecha etiqueta="Fecha de salida" valor={fechaSalida} max={hoy} onChange={setFechaSalida} />
-          <CampoHora sinTitulo etiqueta="Salida" valor={hSalida} onChange={cambiarSalida} opcional="Sin Salida" />
+          <CampoHora sinTitulo etiqueta="Salida" valor={hSalida} onChange={cambiarSalida} opcional="Sin salida" />
         </fieldset>
         {!hSalida && <p className="duracion"><Clock size={18} aria-hidden="true" /><span>Sin hora de salida: el turno queda abierto.</span></p>}
         {minutos > 0 && <p className="duracion"><Clock size={18} aria-hidden="true" /><span><b>{horas(minutos)}</b> de turno{salidaReal !== fecha && ', termina al día siguiente'}</span></p>}
@@ -297,11 +297,11 @@ function FormTurno({ turno, onClose, onSaved }) {
 
 function Resumen({ res, config, rango, tipo, ym, onClose }) {
   const [copiado, setCopiado] = useState(false)
-  const titulo = `${tipo === 'q1' ? '1ª Quincena' : tipo === 'q2' ? '2ª Quincena' : 'Mes'} · ${cap(nombreMes(ym))}`
+  const titulo = `${tipo === 'q1' ? '1ª quincena' : tipo === 'q2' ? '2ª quincena' : 'Mes'} · ${cap(nombreMes(ym))}`
   const cats = CATEGORIAS.filter(([k]) => res.tot.min[k] > 0)
   const conSalario = config.salario_base > 0
   const filas = [
-    ['Periodo', `${ddmmaaaa(rango.desde)} al ${ddmmaaaa(rango.hasta)}`],
+    ['Periodo', `${fechaLarga(rango.desde)} al ${fechaLarga(rango.hasta)}`],
     ['Días trabajados', `${res.dias} (${res.filas.length} turnos)`],
     ['Horas trabajadas', horas(res.tot.trabajados)],
     ['Horas extra', horas(res.tot.extra)],
@@ -311,7 +311,7 @@ function Resumen({ res, config, rango, tipo, ym, onClose }) {
   const pago = conSalario ? lineasPago(res.pago, tipo) : []
   const texto = [`ESX · Resumen ${titulo}`, ...filas.map(([a, b]) => `${a}: ${b}`), '',
     'Detalle por tipo de hora:', ...cats.map(([k, l]) => `${l}: ${(res.tot.min[k] / 60).toFixed(2)} h${conSalario && k !== 'ord_diu' ? ' · ' + money(Math.round(res.tot.valorCat[k])) : ''}`),
-    ...(pago.length ? ['', `Pago estimado (colilla del ${res.pago.colillas.map(ddmmaaaa).join(' y ')}):`, ...pago.map(([a, b]) => `${a}: ${b}`)] : []),
+    ...(pago.length ? ['', `Pago estimado (colilla del ${res.pago.colillas.map(fechaLarga).join(' y ')}):`, ...pago.map(([a, b]) => `${a}: ${b}`)] : []),
     '', 'Estimación con la ley colombiana vigente y sus reglas de pago; horas redondeadas hacia abajo por turno.'].join('\n')
   const copiar = async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2000) } catch { /* sin permiso */ } }
   return (
@@ -332,7 +332,7 @@ function Resumen({ res, config, rango, tipo, ym, onClose }) {
         ) : <p className="tenue">Ingrese su salario base en Configuración para ver el pago estimado.</p>}
         {res.alertas.map((a) => <p key={a} className="aviso icono-texto"><TriangleAlert size={18} aria-hidden="true" /> {a}</p>)}
         <small className="tenue">Útil para comparar con su colilla de pago. Es una estimación, no un cálculo oficial de nómina.</small>
-        <div className="fila-fin"><button type="button" className="btn-sec" onClick={copiar}>{copiado ? '✓ Copiado' : 'Copiar Resumen'}</button><button type="button" className="btn" onClick={onClose}>Cerrar</button></div>
+        <div className="fila-fin"><button type="button" className="btn-sec" onClick={copiar}>{copiado ? '✓ Copiado' : 'Copiar resumen'}</button><button type="button" className="btn" onClick={onClose}>Cerrar</button></div>
       </div>
     </div>
   )
@@ -403,11 +403,11 @@ function FormReglas({ config, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal form-reglas" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>Reglas de Pago</h3>
+        <h3>Reglas de pago</h3>
         <p className="tenue">Ajuste cómo le paga su empresa para que el pago estimado se parezca a su colilla. Deje vacío lo que se paga según la ley. La comparación de colilla siempre revisa contra la ley.</p>
 
         <fieldset>
-          <legend>1. Valor de la Hora</legend>
+          <legend>1. Valor de la hora</legend>
           <label>Divisor del salario
             <input type="number" min="1" max="400" step="0.5" placeholder={`Ley: ${divisorLey}`} value={r.divisor_hora} onChange={(e) => setR({ ...r, divisor_hora: e.target.value })} />
           </label>
@@ -415,7 +415,7 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>2. Cómo Cuenta las Horas</legend>
+          <legend>2. Cómo cuenta las horas</legend>
           <label>Horas ordinarias por día
             <input type="number" min="1" max="12" step="0.5" placeholder={`Según su jornada: ${horasDiarias({ ...config, reglas_pago: {} }, hoy).toFixed(1)}`} value={r.horas_dia} onChange={(e) => setR({ ...r, horas_dia: e.target.value })} />
           </label>
@@ -427,10 +427,10 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>3. Porcentaje por Tipo de Hora</legend>
+          <legend>3. Porcentaje por tipo de hora</legend>
           <table className="tabla-reglas">
             <thead><tr><th>Tipo de hora</th><th>Ley hoy</th><th>Su empresa</th></tr></thead>
-            <tbody>{[...CATEGORIAS.filter(([k]) => k !== 'ord_diu'), ...(r.domingo_completo ? [['dom_diu_completo', 'Domingo Diurno (hora completa)'], ['dom_noc_completo', 'Domingo Nocturno (hora completa)']] : [])].map(([k, l]) => (
+            <tbody>{[...CATEGORIAS.filter(([k]) => k !== 'ord_diu'), ...(r.domingo_completo ? [['dom_diu_completo', 'Domingo diurno (hora completa)'], ['dom_noc_completo', 'Domingo nocturno (hora completa)']] : [])].map(([k, l]) => (
               <tr key={k} className={r.porcentajes[k] !== '' && Number(r.porcentajes[k]) !== porcentaje(k, hoy) ? 'distinto' : ''}>
                 <td>{l}</td><td>{porcentaje(k, hoy)} %</td>
                 <td><input type="number" min="0" max="500" step="0.01" inputMode="decimal" placeholder={String(porcentaje(k, hoy))} value={r.porcentajes[k]} onChange={(e) => setPct(k, e.target.value)} aria-label={`Porcentaje ${l}`} /></td>
@@ -441,7 +441,7 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>4. Aportes del Trabajador</legend>
+          <legend>4. Aportes del trabajador</legend>
           <div className="grid-config">
             <label>Salud (%)<input type="number" min="0" max="30" step="0.01" value={r.salud} onChange={(e) => setR({ ...r, salud: e.target.value })} /></label>
             <label>Pensión (%)<input type="number" min="0" max="30" step="0.01" value={r.pension} onChange={(e) => setR({ ...r, pension: e.target.value })} /></label>
@@ -450,12 +450,12 @@ function FormReglas({ config, onClose, onSaved }) {
         </fieldset>
 
         <fieldset>
-          <legend>5. Bonos y Descuentos Fijos</legend>
+          <legend>5. Bonos y descuentos fijos</legend>
           {r.conceptos.length === 0 && <p className="tenue">Ej.: bono por desempeño, descuento de casino o cuota de préstamo.</p>}
           <ul className="reglas-conceptos">
             {r.conceptos.map((c, i) => (
               <li key={i} className="concepto-fila">
-                <input className="cf-nombre" placeholder="Nombre (ej. Descuento Casino)" maxLength={40} value={c.nombre} onChange={(e) => setConcepto(i, { nombre: e.target.value })} aria-label="Nombre del concepto" />
+                <input className="cf-nombre" placeholder="Nombre (ej. Descuento casino)" maxLength={40} value={c.nombre} onChange={(e) => setConcepto(i, { nombre: e.target.value })} aria-label="Nombre del concepto" />
                 <select className="cf-tipo" value={c.tipo} onChange={(e) => setConcepto(i, { tipo: e.target.value })} aria-label="Tipo"><option value="ingreso">Ingreso</option><option value="descuento">Descuento</option></select>
                 <InputMonto className="cf-valor" min={0} value={c.valor} onChange={(e) => setConcepto(i, { valor: e.target.value })} />
                 <select className="cf-cuando" value={c.cuando} onChange={(e) => setConcepto(i, { cuando: e.target.value })} aria-label="Cuándo"><option value="cada">Cada quincena</option><option value="q1">Colilla del 15</option><option value="q2">Colilla de fin de mes</option></select>
@@ -464,7 +464,7 @@ function FormReglas({ config, onClose, onSaved }) {
               </li>
             ))}
           </ul>
-          <button type="button" className="btn-sec" onClick={nuevoConcepto}><Plus size={18} aria-hidden="true" /> Agregar Bono o Descuento</button>
+          <button type="button" className="btn-sec" onClick={nuevoConcepto}><Plus size={18} aria-hidden="true" /> Agregar bono o descuento</button>
           <small className="tenue">Si el valor cambia cada quincena (como un bono por resultados), ponga un valor aproximado.</small>
         </fieldset>
 
@@ -502,14 +502,14 @@ function FormConfig({ config, onClose, onSaved }) {
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal form-config" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>Configuración Laboral</h3>
+        <h3>Configuración laboral</h3>
         <div className="grid-config">
-          <label>Salario Base Mensual<InputMonto className="input-monto" min={0} value={c.salario_base || ''} onChange={(e) => setC({ ...c, salario_base: e.target.value })} /></label>
-          <label>Jornada Semanal (horas)<input type="number" step="0.5" min="1" max={max} placeholder={`Máximo legal: ${max}`} value={c.jornada_semanal ?? ''} onChange={(e) => setC({ ...c, jornada_semanal: e.target.value })} /></label>
+          <label>Salario base mensual<InputMonto className="input-monto" min={0} value={c.salario_base || ''} onChange={(e) => setC({ ...c, salario_base: e.target.value })} /></label>
+          <label>Jornada semanal (horas)<input type="number" step="0.5" min="1" max={max} placeholder={`Máximo legal: ${max}`} value={c.jornada_semanal ?? ''} onChange={(e) => setC({ ...c, jornada_semanal: e.target.value })} /></label>
         </div>
         <small className="tenue">Salario mínimo {hoy.slice(0, 4)}: {money(smmlv)}. Auxilio de transporte: {money(auxilio)} (si gana hasta 2 mínimos). Deje la jornada vacía para usar el máximo legal ({max} h).</small>
         <div className="campo">
-          <span className="campo-titulo">Días Laborales</span>
+          <span className="campo-titulo">Días laborales</span>
           <div className="dias">
             {DIAS.map((d, i) => (
               <button type="button" key={d} className={'dia' + (c.dias_laborales.includes(i + 1) ? ' activo' : '')} onClick={() => alternarDia(i + 1)}>{d}</button>

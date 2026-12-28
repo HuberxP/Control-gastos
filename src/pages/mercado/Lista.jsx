@@ -4,7 +4,7 @@ import { agregarMercado, borrarDeMercado, getDespensa, getMercado, getPrecios, g
 import { useAsync } from '../../lib/useAsync'
 import Cargando from '../../lib/Cargando'
 import Plegable from '../../lib/Plegable'
-import { money, ddmmaaaa } from '../../lib/format'
+import { money, fechaLarga } from '../../lib/format'
 import { DIAS_PRECIO, clave, faltanFavoritas, opciones, totalMercado, ultimasConsultas, verCantidad } from '../../lib/mercado'
 import FormProducto from './FormProducto'
 import { Permiso, usePreferencia } from './permiso'
@@ -61,14 +61,14 @@ export default function Lista() {
     <>
       <div className="fila-entre">
         <p className="tenue">{pendientes.length === 0 ? 'Nada por comprar' : pendientes.length === 1 ? '1 producto por comprar' : `${pendientes.length} productos por comprar`}</p>
-        <button className="btn" onClick={() => setAnadiendo(true)}><Plus size={18} aria-hidden="true" /> Añadir Producto</button>
+        <button className="btn" onClick={() => setAnadiendo(true)}><Plus size={18} aria-hidden="true" /> Añadir producto</button>
       </div>
       {error && <p className="error">{error}</p>}
       {mensaje && <p className="aviso-suave">{mensaje}</p>}
       {lista.length === 0 && <section className="tarjeta vacio"><p>Aquí van los ingredientes que falta comprar para sus comidas. Añádalos uno por uno, desde una receta o desde lo agotado en la despensa.</p></section>}
 
       {favoritas.length > 0 && (
-        <Plegable id="favoritas" titulo="Falta para sus Favoritas" Icono={Star} tono="naranja-tono">
+        <Plegable id="favoritas" titulo="Falta para sus favoritas" Icono={Star} tono="naranja-tono">
           <div className="filas">{favoritas.map(({ receta, faltan }) => (
             <div key={receta.id} className="producto">
               <span className="falta-favorita"><b>{receta.nombre}</b><small className="tenue">{faltan.map((i) => i.nombre + (i.cantidad != null ? ` (${verCantidad(i)})` : '')).join(', ')}</small></span>
@@ -81,25 +81,25 @@ export default function Lista() {
       {pendientes.length > 0 && (
         <section className="tarjeta stack">
           <div className="fila-entre">
-            <h3>Precios en Línea</h3>
+            <h3>Precios en línea</h3>
             {con > 0 && <div className="der"><strong className="total-mercado">{money(total)}</strong><br /><small className="tenue">Aproximado{sin > 0 && ` · ${sin} sin precio`}</small></div>}
           </div>
-          <label>Ciudad (Opcional)<input value={ciudad} maxLength={60} onChange={(e) => setCiudad(e.target.value)} placeholder="Ej.: Medellín" /></label>
+          <label>Ciudad (opcional)<input value={ciudad} maxLength={60} onChange={(e) => setCiudad(e.target.value)} placeholder="Ej.: Medellín" /></label>
           <Permiso acepto={acepto} setAcepto={setAcepto}>Se envían solo los nombres de los productos y la ciudad. DeepSeek los busca en tiendas en línea.</Permiso>
           <div className="fila">
-            <button className="btn" onClick={() => consultar(porConsultar)} disabled={acepto !== 'si' || !!progreso || !porConsultar.length}><Tag size={18} aria-hidden="true" /> {progreso || (porConsultar.length ? `Consultar ${porConsultar.length === 1 ? '1 Producto' : `${porConsultar.length} Productos`}` : 'Precios al Día')}</button>
+            <button className="btn" onClick={() => consultar(porConsultar)} disabled={acepto !== 'si' || !!progreso || !porConsultar.length}><Tag size={18} aria-hidden="true" /> {progreso || (porConsultar.length ? `Consultar ${porConsultar.length === 1 ? '1 producto' : `${porConsultar.length} productos`}` : 'Precios al día')}</button>
           </div>
           <small className="tenue">Los precios se guardan {DIAS_PRECIO} días para no gastar tokens. Pueden ser distintos en su tienda: confirme en el enlace antes de comprar.</small>
         </section>
       )}
 
       {lista.length > 0 && (
-        <Plegable id="compras" titulo="Mi Lista" Icono={ShoppingCart} tono="verde" cuenta={lista.length === 1 ? '1 producto' : `${lista.length} productos`}>
+        <Plegable id="compras" titulo="Mi lista" Icono={ShoppingCart} tono="verde" cuenta={lista.length === 1 ? '1 producto' : `${lista.length} productos`}>
           <div className="filas">{lista.map((i) => <Item key={i.id} i={i} consulta={precios[i.clave]} puede={acepto === 'si' && !progreso} hacer={hacer} onActualizar={() => consultar([i])} />)}</div>
         </Plegable>
       )}
-      {comprados > 0 && <button className="btn" onClick={() => hacer(guardarCompras, 'Lo comprado ya está en la despensa.')}><PackageCheck size={18} aria-hidden="true" /> Pasar {comprados === 1 ? '1 Comprado' : `${comprados} Comprados`} a la Despensa</button>}
-      {anadiendo && <FormProducto titulo="Añadir a la Lista de Compras" productos={despensa} enLista={pendientes} conComida onGuardar={async (p) => { await agregarMercado([p]); datos.reload() }} onClose={() => setAnadiendo(false)} />}
+      {comprados > 0 && <button className="btn" onClick={() => hacer(guardarCompras, 'Lo comprado ya está en la despensa.')}><PackageCheck size={18} aria-hidden="true" /> Pasar {comprados === 1 ? '1 comprado' : `${comprados} comprados`} a la despensa</button>}
+      {anadiendo && <FormProducto titulo="Añadir a la lista de compras" productos={despensa} enLista={pendientes} conComida onGuardar={async (p) => { await agregarMercado([p]); datos.reload() }} onClose={() => setAnadiendo(false)} />}
     </>
   )
 }
@@ -125,7 +125,7 @@ function Item({ i, consulta, puede, hacer, onActualizar }) {
               </span>
             </a>
           ))}
-          <div className="fila-entre"><small className="tenue">{ofertas.length ? 'Consultado' : 'Sin precios en línea. Consultado'} el {ddmmaaaa(new Date(new Date(consulta.consultado) - 5 * 3600e3).toISOString().slice(0, 10))}</small>
+          <div className="fila-entre"><small className="tenue">{ofertas.length ? 'Consultado' : 'Sin precios en línea. Consultado'} el {fechaLarga(new Date(new Date(consulta.consultado) - 5 * 3600e3).toISOString().slice(0, 10))}</small>
             <button className="btn-link icono-texto" disabled={!puede} onClick={onActualizar}><RefreshCw size={14} aria-hidden="true" /> Actualizar</button></div>
         </div>
       )}

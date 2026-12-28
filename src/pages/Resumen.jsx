@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { getPlan, getResumen } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import Cargando from '../lib/Cargando'
 import Cifra from '../lib/Cifra'
-import { colorAvance, colorSerie, tooltip } from '../lib/colores'
+import { colorAvance, NEUTRO } from '../lib/colores'
 import { money, fechaLarga } from '../lib/format'
 import { TIPO_CUENTA } from '../lib/etiquetas'
 import { BancoLogo } from '../lib/bancos'
-import { CifrasPlan } from './planificacion/Plan'
+import { Libre } from './planificacion/Plan'
 import { Plus } from 'lucide-react'
 
 // Panel principal: usa la función SQL resumen() que ya existe en Supabase,
@@ -18,44 +17,35 @@ export default function Resumen() {
   if (loading) return <Cargando cifras={4} />
   if (error) return <p className="error">{error}</p>
 
-  const cats = (r.mes.categorias || []).map((c) => ({ name: c.categoria === 'Sin categoría' ? 'Sin Categoría' : c.categoria, value: Number(c.total) }))
+  const cats = (r.mes.categorias || []).map((c) => ({ name: c.categoria, value: Number(c.total) })).sort((a, b) => b.value - a.value)
   const balance = r.mes.ingresos - r.mes.egresos
 
   return (
     <div className="stack">
       <header className="fila-entre">
-        <h2>Resumen General · {fechaLarga(r.hoy)}</h2>
-        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1"><Plus size={18} aria-hidden="true" /> Nuevo Movimiento</Link>
+        <h2>Resumen general · {fechaLarga(r.hoy)}</h2>
+        <Link className="btn solo-escritorio" to="/movimientos?nuevo=1"><Plus size={18} aria-hidden="true" /> Nuevo movimiento</Link>
       </header>
-
-      <div className="kpis">
-        <Kpi a="/ajustes?seccion=cuentas" ayuda="Ver el saldo de cada cuenta" titulo="Saldo Total" valor={money(r.saldo_total)} nota="Ver detalle por cuenta" />
-        <Kpi a="/planificacion?vista=fijos" ayuda="Ver los pagos fijos" titulo="Disponible Tras Gastos Fijos" valor={money(r.saldo_libre)} nota={`Gastos fijos pendientes: ${money(r.fijos_pendientes)}`} />
-        <Kpi a="/analisis?vista=calendario" ayuda="Ver el calendario de gasto" titulo="Gasto Diario Promedio (30 Días)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Cobertura estimada: ${r.dias_saldo} días` : ''} />
-        <Kpi a="/movimientos" ayuda="Ver los movimientos del mes" titulo="Balance del Mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`+${money(r.mes.ingresos)} / −${money(r.mes.egresos)}`} />
-      </div>
 
       <TarjetaPlan />
 
+      <div className="kpis">
+        <Kpi a="/ajustes?seccion=cuentas" ayuda="Ver el saldo de cada cuenta" titulo="Saldo total" valor={money(r.saldo_total)} nota="Ver detalle por cuenta" />
+        <Kpi a="/planificacion?vista=fijos" ayuda="Ver los pagos fijos" titulo="Disponible tras gastos fijos" valor={money(r.saldo_libre)} nota={`Gastos fijos pendientes: ${money(r.fijos_pendientes)}`} />
+        <Kpi a="/analisis?vista=calendario" ayuda="Ver el calendario de gasto" titulo="Gasto diario promedio (30 días)" valor={money(r.gasto_diario)} nota={r.dias_saldo != null ? `Cobertura estimada: ${r.dias_saldo} días` : ''} />
+        <Kpi a="/movimientos" ayuda="Ver los movimientos del mes" titulo="Balance del mes" valor={money(balance)} clase={balance >= 0 ? 'pos' : 'neg'} nota={`Entró ${money(r.mes.ingresos)}, salió ${money(r.mes.egresos)}`} />
+      </div>
+
       <div className="grid-2">
         <section className="tarjeta">
-          <h3>Gastos del Mes por Categoría</h3>
+          <h3>Gastos del mes por categoría</h3>
           {cats.length === 0 ? <p className="tenue">No hay gastos registrados este mes.</p> : (
-            <div className="pie-wrap">
-              <div className="grafico"><ResponsiveContainer width="99%" height={240}>
-                <PieChart>
-                  <Pie data={cats} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2} stroke="none" animationBegin={0} animationDuration={350}>
-                    {cats.map((_, i) => <Cell key={i} fill={colorSerie(i)} />)}
-                  </Pie>
-                  <Tooltip {...tooltip} formatter={(v) => money(v)} />
-                </PieChart>
-              </ResponsiveContainer></div>
-              <ul className="leyenda">
-                {cats.map((c, i) => (
-                  <li key={c.name}><span className="punto" style={{ background: colorSerie(i) }} />{c.name}<b>{money(c.value)}</b></li>
-                ))}
-              </ul>
-            </div>
+            cats.map((c, i) => (
+              <div key={c.name} className="tope">
+                <div className="fila-entre"><span>{c.name}</span><b>{money(c.value)}</b></div>
+                <div className="barra"><div style={{ width: (c.value / cats[0].value) * 100 + '%', background: i === 0 ? 'var(--acento)' : NEUTRO }} /></div>
+              </div>
+            ))
           )}
         </section>
 
@@ -68,9 +58,9 @@ export default function Resumen() {
           </ul>
           <h3>Deudas</h3>
           <ul className="lista">
-            <li><Link to="/deudas" className="link-fila">Por Pagar (Activas)</Link><b className="neg">{money(r.deudas.debo)}</b></li>
-            <li><Link to="/deudas" className="link-fila">Por Cobrar (Activas)</Link><b className="pos">{money(r.deudas.me_deben)}</b></li>
-            <li>Deudas Pausadas<b>{r.deudas.pausadas}</b></li>
+            <li><Link to="/deudas" className="link-fila">Por pagar (activas)</Link><b className="neg">{money(r.deudas.debo)}</b></li>
+            <li><Link to="/deudas" className="link-fila">Por cobrar (activas)</Link><b className="pos">{money(r.deudas.me_deben)}</b></li>
+            <li>Deudas pausadas<b>{r.deudas.pausadas}</b></li>
             {r.deudas.vencidas > 0 && <li className="neg">Vencidas<b>{r.deudas.vencidas}</b></li>}
           </ul>
         </section>
@@ -78,7 +68,7 @@ export default function Resumen() {
 
       {r.topes.length > 0 && (
         <section className="tarjeta">
-          <div className="fila-entre"><h3>Presupuesto del Mes</h3><Link to="/planificacion?vista=presupuesto" className="btn-link">Ver Todo</Link></div>
+          <div className="fila-entre"><h3>Presupuesto del mes</h3><Link to="/planificacion?vista=presupuesto" className="btn-link">Ver todo</Link></div>
           {r.topes.map((t) => {
             const pct = Math.min(100, (t.gastado / t.tope) * 100)
             return (
@@ -93,7 +83,7 @@ export default function Resumen() {
 
       {r.recurrentes.length > 0 && (
         <section className="tarjeta">
-          <h3>Próximos Gastos Fijos</h3>
+          <h3>Próximos gastos fijos</h3>
           <ul className="lista">
             {r.recurrentes.map((x) => (
               <li key={x.id}>{x.nombre}<span className="tenue"> · {x.dias_faltan <= 0 ? 'Vence hoy o vencido' : `En ${x.dias_faltan} días`}</span><b>{money(x.monto)}</b></li>
@@ -105,14 +95,14 @@ export default function Resumen() {
   )
 }
 
-// Las tres cifras del plan. Si el plan no se puede calcular, el resumen sigue funcionando sin esta tarjeta.
+// La cifra principal de la app. Si el plan no se puede calcular, el resumen sigue funcionando sin esta tarjeta.
 function TarjetaPlan() {
-  const { data: p } = useAsync(getPlan, [], 'plan')
+  const { data: p, loading } = useAsync(getPlan, [], 'plan')
+  if (loading) return <section className="tarjeta"><Cargando filas={2} /></section>
   if (!p) return null
   return (
-    <Link to="/planificacion?vista=plan" className="kpi plan-inicio" aria-label="Ver Mi Plan">
-      <span className="tenue">Mi Plan hasta el {fechaLarga(p.proximo_pago)}</span>
-      <CifrasPlan p={p} />
+    <Link to="/planificacion?vista=plan" className="kpi" title="Ver Mi plan">
+      <Libre p={p} />
       {Number(p.faltante) > 0 && <small className="neg">Le faltan {money(p.faltante)} para cubrir lo planeado.</small>}
       <span className="kpi-ir" aria-hidden="true">›</span>
     </Link>

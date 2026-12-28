@@ -103,9 +103,9 @@ export default function Recetas({ irA }) {
     <>
       {error && <p className="error">{error}</p>}
       {mensaje && <p className="aviso-suave" role="status">{mensaje}</p>}
-      {elegida && <><h3 className="seccion-titulo"><ChefHat size={20} aria-hidden="true" /> Receta Elegida</h3>{tarjeta(elegida)}</>}
+      {elegida && <><h3 className="seccion-titulo"><ChefHat size={20} aria-hidden="true" /> Receta elegida</h3>{tarjeta(elegida)}</>}
       <section className="tarjeta stack">
-        <h3>Pedir Recetas</h3>
+        <h3>Pedir recetas</h3>
         <div className="segmentado azul">
           {Object.entries(MODOS).map(([id, [nombre]]) => <button key={id} className={modo === id ? 'activo' : ''} aria-pressed={modo === id} onClick={() => setModo(id)}>{nombre}</button>)}
         </div>
@@ -114,14 +114,14 @@ export default function Recetas({ irA }) {
           <div className="campo"><span className="campo-titulo">Porciones</span>
             <div className="chips chips-cat">{['1', '2', '3', '4', '6'].map((n) => <button key={n} className={'chip-opcion' + (porciones === n ? ' activo' : '')} aria-pressed={porciones === n} onClick={() => setPorciones(n)}>{n}</button>)}</div>
           </div>
-          <label>¿Qué Quiere Comer? (Opcional)<input value={antojo} maxLength={200} onChange={(e) => setAntojo(e.target.value)} placeholder="Ej.: lasaña, algo rápido, sin carne" /></label>
+          <label>¿Qué quiere comer? (opcional)<input value={antojo} maxLength={200} onChange={(e) => setAntojo(e.target.value)} placeholder="Ej.: lasaña, algo rápido, sin carne" /></label>
         </div>
-        {modo === 'ahorro' && porDia > 0 && <label className="check"><input type="checkbox" checked={conPlan} onChange={(e) => setConPlan(e.target.checked)} /> Tener en cuenta los {money(porDia)} por día para comidas de Mi Plan.</label>}
+        {modo === 'ahorro' && porDia > 0 && <label className="check"><input type="checkbox" checked={conPlan} onChange={(e) => setConPlan(e.target.checked)} /> Tener en cuenta los {money(porDia)} por día para comidas de Mi plan.</label>}
         {turno && <p className="icono-texto sin-margen"><Clock size={17} aria-hidden="true" /> Entra a las {hora12(turno.entrada)}: quedan {duracion(turno.libres)}.</p>}
         {permiso}
         {vigentes.length === 0 && !antojo.trim()
-          ? <div><button className="btn-sec" onClick={() => irA('despensa')}>Agregue Productos a la Despensa</button><small className="tenue"> O escriba arriba qué quiere comer.</small></div>
-          : <div><button className="btn" onClick={pedir} disabled={acepto !== 'si' || ocupado}><ChefHat size={18} aria-hidden="true" /> {ocupado ? 'Pensando Recetas…' : 'Pedir 3 Recetas'}</button></div>}
+          ? <div><button className="btn-sec" onClick={() => irA('despensa')}>Agregue productos a la despensa</button><small className="tenue"> O escriba arriba qué quiere comer.</small></div>
+          : <div><button className="btn" onClick={pedir} disabled={acepto !== 'si' || ocupado}><ChefHat size={18} aria-hidden="true" /> {ocupado ? 'Pensando recetas…' : 'Pedir 3 recetas'}</button></div>}
       </section>
       {recetas.length + nuevas.length > 0 && (
         <div className="segmentado" role="group" aria-label="Recetas guardadas">
@@ -186,8 +186,8 @@ function Receta({ r, despensa, lista, irA, turno, frase, hace, charla, onAgregar
             })}
           </ul>
           {faltan.length > 0 && (sinPedir.length === 0
-            ? <div><button className="btn-sec" onClick={() => irA('lista')}><Check size={18} aria-hidden="true" /> Ya Está en la Lista: Ver</button></div>
-            : <div><button className="btn-sec" onClick={hacer(onAgregar)} disabled={ocupada}><Plus size={18} aria-hidden="true" /> Agregar Faltantes a la Lista</button></div>)}
+            ? <div><button className="btn-sec" onClick={() => irA('lista')}><Check size={18} aria-hidden="true" /> Ya está en la lista: ver</button></div>
+            : <div><button className="btn-sec" onClick={hacer(onAgregar)} disabled={ocupada}><Plus size={18} aria-hidden="true" /> Agregar faltantes a la lista</button></div>)}
           <h4>Preparación{r.elegida && ` · ${hechos.length} de ${pasos.length}`}</h4>
           {r.elegida
             ? <ol className="pasos-marcar">{pasos.map((p, n) => (
@@ -200,12 +200,12 @@ function Receta({ r, despensa, lista, irA, turno, frase, hace, charla, onAgregar
           {error && <p className="error">{error}</p>}
           {guardada && (
             <div className="fila fila-pareja">
-              <button className="btn" onClick={hacer(r.elegida ? onPreparada : onElegir)} disabled={ocupada}>{r.elegida ? <Check size={18} aria-hidden="true" /> : <ChefHat size={18} aria-hidden="true" />} {r.elegida ? 'Ya la Preparé' : 'Preparar Esta'}</button>
-              <button className="btn-sec" onClick={onFavorita} aria-pressed={r.favorita}><Star size={18} fill={r.favorita ? 'currentColor' : 'none'} aria-hidden="true" /> {r.favorita ? 'Quitar Favorita' : 'Favorita'}</button>
+              <button className="btn" onClick={hacer(r.elegida ? onPreparada : onElegir)} disabled={ocupada}>{r.elegida ? <Check size={18} aria-hidden="true" /> : <ChefHat size={18} aria-hidden="true" />} {r.elegida ? 'Ya la preparé' : 'Preparar esta'}</button>
+              <button className="btn-sec" onClick={onFavorita} aria-pressed={r.favorita}><Star size={18} fill={r.favorita ? 'currentColor' : 'none'} aria-hidden="true" /> {r.favorita ? 'Quitar favorita' : 'Favorita'}</button>
             </div>
           )}
-          {r.elegida && <button className="btn-link" onClick={hacer(onQuitar)} disabled={ocupada}>No la Voy a Preparar</button>}
-          {guardada && !r.favorita && !r.elegida && <button className="btn-link neg icono-texto" onClick={onBorrar}><Trash2 size={16} aria-hidden="true" /> Eliminar Receta</button>}
+          {r.elegida && <button className="btn-link" onClick={hacer(onQuitar)} disabled={ocupada}>No la voy a preparar</button>}
+          {guardada && !r.favorita && !r.elegida && <button className="btn-link neg icono-texto" onClick={onBorrar}><Trash2 size={16} aria-hidden="true" /> Eliminar receta</button>}
         </div>
       )}
     </section>

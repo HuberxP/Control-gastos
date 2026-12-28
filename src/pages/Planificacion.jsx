@@ -12,10 +12,10 @@ import Plan from './planificacion/Plan'
 import Presupuesto from './planificacion/Presupuesto'
 
 const PESTANAS = [
-  ['plan', PiggyBank, 'Mi Plan'],
+  ['plan', PiggyBank, 'Mi plan'],
   ['presupuesto', Wallet, 'Presupuesto'],
   ['metas', Target, 'Metas'],
-  ['fijos', CalendarCheck, 'Pagos Fijos'],
+  ['fijos', CalendarCheck, 'Pagos fijos'],
 ]
 
 // Planificación: qué hacer con el dinero hasta el próximo pago, presupuesto por categoría, metas y pagos fijos.
@@ -53,11 +53,11 @@ function Metas() {
     <>
       <div className="fila-entre">
         <p className="tenue">Ahorrado en metas activas: <b className="txt">{money(totalAhorrado)}</b> de {money(totalObjetivo)}</p>
-        <button className="btn" onClick={() => setForm({ nombre: '', objetivo: '', ahorrado: 0, fecha_limite: '', icono: '🎯', color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva Meta</button>
+        <button className="btn" onClick={() => setForm({ nombre: '', objetivo: '', ahorrado: 0, fecha_limite: '', icono: '🎯', color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva meta</button>
       </div>
       {metas.data.length === 0 && (
         <section className="tarjeta vacio">
-          <span style={{ fontSize: '2.5rem' }}>🎯</span>
+          <Target size={32} className="tenue" aria-hidden="true" />
           <p>Aún no tiene metas. Cree una para ahorrar con un objetivo claro: un viaje, un fondo de emergencia o un computador.</p>
         </section>
       )}
@@ -78,7 +78,7 @@ function Metas() {
               </div>
               <div className="fila-entre"><strong>{money(m.ahorrado)}</strong><span className="tenue">de {money(m.objetivo)}</span></div>
               <div className="barra grande"><div style={{ width: pct + '%', background: m.color }} /></div>
-              <small className="tenue">{pct >= 100 ? '🎉 ¡Meta cumplida!' : `${Math.round(pct)}% · Faltan ${money(falta)}`}</small>
+              <small className="tenue">{pct >= 100 ? 'Meta cumplida' : `${Math.round(pct)} % · Faltan ${money(falta)}`}</small>
               {sugerencia && <small className="aviso-suave">{sugerencia}</small>}
               {m.activa && pct < 100 && <div className="fila fila-pareja"><button className="btn-sec" onClick={() => setAporte({ meta: m, signo: 1 })}><Plus size={16} aria-hidden="true" /> Aportar</button><button className="btn-sec" onClick={() => setAporte({ meta: m, signo: -1 })}><Minus size={16} aria-hidden="true" /> Retirar</button></div>}
             </div>
@@ -100,19 +100,19 @@ function FormMeta({ inicial, onClose, onSaved }) {
   const set = (k) => (e) => setM({ ...m, [k]: e.target.value })
   const guardar = (e) => {
     e.preventDefault()
-    enviar(async () => { await guardarMeta({ ...m, objetivo: Number(m.objetivo), ahorrado: Number(m.ahorrado || 0) }); onSaved() }, 'Meta Guardada')
+    enviar(async () => { await guardarMeta({ ...m, objetivo: Number(m.objetivo), ahorrado: Number(m.ahorrado || 0) }); onSaved() }, 'Meta guardada')
   }
-  const borrar = () => { if (confirm('¿Desea eliminar esta meta?')) enviar(async () => { await borrarMeta(m.id); onSaved() }, 'Meta Eliminada') }
+  const borrar = () => { if (confirm('¿Desea eliminar esta meta?')) enviar(async () => { await borrarMeta(m.id); onSaved() }, 'Meta eliminada') }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{m.id ? 'Editar Meta' : 'Nueva Meta de Ahorro'}</h3>
-        <label>Nombre<input value={m.nombre} onChange={set('nombre')} required placeholder="Ej.: Fondo de Emergencia" /></label>
+        <h3>{m.id ? 'Editar meta' : 'Nueva meta de ahorro'}</h3>
+        <label>Nombre<input value={m.nombre} onChange={set('nombre')} required placeholder="Ej.: Fondo de emergencia" /></label>
         <div className="grid-2">
-          <label>Monto Objetivo (COP)<InputMonto min={1} value={m.objetivo} onChange={set('objetivo')} required /></label>
-          <label>Ya Ahorrado (COP)<InputMonto min={0} value={m.ahorrado} onChange={set('ahorrado')} /></label>
-          <label>Fecha Límite (Opcional)<input type="date" value={m.fecha_limite} onChange={set('fecha_limite')} /></label>
-          <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={m.activa} onChange={(e) => setM({ ...m, activa: e.target.checked })} /> Meta Activa</label>
+          <label>Monto objetivo (COP)<InputMonto min={1} value={m.objetivo} onChange={set('objetivo')} required /></label>
+          <label>Ya ahorrado (COP)<InputMonto min={0} value={m.ahorrado} onChange={set('ahorrado')} /></label>
+          <label>Fecha límite (opcional)<input type="date" value={m.fecha_limite} onChange={set('fecha_limite')} /></label>
+          <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={m.activa} onChange={(e) => setM({ ...m, activa: e.target.checked })} /> Meta activa</label>
         </div>
         <div className="campo"><span className="campo-titulo">Ícono</span>
           <div className="iconos-grid">{ICONOS_META.map((i) => <button type="button" key={i} className={m.icono === i ? 'activo' : ''} onClick={() => setM({ ...m, icono: i })}>{i}</button>)}</div>
@@ -138,7 +138,7 @@ function FormAporte({ meta, signo, onClose, onSaved }) {
     enviar(async () => {
       await guardarMeta({ id: meta.id, ahorrado: Math.max(0, Number(meta.ahorrado) + signo * Number(monto)) })
       onSaved()
-    }, `${signo > 0 ? 'Aporte' : 'Retiro'} de ${money(monto)} Guardado`)
+    }, `${signo > 0 ? 'Aporte' : 'Retiro'} de ${money(monto)} guardado`)
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
@@ -177,13 +177,13 @@ function Fijos() {
   return (
     <>
       <div className="kpis kpis-3">
-        <div className="tarjeta kpi"><span className="tenue">Gastos Fijos / Mes</span><strong className="neg">{money(totalEg)}</strong></div>
-        <div className="tarjeta kpi"><span className="tenue">Ingresos Fijos / Mes</span><strong className="pos">{money(totalIn)}</strong></div>
-        <div className="tarjeta kpi"><span className="tenue">Margen Fijo</span><strong>{money(totalIn - totalEg)}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Gastos fijos / mes</span><strong className="neg">{money(totalEg)}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Ingresos fijos / mes</span><strong className="pos">{money(totalIn)}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">Margen fijo</span><strong>{money(totalIn - totalEg)}</strong></div>
       </div>
       <div className="fila-entre">
         <p className="tenue">Arriendo, internet, suscripciones, nómina… Regístrelos una vez y márquelos como pagados cada mes.</p>
-        <button className="btn" onClick={() => setForm({ nombre: '', tipo: 'egreso', monto: '', dia_mes: 1, cuenta_id: cat.data.cuentas.find((c) => c.activa)?.id, categoria_id: '', modo: 'recordar', activo: true })}><Plus size={18} aria-hidden="true" /> Nuevo Pago Fijo</button>
+        <button className="btn" onClick={() => setForm({ nombre: '', tipo: 'egreso', monto: '', dia_mes: 1, cuenta_id: cat.data.cuentas.find((c) => c.activa)?.id, categoria_id: '', modo: 'recordar', activo: true })}><Plus size={18} aria-hidden="true" /> Nuevo pago fijo</button>
       </div>
       {registro.error && <p className="error">{registro.error}</p>}
       <ul className="tarjeta lista-movs">
@@ -192,10 +192,11 @@ function Fijos() {
           const p = pendientes[r.id]
           return (
             <li key={r.id}>
-              <span className="mov-icono">{categoria(r.categoria_id)?.icono || (r.tipo === 'ingreso' ? '💰' : '📅')}</span>
+              <span className="mov-icono">{categoria(r.categoria_id)?.icono || <CalendarCheck size={18} aria-hidden="true" />}</span>
               <div className="mov-info" onClick={() => setForm(r)}>
                 <b>{r.nombre}</b>
-                <small className="tenue">Día {r.dia_mes} de cada mes · {cuenta(r.cuenta_id)?.nombre}{p ? (p.dias_faltan < 0 ? ` · Vencido hace ${-p.dias_faltan} días` : p.dias_faltan === 0 ? ' · Vence hoy' : ` · En ${p.dias_faltan} días`) : ' · Pagado este mes ✓'}</small>
+                <small className="tenue">Día {r.dia_mes} de cada mes · {cuenta(r.cuenta_id)?.nombre}</small>
+                <small className={p?.dias_faltan < 0 ? 'neg' : p ? 'tenue' : 'pos'}>{p ? (p.dias_faltan < 0 ? `Vencido hace ${-p.dias_faltan} ${p.dias_faltan === -1 ? 'día' : 'días'}` : p.dias_faltan === 0 ? 'Vence hoy' : p.dias_faltan === 1 ? 'Vence mañana' : `Vence en ${p.dias_faltan} días`) : 'Pagado este mes'}</small>
               </div>
               <div className="col-der">
                 <span className={'mov-monto ' + (r.tipo === 'ingreso' ? 'pos' : 'neg')}>{money(r.monto)}</span>
@@ -216,24 +217,24 @@ function FormFijo({ inicial, cat, onClose, onSaved }) {
   const set = (k) => (e) => setR({ ...r, [k]: e.target.value })
   const guardar = (e) => {
     e.preventDefault()
-    enviar(async () => { await guardarRecurrente({ ...r, monto: Number(r.monto), dia_mes: Number(r.dia_mes) }); onSaved() }, 'Pago Fijo Guardado')
+    enviar(async () => { await guardarRecurrente({ ...r, monto: Number(r.monto), dia_mes: Number(r.dia_mes) }); onSaved() }, 'Pago fijo guardado')
   }
-  const borrar = () => { if (confirm('¿Desea dejar de seguir este pago fijo?')) enviar(async () => { await borrarRecurrente(r.id); onSaved() }, 'Pago Fijo Eliminado') }
+  const borrar = () => { if (confirm('¿Desea dejar de seguir este pago fijo?')) enviar(async () => { await borrarRecurrente(r.id); onSaved() }, 'Pago fijo eliminado') }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{r.id ? 'Editar Pago Fijo' : 'Nuevo Pago Fijo'}</h3>
+        <h3>{r.id ? 'Editar pago fijo' : 'Nuevo pago fijo'}</h3>
         <div className="segmentado">
-          <button type="button" className={r.tipo === 'egreso' ? 'activo' : ''} onClick={() => setR({ ...r, tipo: 'egreso', categoria_id: '' })}>Gasto Fijo</button>
-          <button type="button" className={r.tipo === 'ingreso' ? 'activo' : ''} onClick={() => setR({ ...r, tipo: 'ingreso', categoria_id: '' })}>Ingreso Fijo</button>
+          <button type="button" className={r.tipo === 'egreso' ? 'activo' : ''} onClick={() => setR({ ...r, tipo: 'egreso', categoria_id: '' })}>Gasto fijo</button>
+          <button type="button" className={r.tipo === 'ingreso' ? 'activo' : ''} onClick={() => setR({ ...r, tipo: 'ingreso', categoria_id: '' })}>Ingreso fijo</button>
         </div>
-        <label>Nombre<input value={r.nombre} onChange={set('nombre')} required placeholder="Ej.: Arriendo, Netflix, Nómina" /></label>
+        <label>Nombre<input value={r.nombre} onChange={set('nombre')} required placeholder="Ej.: Arriendo, Netflix, nómina" /></label>
         <div className="grid-2">
           <label>Monto (COP)<InputMonto min={1} value={r.monto} onChange={set('monto')} required /></label>
-          <label>Día del Mes<input type="number" min="1" max="31" value={r.dia_mes} onChange={set('dia_mes')} required /></label>
+          <label>Día del mes<input type="number" min="1" max="31" value={r.dia_mes} onChange={set('dia_mes')} required /></label>
           <label>Categoría
             <select value={r.categoria_id || ''} onChange={set('categoria_id')}>
-              <option value="">Sin Categoría</option>
+              <option value="">Sin categoría</option>
               {cat.categorias.filter((c) => c.tipo === r.tipo && c.activa).map((c) => <option key={c.id} value={c.id}>{c.icono} {c.nombre}</option>)}
             </select>
           </label>

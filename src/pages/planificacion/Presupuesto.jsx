@@ -34,7 +34,7 @@ export default function Presupuesto() {
       <div className="kpis kpis-3">
         <div className="tarjeta kpi"><span className="tenue">Presupuesto</span><strong>{money(tope)}</strong></div>
         <div className="tarjeta kpi"><span className="tenue">Gastado</span><strong>{money(gastado)}</strong></div>
-        <div className="tarjeta kpi"><span className="tenue">{tope >= gastado ? 'Queda' : 'Se Pasó por'}</span><strong className={tope >= gastado ? 'pos' : 'neg'}>{money(Math.abs(tope - gastado))}</strong></div>
+        <div className="tarjeta kpi"><span className="tenue">{tope >= gastado ? 'Queda' : 'Se pasó por'}</span><strong className={tope >= gastado ? 'pos' : 'neg'}>{money(Math.abs(tope - gastado))}</strong></div>
       </div>
 
       <section className="tarjeta">
@@ -56,7 +56,7 @@ export default function Presupuesto() {
 
       {sin.length > 0 && (
         <section className="tarjeta">
-          <h3>Categorías sin Presupuesto</h3>
+          <h3>Categorías sin presupuesto</h3>
           <ul className="lista">
             {sin.map((c) => (
               <li key={c.id}><span>{c.icono} {c.nombre}{c.gastado > 0 && <><br /><small className="tenue">Este mes: {money(c.gastado)}</small></>}</span>
@@ -73,12 +73,12 @@ export default function Presupuesto() {
 function FormTope({ categoria: c, onClose, onSaved }) {
   const [tope, setTope] = useState(c.tope ?? '')
   const { ocupado, error, guardar: enviar } = useGuardar()
-  const guardar = (valor) => enviar(async () => { await guardarCategoria({ id: c.id, tope_mensual: valor }); onSaved() }, valor == null ? 'Presupuesto Quitado' : 'Presupuesto Guardado')
+  const guardar = (valor) => enviar(async () => { await guardarCategoria({ id: c.id, tope_mensual: valor }); onSaved() }, valor == null ? 'Presupuesto quitado' : 'Presupuesto guardado')
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); guardar(Number(tope)) }}>
         <h3>{c.icono} Presupuesto de {c.nombre}</h3>
-        <label>Máximo al Mes (COP)<InputMonto className="input-monto" min={1} value={tope} onChange={(e) => setTope(e.target.value)} required autoFocus /></label>
+        <label>Máximo al mes (COP)<InputMonto className="input-monto" min={1} value={tope} onChange={(e) => setTope(e.target.value)} required autoFocus /></label>
         <small className="tenue">Este mes lleva {money(c.gastado)}.{c.anterior > 0 && ` El mes pasado gastó ${money(c.anterior)}.`} Recibirá un aviso al registrar un gasto que lo supere.</small>
         {error && <p className="error">{error}</p>}
         <div className="fila-entre">

@@ -10,7 +10,7 @@ import { useInstalar } from '../lib/instalar'
 import { supabase } from '../lib/supabase'
 import { BANCOS, BancoLogo, bancoPorId } from '../lib/bancos'
 import InputMonto from '../lib/InputMonto'
-import { KeyRound, Landmark, Mic, Plus, Settings, Smartphone, Sparkles, Tags } from 'lucide-react'
+import { KeyRound, Landmark, Mic, Plus, Settings, Smartphone, Sparkles, Tag, Tags } from 'lucide-react'
 
 const SECCIONES = [
   ['cuentas', Landmark, 'Cuentas'],
@@ -51,7 +51,7 @@ function Cuentas({ cuentas, recargar }) {
     <>
       <div className="fila-entre">
         <p className="tenue">Saldo total en cuentas activas: <b className="txt">{money(total)}</b></p>
-        <button className="btn" onClick={() => setEditando({ nombre: '', banco: '', tipo: 'banco', saldo_inicial: 0, color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva Cuenta</button>
+        <button className="btn" onClick={() => setEditando({ nombre: '', banco: '', tipo: 'banco', saldo_inicial: 0, color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva cuenta</button>
       </div>
       <div className="grid-tarjetas">
         {cuentas.map((c) => (
@@ -76,14 +76,14 @@ function FormCuenta({ inicial, onClose, onSaved }) {
   const elegirBanco = (b) => setC({ ...c, banco: b.id, tipo: b.tipo, color: b.fondo, nombre: c.nombre && c.nombre !== bancoPorId(c.banco)?.nombre ? c.nombre : b.nombre })
   const guardar = (e) => {
     e.preventDefault()
-    enviar(async () => { await guardarCuenta({ ...c, saldo_inicial: Number(c.saldo_inicial || 0), banco: c.banco || null }); onSaved() }, 'Cuenta Guardada')
+    enviar(async () => { await guardarCuenta({ ...c, saldo_inicial: Number(c.saldo_inicial || 0), banco: c.banco || null }); onSaved() }, 'Cuenta guardada')
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{c.id ? 'Editar Cuenta' : 'Nueva Cuenta'}</h3>
+        <h3>{c.id ? 'Editar cuenta' : 'Nueva cuenta'}</h3>
         <div className="campo">
-          <span className="campo-titulo">Banco o Billetera</span>
+          <span className="campo-titulo">Banco o billetera</span>
           <div className="bancos-grid">
             {BANCOS.map((b) => (
               <button type="button" key={b.id} className={'banco-opcion' + (c.banco === b.id ? ' activo' : '')} onClick={() => elegirBanco(b)}>
@@ -93,14 +93,14 @@ function FormCuenta({ inicial, onClose, onSaved }) {
           </div>
         </div>
         <div className="grid-2">
-          <label>Nombre de la Cuenta<input value={c.nombre} onChange={(e) => setC({ ...c, nombre: e.target.value })} required placeholder="Ej.: Nu Ahorros" /></label>
+          <label>Nombre de la cuenta<input value={c.nombre} onChange={(e) => setC({ ...c, nombre: e.target.value })} required placeholder="Ej.: Nu Ahorros" /></label>
           <label>Tipo
             <select value={c.tipo} onChange={(e) => setC({ ...c, tipo: e.target.value })}>
               {Object.entries(TIPO_CUENTA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
-          <label>Saldo Inicial (COP)<InputMonto permitirNegativo value={c.saldo_inicial} onChange={(e) => setC({ ...c, saldo_inicial: e.target.value })} /></label>
-          <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Cuenta Activa</label>
+          <label>Saldo inicial (COP)<InputMonto permitirNegativo value={c.saldo_inicial} onChange={(e) => setC({ ...c, saldo_inicial: e.target.value })} /></label>
+          <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Cuenta activa</label>
         </div>
         <small className="tenue">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos.</small>
         {error && <p className="error">{error}</p>}
@@ -117,13 +117,13 @@ function Categorias({ categorias, recargar }) {
   const lista = (tipo, titulo) => (
     <section className="tarjeta">
       <div className="fila-entre">
-        <h3>{titulo} <span className={'etiqueta-tipo ' + tipo}>{tipo === 'egreso' ? 'Egreso' : 'Ingreso'}</span></h3>
+        <h3>{titulo}</h3>
         <button className="btn-sec" onClick={() => setEditando({ nombre: '', tipo, tope_mensual: '', icono: tipo === 'egreso' ? '🏷️' : '💰', activa: true })}><Plus size={16} aria-hidden="true" /> Agregar</button>
       </div>
       <div className="grid-cat">
         {grupo(tipo).map((c) => (
           <button key={c.id} className={'cat-card ' + tipo} onClick={() => setEditando({ ...c, tope_mensual: c.tope_mensual ?? '' })}>
-            <span className="cat-icono">{c.icono || '🏷️'}</span>
+            <span className="cat-icono">{c.icono || <Tag size={22} aria-hidden="true" />}</span>
             <span className="cat-nombre">{c.nombre}</span>
             {c.tope_mensual && <small className="tenue">Tope: {money(c.tope_mensual)}</small>}
           </button>
@@ -133,8 +133,8 @@ function Categorias({ categorias, recargar }) {
   )
   return (
     <>
-      {lista('egreso', 'Categorías de Gastos')}
-      {lista('ingreso', 'Categorías de Ingresos')}
+      {lista('egreso', 'Categorías de gastos')}
+      {lista('ingreso', 'Categorías de ingresos')}
       {editando && <FormCategoria inicial={editando} onClose={() => setEditando(null)} onSaved={() => { setEditando(null); recargar() }} />}
     </>
   )
@@ -145,12 +145,12 @@ function FormCategoria({ inicial, onClose, onSaved }) {
   const { ocupado, error, guardar: enviar } = useGuardar()
   const guardar = (e) => {
     e.preventDefault()
-    enviar(async () => { await guardarCategoria({ ...c, tope_mensual: c.tope_mensual ? Number(c.tope_mensual) : null }); onSaved() }, 'Categoría Guardada')
+    enviar(async () => { await guardarCategoria({ ...c, tope_mensual: c.tope_mensual ? Number(c.tope_mensual) : null }); onSaved() }, 'Categoría guardada')
   }
   return (
     <div className="modal-fondo" onClick={onClose}>
       <form className="tarjeta modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h3>{c.id ? 'Editar Categoría' : 'Nueva Categoría'}</h3>
+        <h3>{c.id ? 'Editar categoría' : 'Nueva categoría'}</h3>
         <div className="segmentado">
           <button type="button" className={c.tipo === 'egreso' ? 'activo txt-egreso' : ''} onClick={() => setC({ ...c, tipo: 'egreso' })}>Egreso</button>
           <button type="button" className={c.tipo === 'ingreso' ? 'activo txt-ingreso' : ''} onClick={() => setC({ ...c, tipo: 'ingreso' })}>Ingreso</button>
@@ -163,10 +163,10 @@ function FormCategoria({ inicial, onClose, onSaved }) {
           </div>
         </div>
         {c.tipo === 'egreso' && (
-          <label>Tope Mensual (Opcional)<InputMonto min={1} value={c.tope_mensual} onChange={(e) => setC({ ...c, tope_mensual: e.target.value })} placeholder="Ej.: 300.000" />
+          <label>Tope mensual (opcional)<InputMonto min={1} value={c.tope_mensual} onChange={(e) => setC({ ...c, tope_mensual: e.target.value })} placeholder="Ej.: 300.000" />
             <small className="tenue">Recibirá un aviso cuando un gasto haga superar este límite en el mes.</small></label>
         )}
-        <label className="check"><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Categoría Activa</label>
+        <label className="check"><input type="checkbox" checked={c.activa} onChange={(e) => setC({ ...c, activa: e.target.checked })} /> Categoría activa</label>
         {error && <p className="error">{error}</p>}
         <div className="fila-fin"><button type="button" className="btn-sec" onClick={onClose}>Cancelar</button><BotonGuardar ocupado={ocupado}>Guardar</BotonGuardar></div>
       </form>
@@ -220,9 +220,9 @@ function Perfil() {
         <h3>Perfil para el Asesor IA</h3>
         <p className="tenue">Esta información solo se envía a DeepSeek cuando solicita un análisis y lo autoriza. Se almacena únicamente en este navegador.</p>
       </div>
-      <label>Sobre Mí<textarea rows={3} value={perfil.sobre_mi} onChange={(e) => setPerfil({ ...perfil, sobre_mi: e.target.value })} placeholder="Ej.: Estudiante universitario en Colombia, ingreso por nómina…" /></label>
-      <label>Metas Financieras<textarea rows={3} value={perfil.metas} onChange={(e) => setPerfil({ ...perfil, metas: e.target.value })} placeholder="Ej.: Ahorrar $2.000.000 para marzo, reducir el gasto hormiga…" /></label>
-      <div className="fila"><button className="btn" onClick={() => { guardarPerfil(perfil); setGuardado(true); setTimeout(() => setGuardado(false), 2000) }}>Guardar Perfil</button>{guardado && <span className="pos">Guardado ✓</span>}</div>
+      <label>Sobre mí<textarea rows={3} value={perfil.sobre_mi} onChange={(e) => setPerfil({ ...perfil, sobre_mi: e.target.value })} placeholder="Ej.: Estudiante universitario en Colombia, ingreso por nómina…" /></label>
+      <label>Metas financieras<textarea rows={3} value={perfil.metas} onChange={(e) => setPerfil({ ...perfil, metas: e.target.value })} placeholder="Ej.: Ahorrar $2.000.000 para marzo, reducir el gasto hormiga…" /></label>
+      <div className="fila"><button className="btn" onClick={() => { guardarPerfil(perfil); setGuardado(true); setTimeout(() => setGuardado(false), 2000) }}>Guardar perfil</button>{guardado && <span className="pos">Guardado ✓</span>}</div>
     </section>
   )
 }
@@ -232,11 +232,11 @@ function Instalar() {
   const app = useInstalar()
   return (
     <section className="tarjeta">
-      <h3 className="icono-texto"><Smartphone size={18} aria-hidden="true" /> Instalar en el Celular</h3>
+      <h3 className="icono-texto"><Smartphone size={18} aria-hidden="true" /> Instalar en el celular</h3>
       {app.instalada ? <p className="pos">La aplicación ya está instalada en este dispositivo ✓</p>
-        : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar Aplicación</button>
-        : app.ios ? <p className="tenue">En iPhone: abra esta página en Safari, toque Compartir ⬆️ y luego "Agregar a Inicio".</p>
-        : <p className="tenue">En Android: abra el menú ⋮ de Chrome y toque "Instalar Aplicación" o "Agregar a Pantalla Principal".</p>}
+        : app.disponible ? <button className="btn" onClick={app.instalar}>Instalar aplicación</button>
+        : app.ios ? <p className="tenue">En iPhone: abra esta página en Safari, toque Compartir y luego "Agregar a Inicio".</p>
+        : <p className="tenue">En Android: abra el menú ⋮ de Chrome y toque "Instalar aplicación" o "Agregar a pantalla principal".</p>}
     </section>
   )
 }
@@ -291,7 +291,7 @@ function CambiarClave() {
   }
   return (
     <section className="tarjeta">
-      <h3 className="icono-texto"><KeyRound size={18} aria-hidden="true" /> Cambiar Contraseña</h3>
+      <h3 className="icono-texto"><KeyRound size={18} aria-hidden="true" /> Cambiar contraseña</h3>
       <form className="sub-form" onSubmit={guardar} style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}>
         <input type="password" placeholder="Nueva contraseña (mínimo 8 caracteres)" minLength={8} value={clave} onChange={(e) => setClave(e.target.value)} required autoComplete="new-password" />
         <input type="password" placeholder="Confirmar contraseña" minLength={8} value={clave2} onChange={(e) => setClave2(e.target.value)} required autoComplete="new-password" />

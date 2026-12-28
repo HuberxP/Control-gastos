@@ -3,13 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { getConfigLaboral, getMarcaciones, getTonoIA } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
-import { money, hoyCO, ddmmaaaa } from '../lib/format'
+import { money, hoyCO, ddmmaaaa, fechaLarga } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
 import Markdown from '../lib/Markdown'
 import { cap } from '../lib/etiquetas'
 import { configPorDefecto, jornadaSemanal, rangoPeriodo, resumenPeriodo, quincenaPagada, moverQuincena, nombreQuincena } from '../lib/laboral'
 import { extraerTextoPDF, parsearColilla, clasificar, compararColilla, datosParaIA, TIPOS_CONCEPTO, ES_HORAS, nombreTipo } from '../lib/colilla'
-import { ArrowLeft, FileText, PenLine, Plus, X } from 'lucide-react'
+import { ArrowLeft, CircleCheck, FileText, PenLine, Plus, TriangleAlert, X } from 'lucide-react'
 
 // Comparar colilla de pago:
 // 1) se lee el PDF en el dispositivo (no se sube ni se guarda),
@@ -52,13 +52,13 @@ export default function Colilla() {
     const archivo = e.target.files?.[0]
     e.target.value = ''
     if (!archivo) return
-    if (archivo.type !== 'application/pdf') return setError('Por ahora solo se pueden leer colillas en PDF. Para una foto, use "Ingresar a Mano".')
+    if (archivo.type !== 'application/pdf') return setError('Por ahora solo se pueden leer colillas en PDF. Para una foto, use "Ingresar a mano".')
     if (archivo.size > 5e6) return setError('El archivo es muy grande (máximo 5 MB).')
     setError(''); setLeyendo(true)
     try {
       const lineas = await extraerTextoPDF(archivo)
       const p = parsearColilla(lineas)
-      if (!p.conceptos.length) throw new Error('No se encontraron conceptos en el PDF. Puede ser un PDF escaneado (imagen). Use "Ingresar a Mano".')
+      if (!p.conceptos.length) throw new Error('No se encontraron conceptos en el PDF. Puede ser un PDF escaneado (imagen). Use "Ingresar a mano".')
       const f = p.fecha || hoyCO()
       setFechaTxt(ddmmaaaa(f))
       setQElegida(null)
@@ -115,7 +115,7 @@ export default function Colilla() {
   return (
     <div className="pagina jornada colilla">
       <div className="titulo-fila">
-        <h2>Comparar Colilla de Pago</h2>
+        <h2>Comparar colilla de pago</h2>
         <Link className="btn-sec" to="/jornada"><ArrowLeft size={18} aria-hidden="true" /> Jornada</Link>
       </div>
 
@@ -134,7 +134,7 @@ export default function Colilla() {
             <b>{leyendo ? 'Leyendo colilla…' : 'Seleccionar PDF'}</b>
             <small className="tenue">Colilla o desprendible de nómina (máx. 5 MB)</small>
           </label>
-          <button className="btn-sec" onClick={aMano}><PenLine size={18} aria-hidden="true" /> Ingresar a Mano</button>
+          <button className="btn-sec" onClick={aMano}><PenLine size={18} aria-hidden="true" /> Ingresar a mano</button>
           <small className="tenue">¿Tiene una foto? Por ahora ingrese los valores a mano. La comparación usa su salario y las reglas vigentes en Colombia.</small>
         </section>
       )}
@@ -142,10 +142,10 @@ export default function Colilla() {
       {paso === 'revisar' && (
         <>
           <section className="tarjeta">
-            <h3>1. Revise los Datos Leídos</h3>
+            <h3>1. Revise los datos leídos</h3>
             <p className="tenue">Corrija cualquier valor o el tipo de concepto si no coincide con su colilla.</p>
             <div className="grid-config">
-              <label>Fecha de la Nómina<input inputMode="numeric" placeholder="dd/mm/aaaa" value={fechaTxt} maxLength={10} onChange={(e) => {
+              <label>Fecha de la nómina<input inputMode="numeric" placeholder="dd/mm/aaaa" value={fechaTxt} maxLength={10} onChange={(e) => {
                 const d = e.target.value.replace(/\D/g, '').slice(0, 8)
                 setFechaTxt(d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d)
               }} /></label>
@@ -154,10 +154,10 @@ export default function Colilla() {
                   {opcionesQ.map((q) => { const r = rangoPeriodo(q.ym, q.tipo); return <option key={claveQ(q)} value={claveQ(q)}>{cap(nombreQuincena(q))} ({ddmmaaaa(r.desde).slice(0, 5)} al {ddmmaaaa(r.hasta).slice(0, 5)})</option> })}
                 </select>
               </label>
-              <label>Salario Mensual<InputMonto className="input-monto" value={salario} onChange={(e) => setSalario(e.target.value)} /></label>
-              <label>Neto Pagado (según colilla)<InputMonto className="input-monto" value={neto} onChange={(e) => setNeto(e.target.value)} /></label>
+              <label>Salario mensual<InputMonto className="input-monto" value={salario} onChange={(e) => setSalario(e.target.value)} /></label>
+              <label>Neto pagado (según colilla)<InputMonto className="input-monto" value={neto} onChange={(e) => setNeto(e.target.value)} /></label>
             </div>
-            {qHoras && <p className="aviso-suave">📅 La colilla del <b>{fechaTxt}</b> paga las horas extra y recargos de la <b>{nombreQuincena(qHoras)}</b> ({ddmmaaaa(rangoHoras.desde)} al {ddmmaaaa(rangoHoras.hasta)}). Con esas marcaciones se comparan las horas.</p>}
+            {qHoras && <p className="aviso-suave">La colilla del <b>{fechaLarga(fecha)}</b> paga las horas extra y recargos de la <b>{nombreQuincena(qHoras)}</b> ({fechaLarga(rangoHoras.desde)} al {fechaLarga(rangoHoras.hasta)}). Con esas marcaciones se comparan las horas.</p>}
             {avisoSalario && <p className="aviso">{avisoSalario}</p>}
             {vh > 0 && <small className="tenue">Valor hora ordinaria: {money(Math.round(vh))} (salario ÷ {jornadaSemanal(config, fecha) * 5} h).</small>}
           </section>
@@ -179,12 +179,12 @@ export default function Colilla() {
                 </li>
               ))}
             </ul>
-            <button className="btn-sec" onClick={agregar}><Plus size={18} aria-hidden="true" /> Agregar Concepto</button>
+            <button className="btn-sec" onClick={agregar}><Plus size={18} aria-hidden="true" /> Agregar concepto</button>
           </section>
           {error && <p className="error">{error}</p>}
           <div className="fila-fin">
             <button className="btn-sec" onClick={() => { setPaso('subir'); setConceptos([]) }}>Cancelar</button>
-            <button className="btn" onClick={comparar}>Comparar con la Ley</button>
+            <button className="btn" onClick={comparar}>Comparar con la ley</button>
           </div>
         </>
       )}
@@ -255,14 +255,14 @@ function Resultado({ cmp, infoQ, onVolver }) {
     <>
       {infoQ && (
         <div className="res-periodo">
-          <div><small>Colilla del</small><b>{ddmmaaaa(infoQ.fecha)}</b></div>
+          <div><small>Colilla del</small><b>{fechaLarga(infoQ.fecha)}</b></div>
           <span aria-hidden="true">→</span>
-          <div><small>Paga horas de la {nombreQuincena(infoQ.q)}</small><b>{ddmmaaaa(infoQ.rango.desde)} al {ddmmaaaa(infoQ.rango.hasta)}</b></div>
+          <div><small>Paga horas de la {nombreQuincena(infoQ.q)}</small><b>{fechaLarga(infoQ.rango.desde)} al {fechaLarga(infoQ.rango.hasta)}</b></div>
         </div>
       )}
 
       <section className={'tarjeta veredicto2 ' + (conAlerta ? 'con-alerta' : 'ok')}>
-        <div className="veredicto2-icono" aria-hidden="true">{conAlerta ? '⚠️' : '✅'}</div>
+        <div className="veredicto2-icono" aria-hidden="true">{conAlerta ? <TriangleAlert size={32} className="naranja" /> : <CircleCheck size={32} className="pos" />}</div>
         <div className="veredicto2-texto">
           <span className="tenue">{conAlerta ? 'Posible pago de menos' : 'Resultado'}</span>
           <b>{conAlerta ? money(cmp.resumen.pagadoDeMenos) : 'Los conceptos cuadran con la ley'}</b>
@@ -287,7 +287,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
 
       {cmp.hallazgos.length > 0 && (
         <section className="tarjeta">
-          <h3>Qué Revisar</h3>
+          <h3>Qué revisar</h3>
           <ul className="hallazgos2">
             {cmp.hallazgos.map((h, i) => (
               <li key={i} className={h.tipo}>
@@ -303,7 +303,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
       )}
 
       <section className="tarjeta">
-        <h3>Concepto por Concepto</h3>
+        <h3>Concepto por concepto</h3>
         <div className="leyenda">{Object.entries(ESTADOS).map(([k, [ic, t]]) => <span key={k} className={'estado-pill ' + k}>{ic} {t}</span>)}</div>
         {devengados.length > 0 && <><h4 className="grupo-titulo">Devengados <span>{money(cmp.totalDev)}</span></h4><ul className="lista-comp2">{devengados.map((f, i) => <Fila key={i} f={f} />)}</ul></>}
         {deducciones.length > 0 && <><h4 className="grupo-titulo">Deducciones <span className="neg">−{money(cmp.totalDed)}</span></h4><ul className="lista-comp2">{deducciones.map((f, i) => <Fila key={i} f={f} />)}</ul></>}
@@ -311,7 +311,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
 
       {cmp.horas?.length > 0 && (
         <section className="tarjeta">
-          <h3>Horas Pagadas vs. Marcaciones</h3>
+          <h3>Horas pagadas vs. marcaciones</h3>
           <p className="tenue">Horas que paga la colilla frente a las de sus marcaciones de {infoQ ? `la ${nombreQuincena(infoQ.q)}` : 'ese periodo'}. Si marcó más, puede faltar pago o la empresa puede usar otras fechas de corte.</p>
           <div className="leyenda"><span className="barra-ley b-colilla" /> Colilla <span className="barra-ley b-marc" /> Sus marcaciones</div>
           <ul className="horas-barras">
@@ -330,19 +330,19 @@ function Resultado({ cmp, infoQ, onVolver }) {
       )}
 
       <section className="tarjeta tarjeta-ia">
-        <h3>Explicación con IA ✨</h3>
+        <h3>Explicación con IA</h3>
         <p className="tenue">La IA explica los hallazgos, cita la norma y sugiere preguntas para nómina. Solo se envían los conceptos y las cifras: nunca su nombre, cédula, empresa, NIT ni cargo.</p>
         <label>Pregunta adicional (opcional)<input value={pregunta} maxLength={500} onChange={(e) => setPregunta(e.target.value)} placeholder="Ej. ¿Me deben pagar la hora de almuerzo?" /></label>
         <button type="button" className="enlace" onClick={() => setVerDatos(!verDatos)}>{verDatos ? 'Ocultar' : 'Ver'} los datos que se enviarán</button>
         {verDatos && <pre className="json">{JSON.stringify(datos, null, 2)}</pre>}
         <label className="check"><input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} /> Autorizo el envío de estos datos a DeepSeek para este análisis.</label>
-        <button className="btn" disabled={!acepto || estado === 'enviando'} onClick={pedirIA}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : 'Pedir Explicación'}</button>
+        <button className="btn" disabled={!acepto || estado === 'enviando'} onClick={pedirIA}>{estado === 'enviando' ? 'Analizando… (puede tardar unos 30 segundos)' : 'Pedir explicación'}</button>
         {error && <p className="error">{error}</p>}
         {respuesta && <div className="respuesta-ia"><Markdown texto={respuesta.texto} />{respuesta.uso && <small className="tenue">Modelo {respuesta.modelo} · {respuesta.uso.total_tokens} tokens</small>}</div>}
       </section>
 
       <small className="tenue">Cálculo informativo según la ley colombiana vigente en la fecha de la nómina. No reemplaza la asesoría de un abogado laboral ni del Ministerio del Trabajo.</small>
-      <div className="fila-fin"><button className="btn-sec" onClick={onVolver}><ArrowLeft size={18} aria-hidden="true" /> Corregir Datos</button></div>
+      <div className="fila-fin"><button className="btn-sec" onClick={onVolver}><ArrowLeft size={18} aria-hidden="true" /> Corregir datos</button></div>
     </>
   )
 }
