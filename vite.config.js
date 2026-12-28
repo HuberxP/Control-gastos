@@ -22,12 +22,13 @@ export default defineConfig({
         orientation: 'portrait',
         background_color: '#040817',
         theme_color: '#040817',
+        // Chrome solo actualiza el ícono de la app instalada si cambia la dirección del archivo: al cambiar la imagen, cambiar también el nombre.
         icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'esx-icono-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'esx-icono-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'esx-icono-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        shortcuts: [{ name: 'Nuevo movimiento', url: '/movimientos?nuevo=1', icons: [{ src: 'pwa-192.png', sizes: '192x192' }] }],
+        shortcuts: [{ name: 'Nuevo movimiento', url: '/movimientos?nuevo=1', icons: [{ src: 'esx-icono-192.png', sizes: '192x192' }] }],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg}'],
