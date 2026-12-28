@@ -492,7 +492,8 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .bloque { position:relative; min-width:0; margin:.3rem 0 0; padding:.8rem; display:flex; flex-direction:column; gap:.7rem; border:1px solid var(--borde); border-radius:12px; } .bloque legend { padding:0 .35rem; font-weight:600; }
 .prediccion { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.4rem; max-height:min(340px, 42vh); overflow-y:auto; }
 .prediccion li { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.5rem .7rem; background:var(--hundido); border-left:4px solid var(--acento); border-radius:8px; font-size:.9rem; } .prediccion li.libre { border-left-color:var(--pos); }
-.prediccion li > span { display:flex; flex-direction:column; } .nota-prediccion { margin:0; font-size:.85rem; } .prediccion li b { white-space:nowrap; }
+.prediccion li > span { display:flex; flex-direction:column; } .limpiar-semana { color:#fda4af; }
+.nota-prediccion { margin:0; font-size:.85rem; } .prediccion li b { white-space:nowrap; }
 .prediccion li > span:last-child { align-items:flex-end; text-align:right; }
 .bloque-quitar { position:absolute; top:-1.7rem; right:.6rem; }
 .vista-semana { list-style:none; margin:0; padding:.3rem .8rem; background:var(--hundido); border-radius:10px; font-size:.9rem; } .vista-semana li { display:flex; justify-content:space-between; gap:.75rem; padding:.3rem 0; }
