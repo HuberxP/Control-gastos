@@ -1,4 +1,4 @@
--- Pruebas locales de 20261228_despensa.sql, 20261228_despensa_secciones.sql y 20261228_recetas_favoritas.sql con datos simulados. NO se ejecuta en producción.
+-- Pruebas locales de 20261228_despensa.sql, 20261228_despensa_secciones.sql, 20261228_recetas_favoritas.sql y 20261228_cocina.sql con datos simulados. NO se ejecuta en producción.
 -- Uso: psql -f escenarios_despensa.sql (en una base vacía).
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
@@ -10,6 +10,7 @@ grant usage on schema public to anon, authenticated, service_role;
 \i ../migrations/20261228_despensa.sql
 \i ../migrations/20261228_despensa_secciones.sql
 \i ../migrations/20261228_recetas_favoritas.sql
+\i ../migrations/20261228_cocina.sql
 create temp table r (n text, ok boolean);
 grant all on r to public;
 create or replace function pg_temp.espera_error(sql text) returns boolean language plpgsql as $$
@@ -68,16 +69,35 @@ insert into r select 'R3b guarda el paso y no admite cero', (select paso from re
 select elegir_receta(null);
 insert into r select 'R4 se puede quitar', not exists (select 1 from recetas where elegida or paso is not null);
 update recetas set favorita = true where nombre = 'A';
+select elegir_receta(id) from recetas where nombre = 'A';
+update recetas set hechos = '{1,2}', paso = 3, chat = '[{"de":"usuario","texto":"hola"}]' where nombre = 'A';
+select elegir_receta(id) from recetas where nombre = 'A';
+insert into r select 'C1 volver a elegir la misma conserva el avance', hechos = '{1,2}' and paso = 3 and jsonb_array_length(chat) = 1 from recetas where nombre = 'A';
+select elegir_receta(id) from recetas where nombre = 'B';
+insert into r select 'C2 cambiar de receta olvida el avance', hechos = '{}' and paso is null and chat = '[]' from recetas where nombre = 'A';
+insert into r select 'C3 la charla debe ser una lista', pg_temp.espera_error($q$update recetas set chat = '{}'$q$);
+select marcar_preparada(id) from recetas where nombre = 'B'; select marcar_preparada(id) from recetas where nombre = 'B';
+insert into r select 'C4 una fila por día, en hora de Colombia, y termina la receta', count(*) = 1 and min(fecha) = (now() at time zone 'America/Bogota')::date and not exists (select 1 from recetas where elegida) from recetas_preparadas;
+insert into r select 'C5 receta inexistente rechazada', pg_temp.espera_error('select marcar_preparada(999)');
+insert into recetas (modo, nombre, datos) values ('libre', 'Z', '{}'); select marcar_preparada(id) from recetas where nombre = 'Z'; delete from recetas where nombre = 'Z';
+insert into r select 'C6 eliminar la receta conserva el historial', receta_id is null from recetas_preparadas where nombre = 'Z';
 reset role; set role service_role;
 select elegir_receta(id) from recetas where nombre = 'A'; select agregar_mercado('[{"nombre":"Ajo"}]');
 insert into recetas (modo, nombre, datos) values ('libre', 'C', '{}');
 insert into r select 'R5 Alexa lee, elige, guarda y agrega a la lista', (select count(*) from recetas) = 3 and (select elegida and favorita from recetas where nombre = 'A') and exists (select 1 from mercado where clave = 'ajo') and (select count(*) from despensa) > 0;
+update recetas set hechos = '{1}', paso = 2 where nombre = 'A'; select marcar_preparada(id) from recetas where nombre = 'A';
+insert into r select 'C7 Alexa marca pasos y lee el historial', count(*) = 3 from recetas_preparadas;
 reset role; set role anon;
+insert into r select 'C8 anon no ve ni anota', pg_temp.espera_error('select * from recetas_preparadas') and pg_temp.espera_error('select marcar_preparada(1)');
 insert into r select 'R6 anon no puede elegir', pg_temp.espera_error('select elegir_receta(null)');
 reset role; set role authenticated;
 set prueba.propietario = 'no';
-insert into r select 'D20 no propietario ve 0', (select count(*) from despensa) + (select count(*) from mercado) = 0;
+insert into r select 'D20 no propietario ve 0', (select count(*) from despensa) + (select count(*) from mercado) + (select count(*) from recetas_preparadas) = 0;
 reset role;
+select elegir_receta(id) from recetas where nombre = 'A';
+\i ../migrations/20261228_cocina_revertir.sql
+select elegir_receta(id) from recetas where nombre = 'B';
+insert into r select 'C9 revertir cocina', to_regclass('public.recetas_preparadas') is null and (select string_agg(nombre, ',') = 'B' from recetas where elegida) and count(*) = 3 from recetas;
 \i ../migrations/20261228_recetas_favoritas_revertir.sql
 insert into r select 'R7 revertir favoritas', count(*) = 3 and to_regprocedure('public.elegir_receta(bigint)') is null from recetas;
 \i ../migrations/20261228_despensa_secciones_revertir.sql

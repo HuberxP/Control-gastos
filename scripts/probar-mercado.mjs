@@ -1,9 +1,10 @@
 // Pruebas de despensa, recetas y precios con datos simulados: node scripts/probar-mercado.mjs
 // No llama a DeepSeek ni a Supabase: fetch está simulado.
 import assert from 'node:assert/strict'
-import { aBase, clave, compararReceta, faltanFavoritas, opciones, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
+import { aBase, clave, compararReceta, faltanFavoritas, opciones, porAgregar, totalMercado, ultimasConsultas, verCantidad } from '../src/lib/mercado.js'
 import { manejarMercado } from '../server/mercado.js'
-import { pedirRecetas } from '../server/recetas.js'
+import { FRASES_SIN_TIEMPO, alcanzaTiempo, antesDelTurno, duracion, fraseSinTiempo, haceDias, marcarPaso, preparadaHace } from '../src/lib/cocina.js'
+import { ajustarReceta, pedirRecetas } from '../server/recetas.js'
 
 const env = (k) => ({ SUPABASE_URL: 'https://base.prueba', SUPABASE_PUBLISHABLE_KEY: 'k', DEEPSEEK_API_KEY: 'secreta' })[k]
 let enviado
@@ -71,6 +72,68 @@ const casos = {
     assert.match(enviado.messages[0].content, /exactamente 1 receta/)
     assert.equal(enviado.model, 'deepseek-flash')
     await assert.rejects(pedirRecetas({ apiKey: 'k', hay: [] }), /despensa/)
+  },
+  'elegir otra vez no repite lo que ya está en la lista para esa receta': () => {
+    const r = { nombre: 'Arepas', datos: { ingredientes: [{ nombre: 'Queso', cantidad: 100, unidad: 'g' }, { nombre: 'Harina', cantidad: 200, unidad: 'g' }] } }
+    const lista = [{ nombre: 'queso', comprado: false, para: 'Pasta, Arepas' }, { nombre: 'Harina', comprado: false, para: 'Pan' }]
+    assert.deepEqual(porAgregar(r, [], lista).map((i) => i.nombre), ['Harina'])
+    assert.equal(porAgregar(r, [], [{ ...lista[0], comprado: true }]).length, 2)
+  },
+  'marca pasos y dice por dónde va': () => {
+    const r = (hechos) => ({ hechos, datos: { pasos: ['a', 'b', 'c', 'd'] } })
+    assert.deepEqual(marcarPaso(r([]), 1), { hechos: [1], paso: 2 })
+    assert.deepEqual(marcarPaso(r([2, 3]), 1), { hechos: [1, 2, 3], paso: 4 })
+    assert.deepEqual(marcarPaso(r([1, 2]), 2, false), { hechos: [1], paso: 2 })
+    assert.deepEqual(marcarPaso(r([1, 2, 3]), 4), { hechos: [1, 2, 3, 4], paso: 4 })
+    assert.deepEqual(marcarPaso({ datos: r().datos }, 1), { hechos: [1], paso: 2 })
+  },
+  'sabe hace cuánto se preparó, por nombre': () => {
+    const h = [{ nombre: 'Sopa de Plátano', fecha: '2026-12-20' }, { nombre: 'sopa de platano', fecha: '2026-12-27' }]
+    assert.deepEqual([preparadaHace('Sopa de plátano', h, '2026-12-28'), preparadaHace('Arroz', h, '2026-12-28')], [1, null])
+    assert.deepEqual([0, 1, 5].map(haceDias), ['hoy', 'ayer', 'hace 5 días'])
+  },
+  'tiempo antes del turno, también de noche y en descanso': () => {
+    const t = (fecha, entrada, salida) => ({ fecha, libre: !entrada, entrada: entrada ?? null, salida: salida ?? null })
+    const f = (filas, hora) => antesDelTurno(filas, '2026-12-28', hora)
+    assert.deepEqual(f([t('2026-12-28', '14:00:00', '22:00:00')], '12:30'), { libres: 90, entrada: '14:00' })
+    assert.equal(f([t('2026-12-28', '14:00', '22:00')], '15:00'), null) // en turno
+    assert.equal(f([t('2026-12-27', '22:00', '06:00'), t('2026-12-28', '22:00', '06:00')], '05:00'), null) // en turno desde ayer
+    assert.deepEqual(f([t('2026-12-28'), t('2026-12-29', '06:00', '14:00')], '21:00'), { libres: 540, entrada: '06:00' })
+    assert.equal(f([t('2026-12-28'), t('2026-12-29', '14:00', '22:00')], '09:00'), null)
+    assert.equal(f([], '09:00'), null)
+    assert.deepEqual([45, 46, null].map((m) => alcanzaTiempo(m, { libres: 90 })), [true, false, null])
+    assert.equal(alcanzaTiempo(30, null), null)
+  },
+  'las frases rotan y siempre se leen completas': () => {
+    const v = FRASES_SIN_TIEMPO.map((_, n) => fraseSinTiempo(75, { libres: 60 }, n))
+    assert.equal(new Set(v).size, FRASES_SIN_TIEMPO.length)
+    assert.ok(v.every((x) => !/undefined|null|NaN/.test(x)))
+    assert.deepEqual([60, 75, 1, 120].map(duracion), ['1 hora', '1 hora y 15 minutos', '1 minuto', '2 horas'])
+  },
+  'recetas: envía lo preparado y los minutos libres solo si llegan': async () => {
+    simular({ content: JSON.stringify({ recetas: [receta()] }) })
+    await llamar({ accion: 'recetas', hay: [], antojo: 'lasaña', preparadas: [{ nombre: 'Sopa', fecha: '2026-12-27', receta_id: 4 }], minutos_libres: 90 })
+    const d = JSON.parse(enviado.messages[1].content)
+    assert.deepEqual([d.preparadas, d.minutos_libres, d.antojo], [[{ nombre: 'Sopa', fecha: '2026-12-27' }], 90, 'lasaña'])
+  },
+  'charla: responde sin cambiar la receta, o la devuelve completa': async () => {
+    const { nombre, ...datos } = receta()
+    const pedido = { accion: 'ajustar', receta: { nombre, datos, id: 9, favorita: true }, mensaje: '¿Y sin huevo?', hay: [{ nombre: 'Arroz' }], chat: Array.from({ length: 12 }, (_, i) => ({ de: i % 2 ? 'ia' : 'usuario', texto: 'm' + i })) }
+    simular({ content: '{"respuesta":"Use tomate.","receta":null}' })
+    let [estado, j] = await llamar(pedido)
+    assert.deepEqual([estado, j.respuesta, j.receta], [200, 'Use tomate.', null])
+    const d = JSON.parse(enviado.messages[1].content)
+    assert.deepEqual(Object.keys(d), ['hoy', 'receta', 'hay', 'charla', 'mensaje'])
+    assert.equal(d.receta.id, undefined)
+    assert.deepEqual([d.charla.length, d.charla.at(-1).texto], [8, 'm11'])
+    simular({ content: JSON.stringify({ respuesta: 'Listo.', receta: receta({ nombre: 'Arroz con tomate' }) }) });
+    [estado, j] = await llamar(pedido)
+    assert.equal(j.receta.nombre, 'Arroz con tomate')
+    simular({ content: JSON.stringify({ respuesta: 'Listo.', receta: receta({ pasos: [] }) }) })
+    assert.equal((await llamar(pedido))[0], 502)
+    enviado = null
+    await assert.rejects(ajustarReceta({ apiKey: 'k', receta: pedido.receta, mensaje: ' ' }), /mensaje/)
+    assert.equal(enviado, null)
   },
   'solo entra el propietario': async () => {
     simular({}, { propietario: false })

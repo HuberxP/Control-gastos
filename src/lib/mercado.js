@@ -47,6 +47,12 @@ export function compararReceta(ingredientes, despensa) {
 export const paraComprar = (receta, despensa) => compararReceta(receta.datos.ingredientes, despensa).filter((i) => i.estado === 'falta')
   .map((i) => ({ nombre: i.nombre, cantidad: i.falta, unidad: i.unidad, seccion: i.seccion, para: receta.nombre }))
 
+// De lo que falta, lo que todavía no se agregó a la lista para esta receta: elegirla otra vez no debe sumar lo mismo.
+export function porAgregar(receta, despensa, lista) {
+  const puestos = new Set(lista.filter((i) => !i.comprado && i.para?.includes(receta.nombre)).map((i) => clave(i.nombre)))
+  return paraComprar(receta, despensa).filter((i) => !puestos.has(clave(i.nombre)))
+}
+
 // Favoritas a las que les falta algo que todavía no está en la lista de compras: [{ receta, faltan }].
 export function faltanFavoritas(recetas, despensa, lista) {
   const pedido = new Set(lista.filter((i) => !i.comprado).map((i) => clave(i.nombre)))
