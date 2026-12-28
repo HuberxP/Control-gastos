@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Archive, ChefHat, Plus, Refrigerator, ShoppingBasket } from 'lucide-react'
 import { agotarProducto, agregarDespensa, agregarMercado, borrarProducto, getDespensa, getMercado, guardarProducto } from '../../lib/data'
 import { useAsync } from '../../lib/useAsync'
+import Cargando from '../../lib/Cargando'
+import Plegable from '../../lib/Plegable'
 import { ddmmaaaa, hoyCO } from '../../lib/format'
 import { SECCIONES, agotado, verCantidad } from '../../lib/mercado'
 import FormProducto from './FormProducto'
 
-const ICONOS = { nevera: Refrigerator, alacena: Archive, otros: ShoppingBasket }
+const ICONOS = { nevera: [Refrigerator, 'azul'], alacena: [Archive, 'naranja-tono'], otros: [ShoppingBasket, 'violeta'] }
 
 // Texto y color del vencimiento, solo si está cerca o ya pasó.
 const aviso = (vence) => {
@@ -22,7 +24,7 @@ export default function Despensa({ irA }) {
   const [ocupado, setOcupado] = useState(null)
   const [error, setError] = useState('')
   if (datos.error) return <p className="error">{datos.error}</p>
-  if (!datos.data) return <p>Cargando…</p>
+  if (!datos.data) return <Cargando filas={5} />
 
   const { productos, lista } = datos.data
   const porComprar = new Set(lista.filter((i) => !i.comprado).map((i) => i.clave))
@@ -45,14 +47,13 @@ export default function Despensa({ irA }) {
       {error && <p className="error">{error}</p>}
       {productos.length === 0 && <section className="tarjeta vacio"><p>La despensa está vacía. Añada lo que tiene en la nevera y la alacena, y pida recetas con eso.</p></section>}
       {productos.length > 0 && Object.entries(SECCIONES).map(([id, titulo]) => {
-        const Icono = ICONOS[id]
+        const [Icono, tono] = ICONOS[id]
         // Lo agotado va al final de su sección.
         const deAqui = productos.filter((p) => p.seccion === id).sort((a, b) => agotado(a) - agotado(b))
         return (
-          <section key={id} className="tarjeta">
-            <h3 className="seccion-titulo"><Icono size={20} aria-hidden="true" /> {titulo} <small className="tenue">{deAqui.length}</small></h3>
+          <Plegable key={id} id={id} titulo={titulo} Icono={Icono} tono={tono} cuenta={deAqui.length === 1 ? '1 producto' : `${deAqui.length} productos`} abierta={deAqui.length > 0}>
             {deAqui.length === 0 && <p className="tenue sin-margen">Sin productos.</p>}
-            {deAqui.map((p) => {
+            {deAqui.length > 0 && <div className="filas">{deAqui.map((p) => {
               const fin = agotado(p)
               const a = !fin && aviso(p.vence)
               return (
@@ -61,13 +62,13 @@ export default function Despensa({ irA }) {
                     <span><b>{p.nombre}</b>{a && <small className={a[0]}>{a[1]}</small>}</span>
                     <span className={p.cantidad == null || fin ? 'tenue' : ''}>{fin ? 'Agotado' : verCantidad(p) || 'Sin medir'}</span>
                   </button>
-                  {!fin ? <button className="btn-sec btn-mini" disabled={ocupado === p.id} onClick={() => hacer(p, () => agotarProducto(p.id))} aria-label={`Se acabó ${p.nombre}`}>Se Acabó</button>
+                  {!fin ? <button className="btn-sec btn-mini btn-amarillo" disabled={ocupado === p.id} onClick={() => hacer(p, () => agotarProducto(p.id))} aria-label={`Se acabó ${p.nombre}`}>Se Acabó</button>
                     : porComprar.has(p.clave) ? <button className="btn-sec btn-mini" onClick={() => irA('lista')}>En la Lista</button>
                     : <button className="btn-sec btn-mini" disabled={ocupado === p.id} onClick={() => hacer(p, () => agregarMercado([{ nombre: p.nombre, unidad: p.unidad, seccion: p.seccion }]))} aria-label={`Comprar ${p.nombre}`}>Comprar</button>}
                 </div>
               )
-            })}
-          </section>
+            })}</div>}
+          </Plegable>
         )
       })}
       {form === 'nuevo' && <FormProducto titulo="Añadir Producto" productos={productos} conVence onGuardar={async (p) => { await agregarDespensa([p]); datos.reload() }} onClose={() => setForm(null)} />}
