@@ -49,7 +49,7 @@ export default function Deudas() {
                 <ChevronDown size={18} className="deuda-flecha" aria-hidden="true" />
               </div>
             </button>
-            <div className="barra"><div style={{ width: pct + '%', background: '#2a9d5c' }} /></div>
+            <div className="barra"><div style={{ width: pct + '%', background: '#12935a' }} /></div>
             {abiertas.has(d.id) && (
               <div className="deuda-detalle">
                 <dl className="deuda-datos">
