@@ -7,8 +7,6 @@
 //   ALEXA_USER_ID     → amzn1.ask.account.… (cambia si se desactiva y reactiva la skill)
 //   DEEPSEEK_API_KEY  → clave de DeepSeek (también acepta DEEPSEEK_KEY, la del bot)
 //   DEEPSEEK_MODEL    → opcional
-//   GEMINI_API_KEY    → opcional; sin ella Airi pregunta el precio del pasaje en vez de buscarlo
-//   GEMINI_MODEL      → opcional
 //   ALEXA_IA_PREGUNTAS → opcional; "no" apaga la IA que interpreta preguntas
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { crearVerificador } from './firma.ts'
@@ -116,7 +114,7 @@ async function guardarPasajes(id: number, viaje: Record<string, unknown>) {
   const inicio = Date.now()
   let cambios: Record<string, unknown> = { estado: 'error' }
   try {
-    cambios = { estado: 'listo', ...(await buscarPasajes({ apiKey: env('GEMINI_API_KEY'), modelo: env('GEMINI_MODEL') || undefined, viaje })) }
+    cambios = { estado: 'listo', ...(await buscarPasajes({ apiKey: env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY'), viaje })) }
     console.log('alexa/pasajes ms', Date.now() - inicio, 'opciones', (cambios.opciones as unknown[]).length)
   } catch (e) {
     console.error('alexa/pasajes', Date.now() - inicio, (e as Error).message)
@@ -221,9 +219,9 @@ const deps = {
   viajes: async () => ok(await db.from('viajes').select('*').order('id', { ascending: false }).limit(20)),
   crearViaje: async ({ origen, destino, alias = null, ida, regreso = null, transporte = null }: Record<string, unknown>) =>
     ok(await db.from('viajes').insert({ origen, destino, alias, ida, regreso, transporte }).select('id').single()),
-  hayBusqueda: () => Boolean(env('GEMINI_API_KEY')),
+  hayBusqueda: () => Boolean(env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY')),
   buscarPasajes: async (id: number, viaje: Record<string, unknown>) => {
-    if (!env('GEMINI_API_KEY')) return false
+    if (!env('DEEPSEEK_API_KEY') && !env('DEEPSEEK_KEY')) return false
     ok(await db.from('viajes').update({ estado: 'pendiente' }).eq('id', id))
     // @ts-ignore EdgeRuntime solo existe en Supabase
     EdgeRuntime.waitUntil(guardarPasajes(id, viaje))

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { interpretar } from '../supabase/functions/alexa/preguntas.js'
 import { atender } from '../supabase/functions/alexa/logica.js'
 import { leerViaje, limpiarLugar, veredicto } from '../supabase/functions/alexa/viaje.js'
-import { leerRespuesta, pedido } from '../server/viajes.js'
+import { buscarPasajes, leerRespuesta, pedido } from '../server/viajes.js'
 
 const HOY = '2026-12-28'
 const PLAN = { proximo_pago: '2026-12-31', libre: 600000, faltante: 0 }
@@ -119,7 +119,7 @@ const casos = {
     const f = 'quiero viajar de Medellín a Cali el 31 solo ida'
     const r = await s.hablar(f)
     assert.match(voz(r), /^De Medellín a Cali, el 31 de diciembre, solo ida\. .*dime el total/)
-    assert.doesNotMatch(voz(r), /Google|Busco/)
+    assert.doesNotMatch(voz(r), /DeepSeek|Busco/)
     assert.match(voz(await s.hablar(f, '200 mil')), /A Cali por 200000 pesos\. Sí alcanza\. Te quedarían 400000 pesos/)
     assert.equal(s.enviados.length, 0)
   },
@@ -165,14 +165,37 @@ const casos = {
     for (const f of [['quiero viajar'], ['quiero viajar a mi casa'], ['quiero viajar de Medellín a Cali el 31'], ['quiero viajar de Medellín a Cali el 31 solo ida', 'sí']])
       assert.doesNotMatch(voz(await s.hablar(...f)), /\b(tu|te|tienes|dime|vas|sales|vuelves|ojo)\b/i)
   },
-  'Gemini: solo recibe la ruta y solo vale lo que salió de una búsqueda': () => {
-    const p = pedido({ origen: 'Medellín', destino: 'Cali', ida: '2026-12-31', regreso: null, transporte: null, precio: 999999, alias: 'casa' })
-    assert.doesNotMatch(p, /999999|casa/)
-    const texto = '```json\n{"opciones":[{"transporte":"bus","precio":90000,"empresa":"Flota <b>B</b>"},{"transporte":"barco","precio":1},{"transporte":"avion","precio":"caro"}]}\n```'
-    const pasos = [{ type: 'google_search_result' }, { type: 'model_output', content: [{ type: 'text', text: texto, annotations: [{ type: 'url_citation', url: 'https://a.co', title: 'A' }, { type: 'url_citation', url: 'javascript:x' }] }] }]
-    assert.deepEqual(leerRespuesta({ steps: pasos }), { opciones: [{ transporte: 'bus', precio: 90000, empresa: 'Flota bBb' }], fuentes: [{ url: 'https://a.co', titulo: 'A' }] })
-    assert.deepEqual(leerRespuesta({ steps: pasos.slice(1) }).opciones, [])
-    assert.throws(() => leerRespuesta({ steps: [] }))
+  'DeepSeek: solo recibe la ruta y solo vale lo que salió de una búsqueda': async () => {
+    const viaje = { origen: 'Medellín', destino: 'Cali', ida: '2026-12-31', regreso: null, transporte: null, precio: 999999, alias: 'casa' }
+    assert.doesNotMatch(pedido(viaje), /999999|casa/)
+    const opciones = [
+      { transporte: 'bus', precio: 90000, empresa: 'Flota <b>B</b>', url: 'http://a.co/cali/?x=1' },
+      { transporte: 'avion', precio: 200000, empresa: 'Inventada', url: 'https://otra.co/vuelo' },
+      { transporte: 'bus', precio: 80000, empresa: 'Sin página' },
+      { transporte: 'barco', precio: 1, url: 'https://www.a.co/cali' }, { transporte: 'avion', precio: 'caro', url: 'https://www.a.co/cali' },
+    ]
+    const content = [
+      { type: 'server_tool_use', input: { queries: ['x'] } },
+      { type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: 'https://www.a.co/cali', title: 'A' }, { url: 'javascript:x' }] },
+      { type: 'text', text: '```json\n' + JSON.stringify({ opciones }) + '\n```' },
+    ]
+    const bien = { opciones: [{ transporte: 'bus', precio: 90000, empresa: 'Flota bBb' }], fuentes: [{ url: 'https://www.a.co/cali', titulo: 'A' }] }
+    assert.deepEqual(leerRespuesta({ content }), bien)
+    assert.deepEqual(leerRespuesta({ content: content.slice(2) }).opciones, [])
+    assert.deepEqual(leerRespuesta({ content: [{ type: 'web_search_tool_result', content: { type: 'web_search_tool_result_error' } }, content[2]] }).opciones, [])
+    assert.throws(() => leerRespuesta({ content: [] }))
+
+    const original = globalThis.fetch
+    try {
+      let enviado
+      globalThis.fetch = async (url, o) => { enviado = { url, ...o }; return Response.json({ content }) }
+      assert.deepEqual(await buscarPasajes({ apiKey: 'simulada', viaje }), bien)
+      assert.equal(enviado.url, 'https://api.deepseek.com/anthropic/v1/messages')
+      assert.equal(enviado.headers['x-api-key'], 'simulada')
+      assert.doesNotMatch(enviado.body, /999999|casa/)
+      globalThis.fetch = async () => new Response('sin saldo', { status: 402 })
+      await assert.rejects(buscarPasajes({ apiKey: 'simulada', viaje }), /402/)
+    } finally { globalThis.fetch = original }
   },
 }
 
