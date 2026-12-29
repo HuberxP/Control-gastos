@@ -114,8 +114,9 @@ async function guardarPasajes(id: number, viaje: Record<string, unknown>) {
   const inicio = Date.now()
   let cambios: Record<string, unknown> = { estado: 'error' }
   try {
-    cambios = { estado: 'listo', ...(await buscarPasajes({ apiKey: env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY'), viaje })) }
-    console.log('alexa/pasajes ms', Date.now() - inicio, 'opciones', (cambios.opciones as unknown[]).length)
+    const { opciones, fuentes, paginas, propuestas } = await buscarPasajes({ apiKey: env('DEEPSEEK_API_KEY') || env('DEEPSEEK_KEY'), viaje })
+    cambios = { estado: 'listo', opciones, fuentes }
+    console.log('alexa/pasajes ms', Date.now() - inicio, 'paginas', paginas, 'propuestas', propuestas, 'opciones', opciones.length)
   } catch (e) {
     console.error('alexa/pasajes', Date.now() - inicio, (e as Error).message)
   }
