@@ -105,7 +105,7 @@ export default function Movimientos() {
       {movs.error && <p className="error">{movs.error}</p>}
       {!movs.data && movs.loading && <Cargando filas={6} />}
       {movs.data && <>
-      <ul className={'tarjeta lista-movs solo-movil' + (movs.loading ? ' actualizando' : '')} aria-busy={movs.loading}>
+      <ul className={'tarjeta clara lista-movs solo-movil' + (movs.loading ? ' actualizando' : '')} aria-busy={movs.loading}>
         {!movs.loading && movs.data?.length === 0 && <li className="tenue">No hay movimientos para los filtros seleccionados.</li>}
         {movs.data?.map((m) => (
           <li key={m.id} onClick={() => setEditando({ ...vacio(), ...m })}>
@@ -119,7 +119,7 @@ export default function Movimientos() {
         ))}
       </ul>
 
-      <div className={'tarjeta sin-padding solo-escritorio' + (movs.loading ? ' actualizando' : '')} aria-busy={movs.loading}>
+      <div className={'tarjeta clara sin-padding solo-escritorio' + (movs.loading ? ' actualizando' : '')} aria-busy={movs.loading}>
         <table className="tabla">
           <thead><tr><th>Fecha</th><th>Detalle</th><th>Categoría</th><th>Cuenta</th><th className="der">Monto</th></tr></thead>
           <tbody>

@@ -53,7 +53,7 @@ function Metas() {
     <>
       <div className="fila-entre">
         <p className="tenue">Ahorrado en metas activas: <b className="txt">{money(totalAhorrado)}</b> de {money(totalObjetivo)}</p>
-        <button className="btn" onClick={() => setForm({ nombre: '', objetivo: '', ahorrado: 0, fecha_limite: '', icono: '🎯', color: '#38bdf8', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva meta</button>
+        <button className="btn" onClick={() => setForm({ nombre: '', objetivo: '', ahorrado: 0, fecha_limite: '', icono: '🎯', color: '#f59e0b', activa: true })}><Plus size={18} aria-hidden="true" /> Nueva meta</button>
       </div>
       {metas.data.length === 0 && (
         <section className="tarjeta vacio">
@@ -71,7 +71,7 @@ function Metas() {
             sugerencia = `Ahorre ${money(Math.ceil(falta / meses))} al mes para lograrla a tiempo.`
           }
           return (
-            <div key={m.id} className={'tarjeta meta-card' + (m.activa ? '' : ' inactiva')}>
+            <div key={m.id} className={'tarjeta clara meta-card' + (m.activa ? '' : ' inactiva')}>
               <div className="fila-entre">
                 <div className="fila"><span className="meta-icono" style={{ background: m.color + '33' }}>{m.icono}</span><div><b>{m.nombre}</b><br /><small className="tenue">{m.fecha_limite ? `Meta: ${fechaLarga(m.fecha_limite)}` : 'Sin fecha límite'}</small></div></div>
                 <button className="btn-link" onClick={() => setForm({ ...m, fecha_limite: m.fecha_limite || '' })}>Editar</button>
@@ -186,7 +186,7 @@ function Fijos() {
         <button className="btn" onClick={() => setForm({ nombre: '', tipo: 'egreso', monto: '', dia_mes: 1, cuenta_id: cat.data.cuentas.find((c) => c.activa)?.id, categoria_id: '', modo: 'recordar', activo: true })}><Plus size={18} aria-hidden="true" /> Nuevo pago fijo</button>
       </div>
       {registro.error && <p className="error">{registro.error}</p>}
-      <ul className="tarjeta lista-movs">
+      <ul className="tarjeta clara lista-movs">
         {activos.length === 0 && <li className="tenue">Aún no hay pagos fijos registrados.</li>}
         {activos.map((r) => {
           const p = pendientes[r.id]
