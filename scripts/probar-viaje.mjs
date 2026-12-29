@@ -142,6 +142,10 @@ const casos = {
     const s = simular()
     assert.match(voz(await s.hablar('quiero viajar a Cali', 'cuál es mi saldo')), /7 pesos/)
     assert.equal((await s.hablar('quiero viajar a Cali', 'no')).response.shouldEndSession, true)
+    for (const f of ['cancela', 'cancelar', 'cancela el viaje', 'olvídalo', 'déjalo así', 'salir']) {
+      assert.equal((await s.hablar('quiero viajar', f)).response.shouldEndSession, true, f)
+      assert.equal((await s.hablar('quiero viajar de Medellín a Cali', f)).response.shouldEndSession, true, f)
+    }
     assert.equal(s.viajes.length, 0)
   },
   'pide el PIN antes de empezar y no lo repite': async () => {

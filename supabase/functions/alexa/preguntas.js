@@ -91,6 +91,8 @@ export function interpretar(texto) {
   const t = normalizar(texto)
   if (!t) return null
   const es = (r) => r.test(t)
+  // Mientras se pide un dato libre (una ciudad, un antojo), Alexa entrega "cancela" como texto y no como intención.
+  if (es(/^(cancel\w*( (el|mi|este|ese) viaje| eso| todo)?|detente|olvidal[oa]|olvidate|dejal[oa]( asi| quieto)?|salir|salte|basta|para ya)$/)) return { tema: 'cerrar' }
   if (es(/^((no|ya|gracias|muchas|bueno|nada|mas|eso|es|todo|seria|listo) ?)+$/) && es(/^no$|\b(ya|gracias|nada|eso|listo)\b|^no mas$/)) return { tema: 'cerrar' }
   if (es(/^(es que )?(ya )?(no (me )?(recuerdo|acuerdo)|se me olvido)( (de )?(que|como|nada)\b.*)?$|^ayuda(me)?$|\bque (mas )?(puedes hacer|puede hacer|sabes hacer|sabe hacer|(te |le )?puedo (preguntar|pedir)\w*)\b/)) return { tema: 'ayuda' }
   const pregunta = es(/\b(cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|como|dime|cuentame|muestrame)\b/)
