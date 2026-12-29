@@ -18,11 +18,14 @@ export function leerRespuesta(j) {
   const bloques = Array.isArray(j?.content) ? j.content : []
   const datos = leerJSON(bloques.filter((b) => b.type === 'text').map((b) => b.text ?? '').join(''))
   if (!datos) throw new Error('DeepSeek no devolvió JSON')
-  const halladas = new Map(bloques.filter((b) => b.type === 'web_search_tool_result' && Array.isArray(b.content)).flatMap((b) => b.content)
-    .filter((r) => pagina(r?.url)).map((r) => [pagina(r.url), { url: r.url, titulo: texto(r.title, 120) }]))
+  // Páginas que salieron en la búsqueda y páginas que abrió para leer el precio.
+  const halladas = new Map(bloques.filter((b) => ['web_search_tool_result', 'web_fetch_tool_result'].includes(b.type)).flatMap((b) => b.content ?? [])
+    .filter((r) => pagina(r?.url)).map((r) => [pagina(r.url), { url: r.url, titulo: texto(r.title ?? r.document?.title, 120) }]))
   const validas = (Array.isArray(datos.opciones) ? datos.opciones : [])
     .filter((o) => ['bus', 'avion'].includes(o?.transporte) && Number.isFinite(o.precio) && o.precio > 0 && halladas.has(pagina(o.url)))
   return {
+    paginas: halladas.size, // para el registro: distingue "no buscó" de "buscó y no encontró precios"
+    propuestas: Array.isArray(datos.opciones) ? datos.opciones.length : 0,
     opciones: validas.map((o) => ({ transporte: o.transporte, precio: Math.round(o.precio), empresa: typeof o.empresa === 'string' ? o.empresa.replace(/[^\p{L}\p{N}\s.&-]/gu, '').trim().slice(0, 40) || null : null })),
     fuentes: [...new Set(validas.map((o) => halladas.get(pagina(o.url))))].slice(0, 5),
   }
@@ -34,13 +37,15 @@ export async function buscarPasajes({ apiKey, viaje }) {
     headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
     body: JSON.stringify({
       model: 'deepseek-flash', // el único con búsqueda web
-      max_tokens: 1500,
-      thinking: { type: 'disabled' },
+      max_tokens: 8000,
+      thinking: { type: 'enabled' }, // con esto abre las páginas; sin esto solo ve los resúmenes, que rara vez traen el precio
       tools: [{ type: 'deepseek_web_search', name: 'deepseek_web_search' }],
       messages: [{ role: 'user', content: pedido(viaje) }],
     }),
-    signal: AbortSignal.timeout(50_000),
+    signal: AbortSignal.timeout(100_000),
   })
   if (!r.ok) throw new Error(`DeepSeek respondió ${r.status}: ${(await r.text()).slice(0, 200)}`)
-  return leerRespuesta(await r.json())
+  const j = await r.json()
+  if (j.error) throw new Error(`DeepSeek falló: ${String(j.error.message ?? '').slice(0, 200)}`) // puede llegar con estado 200
+  return leerRespuesta(j)
 }

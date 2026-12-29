@@ -172,17 +172,23 @@ const casos = {
       { transporte: 'bus', precio: 90000, empresa: 'Flota <b>B</b>', url: 'http://a.co/cali/?x=1' },
       { transporte: 'avion', precio: 200000, empresa: 'Inventada', url: 'https://otra.co/vuelo' },
       { transporte: 'bus', precio: 80000, empresa: 'Sin página' },
+      { transporte: 'avion', precio: 310000, empresa: 'Aerolínea C', url: 'https://c.co/vuelos' },
       { transporte: 'barco', precio: 1, url: 'https://www.a.co/cali' }, { transporte: 'avion', precio: 'caro', url: 'https://www.a.co/cali' },
     ]
     const content = [
       { type: 'server_tool_use', input: { queries: ['x'] } },
       { type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: 'https://www.a.co/cali', title: 'A' }, { url: 'javascript:x' }] },
+      { type: 'web_fetch_tool_result', kind: 'deep_search', content: { type: 'web_fetch_result', url: 'https://c.co/vuelos', document: { title: 'C' } } },
       { type: 'text', text: '```json\n' + JSON.stringify({ opciones }) + '\n```' },
     ]
-    const bien = { opciones: [{ transporte: 'bus', precio: 90000, empresa: 'Flota bBb' }], fuentes: [{ url: 'https://www.a.co/cali', titulo: 'A' }] }
+    const bien = {
+      paginas: 2, propuestas: opciones.length,
+      opciones: [{ transporte: 'bus', precio: 90000, empresa: 'Flota bBb' }, { transporte: 'avion', precio: 310000, empresa: 'Aerolínea C' }],
+      fuentes: [{ url: 'https://www.a.co/cali', titulo: 'A' }, { url: 'https://c.co/vuelos', titulo: 'C' }],
+    }
     assert.deepEqual(leerRespuesta({ content }), bien)
-    assert.deepEqual(leerRespuesta({ content: content.slice(2) }).opciones, [])
-    assert.deepEqual(leerRespuesta({ content: [{ type: 'web_search_tool_result', content: { type: 'web_search_tool_result_error' } }, content[2]] }).opciones, [])
+    assert.deepEqual(leerRespuesta({ content: content.slice(3) }).opciones, [])
+    assert.deepEqual(leerRespuesta({ content: [{ type: 'web_search_tool_result', content: { type: 'web_search_tool_result_error' } }, content[3]] }).opciones, [])
     assert.throws(() => leerRespuesta({ content: [] }))
 
     const original = globalThis.fetch
@@ -193,6 +199,8 @@ const casos = {
       assert.equal(enviado.url, 'https://api.deepseek.com/anthropic/v1/messages')
       assert.equal(enviado.headers['x-api-key'], 'simulada')
       assert.doesNotMatch(enviado.body, /999999|casa/)
+      globalThis.fetch = async () => Response.json({ content, error: { message: 'se cortó' } })
+      await assert.rejects(buscarPasajes({ apiKey: 'simulada', viaje }), /se cortó/)
       globalThis.fetch = async () => new Response('sin saldo', { status: 402 })
       await assert.rejects(buscarPasajes({ apiKey: 'simulada', viaje }), /402/)
     } finally { globalThis.fetch = original }

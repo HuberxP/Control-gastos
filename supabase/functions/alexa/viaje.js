@@ -13,13 +13,13 @@ import { enumerar, fechaDicha, fechaVoz, leerTurnos, normalizar, numero, rangoHo
 import { pagoEstimado } from './nomina.js'
 
 export const PASOS_VIAJE = ['viaje_destino', 'viaje_casa', 'viaje_origen', 'viaje_ida', 'viaje_regreso', 'viaje_permiso', 'viaje_buscando', 'viaje_precio']
-export const VIGENCIA_MS = 60_000 // una búsqueda sin terminar después de esto se da por perdida
+export const VIGENCIA_MS = 120_000 // una búsqueda sin terminar después de esto se da por perdida
 const PRECIO_MIN = 10_000, PRECIO_MAX = 20_000_000
 
 const COMUN = {
   deDonde: '¿Desde qué ciudad?',
   cualCasa: '¿En qué ciudad queda su casa?',
-  esperando: 'Todavía estoy buscando los pasajes. ¿Reviso otra vez?',
+  esperando: 'Todavía estoy buscando los pasajes; puede tardar hasta dos minutos. ¿Reviso otra vez?',
   sinPrecio: 'No encontré un precio confiable.',
   fechaMala: 'Esa fecha no me sirve.',
 }
