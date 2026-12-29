@@ -4,11 +4,11 @@
 // Lo que usa de `deps`, además de lo de logica.js:
 //   viajes(): los últimos viajes, del más nuevo al más viejo
 //   crearViaje(viaje): guarda { origen, destino, alias, ida, regreso, transporte } y devuelve { id }
-//   hayBusqueda(): false si no hay clave de Gemini; entonces no se pide permiso, se pregunta el precio
-//   buscarPasajes(id, viaje): lanza la búsqueda en segundo plano; false si no hay clave de Gemini
+//   hayBusqueda(): false si no hay clave de DeepSeek; entonces no se pide permiso, se pregunta el precio
+//   buscarPasajes(id, viaje): lanza la búsqueda en segundo plano; false si no hay clave de DeepSeek
 //   guardarPrecio(id, precio, transporte): el precio que se usó para la cuenta
 //
-// A Gemini solo van la ruta, las fechas y el transporte. La cuenta de si alcanza se hace aquí, sin IA.
+// A DeepSeek solo van la ruta, las fechas y el transporte. La cuenta de si alcanza se hace aquí, sin IA.
 import { enumerar, fechaDicha, fechaVoz, leerTurnos, normalizar, numero, rangoHorario } from './preguntas.js'
 import { pagoEstimado } from './nomina.js'
 
@@ -27,7 +27,7 @@ const TEXTOS = {
   formal: {
     ...COMUN,
     destino: '¿A qué ciudad quiere viajar?', ida: '¿Qué día sale?', regreso: '¿Qué día regresa? Si es solo ida, dígame solo ida.',
-    permiso: '¿Busco los pasajes? A Google solo se envían la ruta y las fechas, no su saldo.',
+    permiso: '¿Busco los pasajes? A DeepSeek solo se envían la ruta y las fechas, no su saldo.',
     precio: 'Si ya averiguó cuánto cuesta el pasaje, dígame el total.', trabaja: 'Tenga en cuenta que trabaja',
     quedan: 'Le quedarían', tiene: 'Tiene', sinPlan: 'El plan de dinero todavía no está activo en la aplicación, así que no puedo decirle si alcanza.', entran: 'le llegarían', confirme: 'Confirme el precio antes de comprar.',
     si: 'Sí alcanza.', justo: 'Alcanza, pero queda justo.', no: 'No alcanza sin tocar lo que ya está apartado. Le conviene dejarlo para después y seguir ahorrando.', sin: 'No tiene viajes guardados.',
@@ -35,7 +35,7 @@ const TEXTOS = {
   cercano: {
     ...COMUN, cualCasa: '¿En qué ciudad queda tu casa?',
     destino: '¿Para dónde vas?', ida: '¿Qué día sales?', regreso: '¿Qué día vuelves? Si es solo ida, dime solo ida.',
-    permiso: '¿Busco los pasajes? A Google solo le mando la ruta y las fechas, no tu saldo.',
+    permiso: '¿Busco los pasajes? A DeepSeek solo le mando la ruta y las fechas, no tu saldo.',
     precio: 'Si ya averiguaste cuánto cuesta el pasaje, dime el total.', trabaja: 'Ojo que trabajas',
     quedan: 'Te quedarían', tiene: 'Tienes', sinPlan: 'El plan de dinero todavía no está activo en la aplicación, así que no puedo decirte si alcanza.', entran: 'te llegarían', confirme: 'Confirma el precio antes de comprar.',
     si: 'Sí alcanza.', justo: 'Alcanza, pero quedas justo.', no: 'No alcanza sin tocar lo que ya está apartado. Mejor déjalo quieto y sigue ahorrando.', sin: 'No tienes viajes guardados.',
@@ -56,7 +56,7 @@ const lugarTras = (texto, prep) => {
   const m = texto.match(new RegExp(`(?:^|\\s)(?:${prep})\\s+(?!(?:las?|los)\\s+(?:una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|\\d)|viajar|comprar|buscar|ver|que\\b|el\\s+(?:\\d|primero|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|pr[oó]ximo))((?:el\\s+|la\\s+)?.+?)${FIN}`, 'iu'))
   return m ? limpiarLugar(m[1]) : null
 }
-// Un nombre de ciudad razonable, o null. Llega de la voz y termina en el texto que lee Gemini.
+// Un nombre de ciudad razonable, o null. Llega de la voz y termina en el texto que lee DeepSeek.
 export function limpiarLugar(texto) {
   const l = String(texto ?? '').replace(/^(?:(?:es|queda|vivo|viajo|voy|salgo|quiero ir|a|para|hacia|desde|de|en)\s+)+/i, '').replace(/[^\p{L}\p{N}\s.'-]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/[.]$/, '')
   return l.length >= 3 && l.length <= 40 && l.split(' ').length <= 5 && !/^\d/.test(l) && !NO_ES_LUGAR.test(normalizar(l)) ? l[0].toUpperCase() + l.slice(1) : null

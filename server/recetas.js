@@ -34,6 +34,14 @@ export function leerJSON(t) {
   try { return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)) } catch { return null }
 }
 
+// Una dirección web sin protocolo, www ni parámetros, para comparar lo que cita la IA con lo que encontró la búsqueda.
+export const pagina = (u) => {
+  try {
+    const x = new URL(u)
+    return x.protocol === 'https:' || x.protocol === 'http:' ? x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') : null
+  } catch { return null }
+}
+
 export function limpiarRecetas(j, cuantas = 3) {
   return lista(j?.recetas).slice(0, cuantas).map((r) => ({
     nombre: texto(r?.nombre, 120),

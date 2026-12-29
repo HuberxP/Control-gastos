@@ -1,7 +1,7 @@
 // Recetas y precios de mercado con DeepSeek. Misma clave y misma verificación de propietario que el Asesor IA.
 // La IA propone; esta función valida la forma de lo que llega y descarta lo que no tenga respaldo.
 import { esPropietario } from './asesor.js'
-import { UNIDADES, ajustarReceta, leerJSON, pedirRecetas, positivo, preguntarIA, texto } from './recetas.js'
+import { UNIDADES, ajustarReceta, leerJSON, pagina, pedirRecetas, positivo, preguntarIA, texto } from './recetas.js'
 
 const ESPERA = 52000 // Netlify corta a los 60 segundos
 export const MAX_PRECIOS = 4 // productos por búsqueda, para terminar dentro de ese tiempo
@@ -18,12 +18,6 @@ Responde solo un JSON, sin texto antes ni después:
 
 const error = (mensaje, status) => Response.json({ error: mensaje }, { status })
 
-const pagina = (u) => {
-  try {
-    const x = new URL(u)
-    return x.protocol === 'https:' || x.protocol === 'http:' ? x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') : null
-  } catch { return null }
-}
 // Direcciones que la búsqueda de verdad visitó o citó (server_tool_calls y annotations), sin mirar el texto de la IA.
 export function fuentes(mensaje) {
   const r = new Set()
