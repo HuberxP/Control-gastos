@@ -96,7 +96,7 @@ export default function Horario() {
         </div>
       </section>
 
-      <section className="tarjeta periodo">
+      <section className="tarjeta clara periodo">
         <div className="periodo-mes">
           <button className="btn-sec" onClick={() => ir(-1)} aria-label="Semana anterior"><ChevronLeft size={18} aria-hidden="true" /></button>
           <div className="semana-titulo"><b>{actual ? 'Esta semana' : `Semana del ${corta(semana[0])}`}</b><small className="tenue">{corta(semana[0])} – {corta(semana[6])}</small></div>

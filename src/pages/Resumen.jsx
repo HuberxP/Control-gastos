@@ -49,7 +49,7 @@ export default function Resumen() {
           )}
         </section>
 
-        <section className="tarjeta">
+        <section className="tarjeta clara">
           <h3>Cuentas</h3>
           <ul className="lista">
             {r.cuentas.map((c) => (
@@ -82,7 +82,7 @@ export default function Resumen() {
       )}
 
       {r.recurrentes.length > 0 && (
-        <section className="tarjeta">
+        <section className="tarjeta clara">
           <h3>Próximos gastos fijos</h3>
           <ul className="lista">
             {r.recurrentes.map((x) => (

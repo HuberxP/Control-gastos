@@ -55,7 +55,7 @@ function Cuentas({ cuentas, recargar }) {
       </div>
       <div className="grid-tarjetas">
         {cuentas.map((c) => (
-          <button key={c.id} className={'tarjeta cuenta-card' + (c.activa ? '' : ' inactiva')} onClick={() => setEditando(c)}>
+          <button key={c.id} className={'tarjeta clara cuenta-card' + (c.activa ? '' : ' inactiva')} onClick={() => setEditando(c)}>
             <BancoLogo banco={c.banco} color={c.color} nombre={c.nombre} size={44} />
             <div className="cuenta-info">
               <b>{c.nombre}</b>
@@ -115,7 +115,7 @@ function Categorias({ categorias, recargar }) {
   const [editando, setEditando] = useState(null)
   const grupo = (tipo) => categorias.filter((c) => c.tipo === tipo)
   const lista = (tipo, titulo) => (
-    <section className="tarjeta">
+    <section className="tarjeta clara">
       <div className="fila-entre">
         <h3>{titulo}</h3>
         <button className="btn-sec" onClick={() => setEditando({ nombre: '', tipo, tope_mensual: '', icono: tipo === 'egreso' ? '🏷️' : '💰', activa: true })}><Plus size={16} aria-hidden="true" /> Agregar</button>

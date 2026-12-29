@@ -55,7 +55,7 @@ export default function Presupuesto() {
       </section>
 
       {sin.length > 0 && (
-        <section className="tarjeta">
+        <section className="tarjeta clara">
           <h3>Categorías sin presupuesto</h3>
           <ul className="lista">
             {sin.map((c) => (

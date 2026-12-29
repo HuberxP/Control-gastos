@@ -286,7 +286,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
       </div>
 
       {cmp.hallazgos.length > 0 && (
-        <section className="tarjeta">
+        <section className="tarjeta clara">
           <h3>Qué revisar</h3>
           <ul className="hallazgos2">
             {cmp.hallazgos.map((h, i) => (
@@ -302,7 +302,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
         </section>
       )}
 
-      <section className="tarjeta">
+      <section className="tarjeta clara">
         <h3>Concepto por concepto</h3>
         <div className="leyenda">{Object.entries(ESTADOS).map(([k, [ic, t]]) => <span key={k} className={'estado-pill ' + k}>{ic} {t}</span>)}</div>
         {devengados.length > 0 && <><h4 className="grupo-titulo">Devengados <span>{money(cmp.totalDev)}</span></h4><ul className="lista-comp2">{devengados.map((f, i) => <Fila key={i} f={f} />)}</ul></>}
@@ -310,7 +310,7 @@ function Resultado({ cmp, infoQ, onVolver }) {
       </section>
 
       {cmp.horas?.length > 0 && (
-        <section className="tarjeta">
+        <section className="tarjeta clara">
           <h3>Horas pagadas vs. marcaciones</h3>
           <p className="tenue">Horas que paga la colilla frente a las de sus marcaciones de {infoQ ? `la ${nombreQuincena(infoQ.q)}` : 'ese periodo'}. Si marcó más, puede faltar pago o la empresa puede usar otras fechas de corte.</p>
           <div className="leyenda"><span className="barra-ley b-colilla" /> Colilla <span className="barra-ley b-marc" /> Sus marcaciones</div>

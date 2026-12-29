@@ -8,7 +8,7 @@ import { tooltip as estiloTooltip, LINEA, NEUTRO, GRILLA, EJE } from '../../lib/
 const compacto = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v)
 const tooltip = { ...estiloTooltip, formatter: (v) => money(v) }
 // Mapa de calor: un solo tono, de apagado a intenso. Los dos más intensos llevan letra oscura.
-const CALOR = [0, 30, 50, 75, 100].map((p) => `color-mix(in srgb, var(--neg) ${p}%, var(--hundido))`)
+const CALOR = [0, 30, 50, 75, 100].map((p) => `color-mix(in srgb, var(--pestana) ${p}%, var(--hundido))`)
 
 // ---------------- Patrimonio neto ----------------
 export function Patrimonio({ d }) {

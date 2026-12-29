@@ -142,7 +142,7 @@ export default function Jornada() {
 
           {res.alertas.map((a) => <p key={a} className="aviso icono-texto"><TriangleAlert size={18} aria-hidden="true" /> {a}</p>)}
 
-          <section className={'tarjeta pago-tarjeta' + (verPago ? ' abierta' : '')}>
+          <section className={'tarjeta clara pago-tarjeta' + (verPago ? ' abierta' : '')}>
             <button type="button" className="pago-cabeza" onClick={() => setVerPago(!verPago)} aria-expanded={verPago} aria-controls="pago-detalle">
               <span className="accion-icono verde"><Banknote size={22} aria-hidden="true" /></span>
               <span className="pago-titulo"><b>Pago estimado</b><small className="tenue">{res.pago.colillas.length > 1 ? 'Colillas' : 'Colilla'} del {res.pago.colillas.map(fechaLarga).join(' y ')}</small></span>
@@ -172,7 +172,7 @@ export default function Jornada() {
             </div>}
           </section>
 
-          <section className="tarjeta">
+          <section className="tarjeta clara">
             <h3>Historial</h3>
             {res.filas.length === 0 && <p className="tenue">No hay turnos registrados en este periodo.</p>}
             <ul className="lista-turnos">

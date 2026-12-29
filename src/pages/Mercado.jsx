@@ -17,7 +17,7 @@ export default function Mercado() {
   return (
     <div className="stack">
       <h2>Despensa y mercado</h2>
-      <div className="pestanas pestanas-ajustes pestanas-naranja">
+      <div className="pestanas pestanas-ajustes">
         {PESTANAS.map(([id, Icono, nombre]) => (
           <button key={id} className={pestana === id ? 'activo' : ''} aria-pressed={pestana === id} onClick={() => setParams({ vista: id }, { replace: true })}><Icono size={18} aria-hidden="true" />{nombre}</button>
         ))}
