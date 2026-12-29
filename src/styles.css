@@ -606,7 +606,7 @@ button, a, summary, label.check, select, .clic { touch-action:manipulation; }
 .btn-link:disabled { opacity:.45; cursor:default; }
 .campo > .campo-fecha { flex:none; }
 .estrella { margin-left:.25rem; vertical-align:-2px; } .falta-favorita { flex:1; min-width:0; display:flex; flex-direction:column; padding:.5rem 0; }
-.receta.elegida { border-color:#b98a10; background:color-mix(in srgb, var(--boton) 28%, var(--card)); box-shadow:0 0 0 1px #b98a10 inset; }
+.receta.elegida { border-color:var(--pos); background:color-mix(in srgb, var(--pos) 10%, var(--card)); box-shadow:0 0 0 1px var(--pos) inset; }
 .nota-receta { display:flex; align-items:flex-start; gap:.25rem; margin-top:2px; } .nota-receta svg { flex:none; margin-top:2px; }
 .pasos-marcar { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.25rem; } .pasos-marcar li { padding:2px .5rem; border-left:3px solid transparent; border-radius:8px; }
 .pasos-marcar .check { align-items:flex-start; gap:.75rem; padding:.5rem 0; font-size:.9375rem; cursor:pointer; } .pasos-marcar input { flex:none; width:22px; height:22px; margin:0; }
