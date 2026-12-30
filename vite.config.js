@@ -32,8 +32,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg}'],
-        // El lector de PDF (pesado) se descarga solo cuando se usa "Comparar Colilla".
-        globIgnores: ['**/pdf-*.js', '**/pdf.worker*'],
+        // Lo pesado se descarga solo cuando se usa: el lector de PDF ("Comparar colilla") y el creador de PDF
+        // ("Exportar PDF" en Jornada), con los módulos opcionales de jsPDF que la app no usa.
+        globIgnores: ['**/pdf-*.js', '**/pdf.worker*', '**/marcacionesPdf-*.js', '**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
       },

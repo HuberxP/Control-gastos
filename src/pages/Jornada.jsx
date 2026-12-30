@@ -16,7 +16,7 @@ import {
   jornadaMaxima, jornadaSemanal, horasDiarias, valorHora, recargoDominical, inicioNocturno, CATEGORIAS, porcentaje, minimoDe, fechaPago,
   reglasDe, porcentajeEmpresa, cambiosDeLey, divisorHora, REGLAS_DEFECTO, CATS_AJUSTABLES,
 } from '../lib/laboral'
-import { Banknote, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardList, Clock, FileSearch, LogIn, LogOut, Pencil, Plus, Scale, Settings, Trash2, TriangleAlert } from 'lucide-react'
+import { Banknote, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardList, Clock, FileDown, FileSearch, LogIn, LogOut, Pencil, Plus, Scale, Settings, Trash2, TriangleAlert } from 'lucide-react'
 import Acciones from '../lib/Acciones'
 import AvisoTurno from '../lib/AvisoTurno'
 
@@ -29,6 +29,8 @@ const nombreMes = (ym) => { const [a, m] = ym.split('-').map(Number); return new
 const moverMes = (ym, n) => { const [a, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
 const fechaCorta = (f) => `${DIAS_LARGOS[diaIso(f) - 1]} ${fechaLarga(f)}`
 const hora12 = (ts) => new Date(ts).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
+
+const tituloPeriodo = (ym, tipo) => `${{ q1: '1ª quincena', q2: '2ª quincena', mes: 'Mes' }[tipo]} · ${cap(nombreMes(ym))}`
 
 export default function Jornada() {
   const hoy = hoyCO()
@@ -48,6 +50,8 @@ export default function Jornada() {
   const [verResumen, setVerResumen] = useState(false)
   const [verReglas, setVerReglas] = useState(false)
   const [verPago, setVerPago] = useState(false)
+  const [exportando, setExportando] = useState(false)
+  const [errorPdf, setErrorPdf] = useState('')
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 15000); return () => clearInterval(t) }, [])
 
   const config = { ...configPorDefecto, ...(cfg.data || {}) }
@@ -71,6 +75,16 @@ export default function Jornada() {
       await recargar(); setAccion(null)
     } catch (e) { setError(e.message.includes('un_turno_abierto') ? 'Ya hay una entrada abierta.' : e.message) }
     setOcupado(false)
+  }
+
+  const exportar = async () => {
+    setErrorPdf(''); setExportando(true)
+    try {
+      const { exportarMarcaciones } = await import('../lib/marcacionesPdf')
+      await exportarMarcaciones({ res, config, rango, titulo: tituloPeriodo(ym, tipo), pago: lineasPago(res.pago, tipo), archivo: `marcaciones-${ym}-${{ q1: 'quincena-1', q2: 'quincena-2', mes: 'mes' }[tipo]}.pdf` })
+      avisar('PDF descargado')
+    } catch { setErrorPdf('No se pudo crear el PDF. Revise su conexión, recargue la aplicación e intente de nuevo.') }
+    setExportando(false)
   }
 
   const enCurso = turno ? Math.round((ahora - new Date(turno.entrada).getTime()) / 60000) : 0
@@ -127,7 +141,11 @@ export default function Jornada() {
         </div>
         <small className="tenue">Del {fechaLarga(rango.desde)} al {fechaLarga(rango.hasta)}</small>
         <PagoDelPeriodo ym={ym} tipo={tipo} desfase={config.desfase_pago ?? 1} />
-        <button className="btn btn-resumen" onClick={() => setVerResumen(true)} disabled={!res}><ClipboardList size={18} aria-hidden="true" /> Resumen {tipo === 'mes' ? 'del mes' : 'de la quincena'}</button>
+        <div className="periodo-acciones">
+          <button className="btn" onClick={() => setVerResumen(true)} disabled={!res}><ClipboardList size={18} aria-hidden="true" /> Resumen</button>
+          <button className="btn-sec" onClick={exportar} disabled={!res || turnos.loading || cfg.loading || exportando}>{exportando ? <span className="giro" aria-hidden="true" /> : <FileDown size={18} aria-hidden="true" />} Exportar PDF</button>
+        </div>
+        {errorPdf && <p className="error">{errorPdf}</p>}
       </section>
 
       {turnos.error && <p className="error">{turnos.error}</p>}
@@ -297,7 +315,7 @@ function FormTurno({ turno, onClose, onSaved }) {
 
 function Resumen({ res, config, rango, tipo, ym, onClose }) {
   const [copiado, setCopiado] = useState(false)
-  const titulo = `${tipo === 'q1' ? '1ª quincena' : tipo === 'q2' ? '2ª quincena' : 'Mes'} · ${cap(nombreMes(ym))}`
+  const titulo = tituloPeriodo(ym, tipo)
   const cats = CATEGORIAS.filter(([k]) => res.tot.min[k] > 0)
   const conSalario = config.salario_base > 0
   const filas = [
