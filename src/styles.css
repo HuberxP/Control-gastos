@@ -321,7 +321,7 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .marcar-bloqueo { color:var(--naranja); font-size:.8125rem; margin:0; max-width:320px; }
 .marcar-ok { color:var(--pos); font-size:.9375rem; margin:0; }
 .segmentado.azul .activo { background:var(--boton); color:var(--sobre-boton); font-weight:500; }
-.btn-resumen { width:100%; }
+.periodo-acciones { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
 .turno-total { display:flex; flex-direction:column; align-items:flex-end; }
 .turno-real { font-size:.75rem; }
 .form-turno { width:min(420px, 100%); gap:.75rem; }
