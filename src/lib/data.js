@@ -178,6 +178,29 @@ export const guardarConfigLaboral = async (c) => {
   return check(await supabase.from('jornada_config').upsert({ ...resto, id: 1, actualizado: new Date().toISOString() }).select().single())
 }
 
+// ---------- Nómina quincenal (src/lib/nomina.js) ----------
+// Todo lo que necesita el cálculo menos las marcaciones: { parametros, opciones, conceptos, ajustes, desfase }.
+export const getNomina = async () => {
+  const [parametros, conceptos, ajustes, config] = await Promise.all([
+    supabase.from('nomina_parametros').select('id,clave,valor,desde'),
+    supabase.from('nomina_conceptos').select('id,nombre,tipo,versiones:nomina_concepto_versiones(id,desde,valor,suma_base,aplica,quincenas,activo)').order('id'),
+    supabase.from('nomina_ajustes').select('concepto_id,quincena,valor'),
+    getConfigLaboral(),
+  ])
+  return { parametros: check(parametros), conceptos: check(conceptos), ajustes: check(ajustes), opciones: config?.nomina ?? {}, desfase: config?.desfase_pago ?? 1 }
+}
+export const guardarParametro = async ({ clave, valor, desde }) =>
+  check(await supabase.from('nomina_parametros').upsert({ clave, valor, desde }, { onConflict: 'clave,desde' }).select('id').single())
+export const borrarParametro = async (id) => check(await supabase.from('nomina_parametros').delete().eq('id', id))
+export const guardarConcepto = async ({ id, nombre, tipo, version }) =>
+  check(await supabase.rpc('guardar_concepto', { p_id: id ?? null, p_nombre: nombre, p_tipo: tipo, p_version: version }))
+export const guardarAjuste = async (concepto_id, quincena, valor) =>
+  check(await supabase.from('nomina_ajustes').upsert({ concepto_id, quincena, valor }, { onConflict: 'concepto_id,quincena' }).select('quincena').single())
+export const borrarAjuste = async (concepto_id, quincena) => check(await supabase.from('nomina_ajustes').delete().eq('concepto_id', concepto_id).eq('quincena', quincena))
+export const cambiarMarcaciones = async (ids, cambios) => check(await supabase.from('marcaciones').update(cambios).in('id', ids))
+export const getColilla = async (quincena) => check(await supabase.from('nomina_colillas').select('pagado').eq('quincena', quincena).maybeSingle())?.pagado ?? {}
+export const guardarColilla = async (quincena, pagado) => check(await supabase.from('nomina_colillas').upsert({ quincena, pagado }).select('quincena').single())
+
 // ---------- Horario planeado (un registro por día) ----------
 export const getHorario = async (desde, hasta) =>
   check(await supabase.from('horario').select('fecha,libre,entrada,salida').gte('fecha', desde).lte('fecha', hasta).order('fecha'))

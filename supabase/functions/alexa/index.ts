@@ -194,10 +194,20 @@ const deps = {
     if (error?.code === 'PGRST202') return null
     return ok({ data, error })
   },
-  configLaboral: async () => ok(await db.from('jornada_config').select('*').maybeSingle()),
+  // Valores, conceptos y ajustes de la nómina, los mismos que lee la app (getNomina en src/lib/data.js).
+  nomina: async () => {
+    const [parametros, conceptos, ajustes, config] = await Promise.all([
+      db.from('nomina_parametros').select('id,clave,valor,desde'),
+      db.from('nomina_conceptos').select('id,nombre,tipo,versiones:nomina_concepto_versiones(id,desde,valor,suma_base,aplica,quincenas,activo)').order('id'),
+      db.from('nomina_ajustes').select('concepto_id,quincena,valor'),
+      db.from('jornada_config').select('nomina,desfase_pago').maybeSingle(),
+    ])
+    const c = ok(config)
+    return { parametros: ok(parametros), conceptos: ok(conceptos), ajustes: ok(ajustes), opciones: c?.nomina ?? {}, desfase: c?.desfase_pago ?? 1 }
+  },
   // Un día de margen antes, como la app, para los turnos que cruzan la medianoche.
   marcaciones: async (desde: string, hasta: string) =>
-    ok(await db.from('marcaciones').select('entrada,salida')
+    ok(await db.from('marcaciones').select('id,entrada,salida,turno,compensatorio')
       .gte('entrada', new Date(Date.parse(`${desde}T00:00:00-05:00`) - 864e5).toISOString()).lte('entrada', `${hasta}T23:59:59-05:00`)),
   // Despensa, lista de compras y recetas: las mismas tablas y funciones de la app.
   despensa: async () => ok(await db.from('despensa').select('nombre,cantidad,unidad,vence,seccion').order('nombre')),

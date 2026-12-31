@@ -8,7 +8,8 @@ import { buscarPasajes, leerRespuesta, pedido } from '../server/viajes.js'
 
 const HOY = '2026-12-28'
 const PLAN = { proximo_pago: '2026-12-31', libre: 600000, faltante: 0 }
-const CONFIG = { salario_base: 2100000, jornada_semanal: 42, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: false, desfase_pago: 1, reglas_pago: { horas_dia: 8 } }
+const VALORES = { salario_mensual: 2100000, transporte_quincena: 0, divisor: 210, horas_dia: 8, jornada_semanal: 42, noche_inicio: 19, noche_fin: 6, recargo_dominical: 90, recargo_nocturno: 35, recargo_nocturno_dominical_empresa: 30, extra_diurna: 25, extra_nocturna: 75, salud: 4, pension: 4, minutos_hora_adicional: 45, extras_semana: 12 }
+const NOMINA = { parametros: Object.entries(VALORES).map(([clave, valor]) => ({ clave, valor, desde: '2026-01-01' })), conceptos: [], ajustes: [], opciones: {}, desfase: 1 }
 const OPCIONES = [{ transporte: 'avion', precio: 480000, empresa: 'Aerolínea A' }, { transporte: 'bus', precio: 260000, empresa: 'Flota B' }]
 const voz = (r) => r.response.outputSpeech.text
 
@@ -18,7 +19,7 @@ function simular({ plan = PLAN, clave = true, demora = 1000, opciones = OPCIONES
   s.deps = {
     ahora: () => reloj, esperar: async (ms) => { reloj += ms }, tono: async () => tono, hoy: () => HOY, hora: () => '15:00',
     estadoPin: async () => (pin ? 'activo' : 'sin_pin'), verificarPin: async (p) => (p === pin ? 'ok' : 'mal'),
-    plan: async () => plan, configLaboral: async () => CONFIG, marcaciones: async () => [],
+    plan: async () => plan, nomina: async () => NOMINA, marcaciones: async () => [],
     horario: async (d, h) => horario.filter((x) => x.fecha >= d && x.fecha <= h),
     catalogos: async () => ({ cuentas: [{ id: 1, nombre: 'Nu' }], categorias: [] }), terceros: async () => [], metas: async () => [],
     resumen: async () => ({ saldo_total: 7, cuentas: [{ nombre: 'Nu', saldo: 7 }], topes: [] }), interpretarIA: async () => null, pendiente: async () => null,
