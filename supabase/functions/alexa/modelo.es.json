@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "ton seis dieciocho",
+      "invocationName": "bolsillo dorado",
       "intents": [
         {
           "name": "PreguntaIntent",
