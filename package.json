@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:nomina": "node scripts/probar-nomina.mjs",
     "test:laboral": "node scripts/probar-laboral.mjs",
     "test:ciclo": "node scripts/probar-ciclo.mjs",
     "test:colilla": "node scripts/probar-colilla.mjs",

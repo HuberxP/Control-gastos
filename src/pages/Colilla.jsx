@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { getConfigLaboral, getMarcaciones, getTonoIA } from '../lib/data'
+import { getMarcaciones, getNomina, getTonoIA } from '../lib/data'
 import { useAsync } from '../lib/useAsync'
 import { money, hoyCO, ddmmaaaa, fechaLarga } from '../lib/format'
 import InputMonto from '../lib/InputMonto'
 import Markdown from '../lib/Markdown'
 import { cap } from '../lib/etiquetas'
-import { configPorDefecto, jornadaSemanal, rangoPeriodo, resumenPeriodo, quincenaPagada, moverQuincena, nombreQuincena } from '../lib/laboral'
+import { jornadaMaxima, rangoPeriodo, quincenaPagada, moverQuincena, nombreQuincena } from '../lib/laboral'
+import { claveQuincena, estimarQuincena, horasParaColilla, rangoMarcaciones, vigente } from '../lib/nomina'
 import { extraerTextoPDF, parsearColilla, clasificar, compararColilla, datosParaIA, TIPOS_CONCEPTO, ES_HORAS, nombreTipo } from '../lib/colilla'
 import { ArrowLeft, CircleCheck, FileText, PenLine, Plus, TriangleAlert, X } from 'lucide-react'
 
@@ -22,9 +23,9 @@ const deClave = (k) => { const [ym, tipo] = k.split('|'); return { ym, tipo } }
 const deDdmm = (t) => { const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : '' }
 
 export default function Colilla() {
-  const cfg = useAsync(getConfigLaboral)
-  // La comparación siempre es contra la ley: las reglas de pago de la empresa no se aplican aquí.
-  const config = { ...configPorDefecto, ...(cfg.data || {}), reglas_pago: {} }
+  // La comparación siempre es contra la ley: de Configuración solo se toman el salario, el auxilio y las horas de los turnos.
+  const cfg = useAsync(getNomina, [], 'nomina')
+  const valorConfig = (clave, f) => (cfg.data ? vigente(cfg.data.parametros, clave, f || hoyCO()) ?? 0 : 0)
   const [params] = useSearchParams()
   const fechaInicial = /^\d{4}-\d{2}-\d{2}$/.test(params.get('fecha') || '') ? params.get('fecha') : hoyCO()
   const [paso, setPaso] = useState('subir') // subir | revisar | resultado
@@ -40,13 +41,13 @@ export default function Colilla() {
   const [infoQ, setInfoQ] = useState(null)
 
   const fecha = deDdmm(fechaTxt)
-  const desfase = config.desfase_pago ?? 1
+  const desfase = cfg.data?.desfase ?? 1
   // Quincena cuyas horas paga esta colilla (según el desfase de la Configuración), salvo que el usuario elija otra.
   const qHoras = qElegida ? deClave(qElegida) : fecha ? quincenaPagada(fecha, desfase) : null
   const opcionesQ = fecha ? [0, 1, 2].map((n) => quincenaPagada(fecha, n)).concat([moverQuincena(quincenaPagada(fecha, 2), -1)]) : []
   const rangoHoras = qHoras ? rangoPeriodo(qHoras.ym, qHoras.tipo) : null
-  const salarioMensual = Number(salario) || Number(config.salario_base) || 0
-  const vh = salarioMensual && fecha ? salarioMensual / (jornadaSemanal(config, fecha) * 5) : 0
+  const salarioMensual = Number(salario) || valorConfig('salario_mensual', fecha)
+  const vh = salarioMensual && fecha ? salarioMensual / (jornadaMaxima(fecha) * 5) : 0
 
   const leerPDF = async (e) => {
     const archivo = e.target.files?.[0]
@@ -65,12 +66,13 @@ export default function Colilla() {
       const sal = p.conceptos.find((c) => /SALARIO|SUELDO/.test(c.nombre) && c.cantidad)
       // El salario de la colilla manda (es lo que la empresa liquida); si difiere de Configuración, se avisa.
       const mensualColilla = sal ? Math.round(sal.valor * 30 / sal.cantidad) : 0
-      const mensual = mensualColilla || Number(config.salario_base) || 0
+      const mensual = mensualColilla || valorConfig('salario_mensual', f)
       setSalario(String(mensual || ''))
-      setAvisoSalario(mensualColilla && config.salario_base && Math.abs(mensualColilla - config.salario_base) > 100
-        ? `El salario de la colilla (${money(mensualColilla)} al mes) es distinto al de su Configuración (${money(config.salario_base)}). Se usa el de la colilla; puede cambiarlo abajo.` : '')
+      const enConfig = valorConfig('salario_mensual', f)
+      setAvisoSalario(mensualColilla && enConfig && Math.abs(mensualColilla - enConfig) > 100
+        ? `El salario de la colilla (${money(mensualColilla)} al mes) es distinto al de su Configuración (${money(enConfig)}). Se usa el de la colilla; puede cambiarlo abajo.` : '')
       setNeto(p.neto != null ? String(p.neto) : '')
-      const v = mensual / (jornadaSemanal(config, f) * 5)
+      const v = mensual / (jornadaMaxima(f) * 5)
       setConceptos(p.conceptos.map((c, i) => ({ id: i, nombre: c.nombre, cantidad: c.cantidad ?? '', valor: c.valor, categoria: clasificar(c, v, f) })))
       setPaso('revisar')
     } catch (err) { setError(err.message) }
@@ -79,12 +81,12 @@ export default function Colilla() {
 
   const aMano = () => {
     setConceptos([
-      { id: 1, nombre: 'Salario', cantidad: 15, valor: Math.round((Number(config.salario_base) || 0) / 2), categoria: 'salario' },
+      { id: 1, nombre: 'Salario', cantidad: 15, valor: Math.round(valorConfig('salario_mensual', fecha) / 2), categoria: 'salario' },
       { id: 2, nombre: 'Auxilio de transporte', cantidad: 15, valor: 0, categoria: 'auxilio' },
       { id: 3, nombre: 'Aporte salud', cantidad: '', valor: 0, categoria: 'salud' },
       { id: 4, nombre: 'Aporte pensión', cantidad: '', valor: 0, categoria: 'pension' },
     ])
-    setSalario(String(config.salario_base || ''))
+    setSalario(String(valorConfig('salario_mensual', fecha) || ''))
     setPaso('revisar')
   }
 
@@ -98,14 +100,14 @@ export default function Colilla() {
     if (!salarioMensual) return setError('Escriba el salario mensual.')
     let horasApp = null
     try {
-      const turnos = await getMarcaciones(rangoHoras.desde, rangoHoras.hasta)
-      const r = resumenPeriodo(turnos, config, { ...rangoHoras, tipo: qHoras.tipo })
-      if (r.filas.length) horasApp = r.tot.min
+      const r = rangoMarcaciones(rangoHoras)
+      const e = estimarQuincena({ ...(cfg.data ?? await getNomina()), marcaciones: await getMarcaciones(r.desde, r.hasta) }, claveQuincena(qHoras))
+      if (e.turnos.length) horasApp = horasParaColilla(e)
     } catch { /* sin marcaciones: se compara solo contra la ley */ }
     setCmp(compararColilla({
       conceptos: conceptos.map((c) => ({ ...c, cantidad: c.cantidad === '' ? null : Number(c.cantidad), valor: Number(c.valor) || 0 })),
-      salarioMensual, jornadaSemanal: jornadaSemanal(config, fecha), fecha, neto: neto === '' ? null : Number(neto), horasApp,
-      auxilioActivo: config.auxilio_transporte,
+      salarioMensual, jornadaSemanal: jornadaMaxima(fecha), fecha, neto: neto === '' ? null : Number(neto), horasApp,
+      auxilioActivo: valorConfig('transporte_quincena', fecha) > 0,
     }))
     setInfoQ({ fecha, q: qHoras, rango: rangoHoras })
     setPaso('resultado')
@@ -159,7 +161,7 @@ export default function Colilla() {
             </div>
             {qHoras && <p className="aviso-suave">La colilla del <b>{fechaLarga(fecha)}</b> paga las horas extra y recargos de la <b>{nombreQuincena(qHoras)}</b> ({fechaLarga(rangoHoras.desde)} al {fechaLarga(rangoHoras.hasta)}). Con esas marcaciones se comparan las horas.</p>}
             {avisoSalario && <p className="aviso">{avisoSalario}</p>}
-            {vh > 0 && <small className="tenue">Valor hora ordinaria: {money(Math.round(vh))} (salario ÷ {jornadaSemanal(config, fecha) * 5} h).</small>}
+            {vh > 0 && <small className="tenue">Valor hora ordinaria: {money(Math.round(vh))} (salario ÷ {jornadaMaxima(fecha) * 5} h).</small>}
           </section>
 
           <section className="tarjeta">

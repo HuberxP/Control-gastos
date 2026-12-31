@@ -19,7 +19,8 @@ const RESUMEN = {
 const turno = (fecha, entrada, salida) => ({ fecha, libre: !entrada, entrada, salida })
 const HORARIO = [turno('2026-12-21', '06:00', '14:00'), turno('2026-12-22', '06:00', '14:00'), turno('2026-12-23', '06:00', '14:00'), turno('2026-12-24', '13:30', '21:00'), turno('2026-12-25'), turno('2026-12-26', '22:00', '06:00'), turno('2026-12-27')]
 
-const CONFIG = { salario_base: 2100000, jornada_semanal: 42, dias_laborales: [1, 2, 3, 4, 5, 6], pausa_min: 0, auxilio_transporte: false, desfase_pago: 1, reglas_pago: { horas_dia: 8 } }
+const VALORES = { salario_mensual: 2100000, transporte_quincena: 0, divisor: 210, horas_dia: 8, jornada_semanal: 42, noche_inicio: 19, noche_fin: 6, recargo_dominical: 90, recargo_nocturno: 35, recargo_nocturno_dominical_empresa: 30, extra_diurna: 25, extra_nocturna: 75, salud: 4, pension: 4, minutos_hora_adicional: 45, extras_semana: 12 }
+const NOMINA = { parametros: Object.entries(VALORES).map(([clave, valor]) => ({ clave, valor, desde: '2026-01-01' })), conceptos: [], ajustes: [], opciones: {}, desfase: 1 }
 const marca = (dia, entrada, salida) => ({ entrada: `${dia}T${entrada}:00-05:00`, salida: `${dia}T${salida}:00-05:00` })
 const MARCACIONES = [marca('2026-11-30', '06:00', '18:00'), marca('2026-12-01', '06:00', '16:00'), marca('2026-12-02', '06:00', '15:00'), marca('2026-12-17', '06:00', '15:00')]
 
@@ -30,7 +31,7 @@ const RECETAS = [receta(2, 'Lentejas caseras', [ing('Lentejas', 500, 'g', 'alace
 const NUEVAS = [receta(3, 'Arroz con pollo', [ing('Arroz', 300, 'g'), ing('Pollo', 500, 'g'), ing('Cebolla', 1)]), receta(4, 'Tortilla de huevo', [ing('Huevo', 3)])]
 
 // Simula la base y un DeepSeek que tarda `demora` ms, con un reloj falso.
-function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, config = CONFIG, plan = null, cierre = null, despensa = DESPENSA, compras = [], recetas = RECETAS, demoraRecetas = 2000, fallaRecetas = false, preparadas = [], horario = HORARIO } = {}) {
+function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono = 'formal', fallaRegistro = false, pin = null, nomina = NOMINA, plan = null, cierre = null, despensa = DESPENSA, compras = [], recetas = RECETAS, demoraRecetas = 2000, fallaRecetas = false, preparadas = [], horario = HORARIO } = {}) {
   let reloj = Date.parse('2026-12-23T22:00:00Z')
   const s = { filas, aIA: [], ia: null, envios: 0, tonoEnviado: null, guardados: [], verificados: [], borrados: [], cambiados: [], recetas: structuredClone(recetas), compras: structuredClone(compras), pedidos: [], ajustes: [], listas: [], respuestaIA: { respuesta: 'Sí, a 180 grados.' }, recientes: [
     { id: 9, fecha: '2026-12-23', tipo: 'egreso', monto: '50000', categoria: 'Comidas', cuenta: 'Nu' },
@@ -60,7 +61,7 @@ function simular({ demora = 1000, falla = false, enviados = 0, filas = [], tono 
     recientes: async (tipo) => s.recientes.filter((m) => !tipo || m.tipo === tipo),
     borrar: async (m) => { s.borrados.push(m); return !s.cambio },
     cambiarMonto: async (m, monto) => { s.cambiados.push([m.id, monto]); return !s.cambio },
-    configLaboral: async () => config,
+    nomina: async () => nomina,
     marcaciones: async (desde, hasta) => { s.rangoTurnos = [desde, hasta]; return MARCACIONES },
     horario: async (desde, hasta) => horario.filter((d) => d.fecha >= desde && d.fecha <= hasta),
     deudas: async () => [
@@ -901,11 +902,11 @@ const casos = {
     const s = simular()
     const di = async (t) => voz(await s.preguntar(t))
     // Extras de la 1.ª quincena: 2 h + 1 h diurnas = 3 × 10.000 × 1,25 = 37.500; neto = 1.087.500 − 8 %. La de noviembre y la del 17 no entran.
-    assert.equal(await di('cuánto me van a pagar esta quincena'), 'Para el pago del 31 de diciembre le llegarían unos 1001000 pesos, ya con descuentos. Incluye 3 horas extra y 37500 pesos por extras y recargos de la primera quincena de diciembre. Es un estimado, sin contar prima ni novedades.')
-    assert.deepEqual(s.rangoTurnos, ['2026-12-01', '2026-12-31'])
+    assert.equal(await di('cuánto me van a pagar esta quincena'), 'Para el pago del 31 de diciembre le llegarían unos 1001000 pesos, ya con descuentos. Incluye 3 horas extra y 37500 pesos por extras y recargos de la primera quincena de diciembre. Es una estimación, no es liquidación oficial.')
+    assert.deepEqual(s.rangoTurnos, ['2026-11-30', '2027-01-04'])
     assert.equal(await di('cuántas horas extras he hecho'), 'En esta quincena lleva 1 hora extra, que se pagarían el 15 de enero. Para el pago del 31 de diciembre cuentan las de la primera quincena de diciembre: 3 horas extra.')
     assert.match(await di('cuántas horas he trabajado'), /lleva 9 horas trabajadas, 1 hora extra/)
-    assert.match(voz(await simular({ config: null }).preguntar('cuánto me llega de quincena')), /falta el salario base/)
+    assert.match(voz(await simular({ nomina: { ...NOMINA, parametros: [] } }).preguntar('cuánto me llega de quincena')), /falta el salario/)
     s.deps.hoy = () => '2027-01-20' // sin turnos marcados
     assert.match(await di('cuánto me llega de quincena'), /pago del 31 de enero .*No hay turnos marcados en la primera quincena de enero/)
   },

@@ -11,7 +11,7 @@
 //   hoy(), hora(): fecha y hora ('HH:MM') en Colombia
 //   horario(desde, hasta): días planeados, por fecha
 //   plan(): resultado de plan_dinero(), o null si esa función no existe todavía
-//   configLaboral(), marcaciones(desde, hasta): para estimar la quincena
+//   nomina(), marcaciones(desde, hasta): para estimar la quincena
 //   estadoPin(): 'sin_pin', 'activo' o 'bloqueado'; verificarPin(pin): 'ok', 'mal' o 'bloqueado'
 //   recientes(tipo): últimos gastos e ingresos registrados, del más nuevo al más viejo (sin deudas ni transferencias)
 //   borrar(mov), cambiarMonto(mov, monto): devuelven false si el movimiento ya no existe o cambió

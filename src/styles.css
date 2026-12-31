@@ -30,6 +30,9 @@ input, select, textarea { width:100%; background:var(--hundido); color:var(--txt
 input::placeholder, textarea::placeholder { color:var(--tenue); opacity:.8; }
 input[type=checkbox] { width:auto; accent-color:var(--boton); } input[type=color] { width:48px; padding:2px; height:38px; }
 label { display:flex; flex-direction:column; gap:.25rem; font-size:.8125rem; color:var(--tenue); }
+.dias { display:flex; gap:.25rem; flex-wrap:wrap; }
+.dia { flex:1; min-width:42px; padding:.5rem .25rem; border-radius:10px; border:1px solid var(--borde2); background:var(--hundido); color:var(--tenue); font:inherit; cursor:pointer; }
+.dia.activo { background:var(--acento-suave); border-color:var(--acento); color:var(--txt); font-weight:500; }
 label.check { flex-direction:row; align-items:center; gap:.5rem; color:var(--txt); }
 .btn, .btn-sec, .btn-peligro { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:42px; padding:.5rem 1rem; border:1px solid transparent; border-radius:10px; font:inherit; font-weight:500; line-height:1.2; cursor:pointer; text-decoration:none; white-space:nowrap; transition:background .15s, border-color .15s, transform .1s; }
 .btn:active, .btn-sec:active, .btn-peligro:active, .accion:active { transform:scale(.98); }
@@ -293,24 +296,7 @@ details.opcional summary { cursor:pointer; color:var(--tenue); font-size:.8125re
 .lista-pago dt { color:var(--tenue); }
 .lista-pago dd { margin:0; font-variant-numeric:tabular-nums; }
 .lista-pago .total dt, .lista-pago .total dd { color:var(--txt); font-weight:600; }
-.detalle-recargos { margin:.5rem 0; }
-.detalle-recargos summary { cursor:pointer; color:var(--acento); }
-.tabla-recargos { width:100%; border-collapse:collapse; margin:.5rem 0; font-size:.9375rem; }
-.tabla-recargos th, .tabla-recargos td { text-align:left; padding:.25rem .25rem; border-bottom:1px solid var(--borde); }
-.tabla-recargos th { color:var(--tenue); font-weight:500; font-size:.75rem; }
-.lista-turnos { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
-.turno { display:grid; grid-template-columns:1fr auto auto; grid-template-areas:'dia total editar' 'horas horas editar' 'chips chips editar'; gap:.25rem .75rem; padding:.75rem 0; border-bottom:1px solid var(--borde); align-items:center; }
-.turno:last-child { border-bottom:0; }
-.turno.abierto { background:color-mix(in srgb, var(--pos) 5%, transparent); }
-.turno-dia { grid-area:dia; display:flex; gap:.5rem; align-items:center; }
-.turno-horas { grid-area:horas; color:var(--tenue); font-size:.9375rem; }
-.turno-total { grid-area:total; }
-.turno-chips { grid-area:chips; display:flex; gap:.25rem; flex-wrap:wrap; align-items:center; }
-.turno-chips:empty { display:none; }
 .btn-icono { display:grid; place-items:center; color:var(--txt); grid-area:editar; background:var(--hundido); border:1px solid var(--borde); border-radius:10px; width:38px; height:38px; cursor:pointer; }
-.dias { display:flex; gap:.25rem; flex-wrap:wrap; }
-.dia { flex:1; min-width:42px; padding:.5rem .25rem; border-radius:10px; border:1px solid var(--borde2); background:var(--hundido); color:var(--tenue); font:inherit; cursor:pointer; }
-.dia.activo { background:var(--acento-suave); border-color:var(--acento); color:var(--txt); font-weight:500; }
 label.check { flex-direction:row; align-items:center; gap:.5rem; }
 
 /* ---------- Jornada: ajustes 23 dic ---------- */
@@ -322,8 +308,6 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .marcar-ok { color:var(--pos); font-size:.9375rem; margin:0; }
 .segmentado.azul .activo { background:var(--boton); color:var(--sobre-boton); font-weight:500; }
 .periodo-acciones { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
-.turno-total { display:flex; flex-direction:column; align-items:flex-end; }
-.turno-real { font-size:.75rem; }
 .form-turno { width:min(420px, 100%); gap:.75rem; }
 .bloque-marca { border:0; padding:0; margin:0; min-width:0; display:flex; flex-wrap:wrap; gap:.5rem; }
 .bloque-marca legend { padding:0 0 .25rem; font-weight:500; font-size:.8125rem; }
@@ -348,13 +332,9 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .ampm button.activo { background:var(--acento); color:var(--sobre-acento); }
 .grid-config { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.75rem; }
 .grid-config > * { min-width:0; }
-.form-config .input-dinero.input-monto input { font-size:1.125rem; min-width:0; width:100%; }
-.form-config .input-dinero.input-monto span { font-size:1.125rem; }
 .input-dinero { min-width:0; }
-.resumen-periodo .tabla-recargos td:last-child, .resumen-periodo .tabla-recargos th:last-child { text-align:right; }
 @media (max-width:760px) {
   .grid-config { grid-template-columns:1fr; }
-  .form-config .input-dinero.input-monto input { font-size:1.125rem; }
 }
 
 /* ---------- Comparar colilla ---------- */
@@ -396,7 +376,6 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 }
 
 /* ---------- Colilla ↔ quincena (23 dic) ---------- */
-.pago-periodo { display:flex; flex-direction:column; gap:.5rem; padding:.75rem .75rem; border-radius:10px; background:var(--info-suave); border:1px solid color-mix(in srgb, var(--info) 40%, transparent); color:var(--txt); font-size:.9375rem; }
 .btn-chico { min-height:36px; padding:.25rem .75rem; font-size:.8125rem; }
 .pasos { list-style:none; margin:0; padding:0; display:flex; gap:.5rem; }
 .pasos li { flex:1; display:flex; align-items:center; justify-content:center; gap:.5rem; padding:.5rem .25rem; border-radius:10px; background:var(--hundido); border:1px solid var(--borde); color:var(--tenue); font-size:.8125rem; font-weight:500; }
@@ -406,22 +385,40 @@ label.check { flex-direction:row; align-items:center; gap:.5rem; }
 .pasos li.hecho span { background:var(--pos); color:var(--sobre-color); }
 .comp-nota { grid-column:1; }
 
-/* Reglas de pago */
-.form-reglas { max-width: 640px; }
-.form-reglas fieldset { border: 1px solid var(--borde); border-radius: 12px; padding: 12px .75rem; margin: 0 0 .75rem; display: grid; gap: 8px; }
-.form-reglas legend { font-weight: 500; padding: 0 .5rem; }
-.tabla-reglas { width: 100%; border-collapse: collapse; font-size: .9375rem; }
-.tabla-reglas th, .tabla-reglas td { padding: .5rem 4px; border-bottom: 1px solid var(--borde); text-align: left; }
-.tabla-reglas td:nth-child(2) { color: var(--tenue); white-space: nowrap; }
-.tabla-reglas input { width: 90px; }
-.tabla-reglas tr.distinto td:first-child { color: var(--naranja); font-weight: 500; }
-.reglas-conceptos { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
-.concepto-fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 38px; grid-template-areas: 'nombre tipo valor cuando quitar' 'check check check check .'; gap: .5rem; align-items: center; padding: 8px; background: var(--hundido); border: 1px solid var(--borde); border-radius: 10px; }
-.concepto-fila > * { min-width: 0; }
-.cf-nombre { grid-area: nombre; } .cf-tipo { grid-area: tipo; } .cf-valor { grid-area: valor; } .cf-cuando { grid-area: cuando; } .cf-check { grid-area: check; font-size: .8125rem; } .cf-quitar { grid-area: quitar; }
-.concepto-fila .input-dinero input { min-width: 0; width: 100%; font-size: .9375rem; }
-@media (max-width: 640px) {
-  .concepto-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px; grid-template-areas: 'nombre nombre quitar' 'tipo valor valor' 'cuando cuando cuando' 'check check check'; }
+/* ---------- Nómina quincenal ---------- */
+.solo-lector { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.tabla-pago, .tabla-comparar, .tabla-dias { width:100%; border-collapse:collapse; font-size:.9375rem; }
+:is(.tabla-pago, .tabla-comparar, .tabla-dias) :is(th, td) { text-align:left; padding:.5rem; border-bottom:1px solid var(--borde); vertical-align:top; }
+:is(.tabla-pago, .tabla-comparar, .tabla-dias) th { color:var(--tenue); font-weight:500; font-size:.75rem; }
+:is(.tabla-pago, .tabla-comparar) :is(th, td):not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+:is(.tabla-pago, .tabla-comparar) .total td { font-weight:600; background:var(--fila-b); }
+.tabla-pago td small { display:block; }
+.concepto-ajustar { text-align:left; min-height:32px; } .concepto-ajustar svg { vertical-align:-1px; }
+.tabla-comparar .input-dinero { max-width:150px; margin-left:auto; } .tabla-comparar .input-dinero input { min-width:0; width:100%; text-align:right; }
+.tabla-dias .chip { margin-left:0; } .td-dia .chip, .td-turno .chip { margin-left:.5rem; }
+.td-dia, .td-marcas, .td-turno { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.td-tipos > * { margin:0 .25rem .25rem 0; } .td-tipos > small { display:block; }
+.compensatorio { flex-direction:row; align-items:center; flex-wrap:wrap; gap:.5rem; } .compensatorio select { width:auto; min-height:38px; }
+.tabla-dias .btn-icono + .btn-icono { margin-top:.25rem; }
+.avisos-nomina { list-style:none; margin:0; display:flex; flex-direction:column; gap:.5rem; } .avisos-nomina li { display:flex; gap:.5rem; } .avisos-nomina svg { flex:none; margin-top:3px; }
+.historial { list-style:none; margin:.5rem 0 0; padding:0; display:flex; flex-direction:column; gap:.25rem; }
+.historial li { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; padding:.25rem 0; background:none; border:0; } .historial .btn-icono { margin-left:auto; }
+.concepto-info { display:flex; flex-direction:column; gap:.25rem; min-width:0; flex:1; } .concepto-info summary { cursor:pointer; color:var(--acento); font-size:.8125rem; }
+.config-nomina .lista .btn-icono { flex:none; } .config-nomina .plegable-cabeza + div { display:flex; flex-direction:column; gap:.75rem; } .config-nomina .plegable-cabeza + div > * { margin-top:0; margin-bottom:0; }
+.config-nomina .lista .al-final { white-space:nowrap; } .historial li > b { margin:0; } .historial small { text-align:left; }
+:is(.tabla-pago, .tabla-comparar) td:last-child:not(:has(.rango)), .pago-neto strong:not(:has(.rango)), .rango > span, .tabla-pago .chip { white-space:nowrap; } .rango > span { display:inline-block; }
+.turno-nuevo { align-items:flex-end; }
+@media (max-width:760px) {
+  .tabla-dias, .tabla-dias tbody { display:block; } .tabla-dias thead { display:none; }
+  .tabla-dias tr { display:grid; grid-template-columns:1fr auto 38px; grid-template-areas:'dia turno editar' 'marcas adicional editar' 'tipos tipos tipos'; gap:.25rem .75rem; padding:.75rem 0; border-bottom:1px solid var(--borde); align-items:center; }
+  .tabla-dias td { padding:0; border:0; }
+  .td-dia { grid-area:dia; } .td-marcas { grid-area:marcas; color:var(--tenue); } .td-turno { grid-area:turno; text-align:right; } .td-adicional { grid-area:adicional; justify-self:end; } .td-tipos { grid-area:tipos; } .td-editar { grid-area:editar; }
+  :is(.tabla-pago, .tabla-comparar) { font-size:.8125rem; } :is(.tabla-pago, .tabla-comparar) :is(th, td) { padding:.5rem .25rem; }
+  .tabla-pago .chip { display:block; width:fit-content; margin-left:0; } .td-dia { white-space:normal; } .td-turno .chip { display:block; width:fit-content; margin-left:auto; }
+  .tabla-comparar, .tabla-comparar tbody { display:block; } .tabla-comparar thead tr, .tabla-comparar tbody tr { display:grid; grid-template-columns:1fr 118px 1fr; align-items:center; border-bottom:1px solid var(--borde); padding:.25rem 0; }
+  .tabla-comparar :is(td, th) { border:0; } .tabla-comparar thead, .tabla-comparar thead tr { display:grid; } .tabla-comparar :is(td, th):first-child { grid-column:1 / -1; font-weight:500; padding-bottom:0; } .tabla-comparar th:first-child { display:none; }
+  .tabla-comparar :is(td, th):nth-child(2) { text-align:left; } .tabla-comparar .total { background:var(--fila-b); } .tabla-comparar .input-dinero span { display:none; }
+  .pago-cabeza:has(.rango) { flex-wrap:wrap; } .pago-cabeza:has(.rango) .pago-neto { order:1; width:100%; align-items:flex-start; }
 }
 
 /* ---------- Resultado de colilla v2 (23 dic) ---------- */

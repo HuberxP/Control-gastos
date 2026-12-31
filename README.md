@@ -65,6 +65,16 @@ npx netlify dev              # frontend + función del asesor
 - **Nómina anticipada:** si hay un ingreso con categoría «Nómina» en los 5 días previos al pago, el plan pasa a la quincena siguiente.
 - Requiere `supabase/migrations/20261225_plan_dinero.sql`. Pruebas: `supabase/pruebas/escenarios_plan_dinero.sql`.
 
+## Jornada y nómina quincenal
+
+- **Cálculo** (`src/lib/nomina.js`, funciones puras, sin IA ni base de datos): limpia las marcas, asigna el turno programado, cuenta horas adicionales, clasifica cada hora, calcula horas ley y liquida la quincena. Lo usan Jornada, el PDF, la revisión de colilla y Alexa. Es una estimación, no una liquidación oficial.
+- **Configuración** (`/jornada/configuracion`): ningún valor de pago está en el código. Salario, divisor, recargos y aportes tienen fecha de vigencia (`nomina_parametros`). Los ingresos y descuentos guardan una versión por cambio (`nomina_concepto_versiones`), que nunca se edita ni se borra: en cada quincena vale la última guardada entre las que ya rigen. `nomina_ajustes` cambia un valor en una sola quincena.
+- **Quincenas:** se identifican por los días trabajados: `2026-12-1` es del 1 al 15 y `2026-12-2`, del 16 al último día.
+- **Compensatorio:** se marca en cada domingo o festivo. Mientras no se sepa, el pago es un rango de mínimo a máximo.
+- **Horas ley:** regla por confirmar con nómina.
+- **Colilla:** «Comparar con colilla» muestra la diferencia entre lo pagado y lo estimado; «Revisar colilla» lee el PDF y lo compara con la ley (`src/lib/laboral.js` y `src/lib/colilla.js`).
+- Requiere `supabase/migrations/20261231_nomina.sql` antes de publicar la app o la función de Alexa. Pruebas: `npm run test:nomina` y `supabase/pruebas/escenarios_nomina.sql`. El repositorio es público: las pruebas usan datos simulados, y las cifras reales se leen de un archivo privado con `NOMINA_REAL`.
+
 ## Predicción de turnos
 
 - **Horario → Predecir Turnos** calcula los días sin horario según el ciclo de tres semanas (de sábado a viernes): descanso → 12 h de día → 12 h de noche. Muestra la estimación y solo se guarda si se confirma; nunca reemplaza días ya guardados.
@@ -106,7 +116,7 @@ npx netlify dev              # frontend + función del asesor
 - **Corregir:** «borra el último gasto», «borra el gasto de 20 mil», «corrige el último gasto a 15 mil». Lee el movimiento completo y solo cambia si se confirma con un sí. Un movimiento a la vez; no toca deudas ni transferencias.
 - **Cierre de quincena:** «¿cómo cerró la quincena?», «¿cómo voy en esta quincena?». Lee `cierre_quincena()`, igual que la app.
 - **PIN:** se crea en Ajustes → Aplicación. Alexa lo pide una vez por conversación antes de decir cifras o registrar; el horario queda libre. La base guarda solo el hash y bloquea 15 minutos tras 3 intentos fallidos.
-- **Trabajo:** «¿qué días me toca trabajar?», «¿cuándo me toca descanso?», «¿cuánto me van a pagar esta quincena?», «¿cuántas horas extras llevo?». El pago usa el mismo cálculo de Jornada (`src/lib/laboral.js`), así que al desplegar hay que incluir ese archivo.
+- **Trabajo:** «¿qué días me toca trabajar?», «¿cuándo me toca descanso?», «¿cuánto me van a pagar esta quincena?», «¿cuántas horas extras llevo?». El pago usa el mismo cálculo de Jornada (`src/lib/nomina.js` y `src/lib/laboral.js`), así que al desplegar hay que incluir esos archivos.
 - **Tono:** usa el que se elige en la app (Ajustes → Perfil IA, `ajustes.tono_ia`): formal o cercano.
 - **Tiempo:** Alexa espera unos 8 segundos. Si DeepSeek tarda más, el análisis se guarda y se lee después.
 

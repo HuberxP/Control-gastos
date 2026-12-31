@@ -18,9 +18,10 @@ const Ajustes = cargarPagina(() => import('./pages/Ajustes'))
 const Planificacion = cargarPagina(() => import('./pages/Planificacion'))
 const Jornada = cargarPagina(() => import('./pages/Jornada'))
 const Colilla = cargarPagina(() => import('./pages/Colilla'))
+const ConfigNomina = cargarPagina(() => import('./pages/ConfigNomina'))
 const Horario = cargarPagina(() => import('./pages/Horario'))
 const Mercado = cargarPagina(() => import('./pages/Mercado'))
-const PAGINAS = [Resumen, Movimientos, Deudas, Planificacion, Jornada, Horario, Mercado, Analisis, Asesor, Ajustes, Colilla]
+const PAGINAS = [Resumen, Movimientos, Deudas, Planificacion, Jornada, Horario, Mercado, Analisis, Asesor, Ajustes, Colilla, ConfigNomina]
 
 // Menú por grupos: [título, [ruta, etiqueta, ícono][]]
 const NAV = [
@@ -128,6 +129,7 @@ export default function App() {
           <Route path="/planificacion" element={<Planificacion />} />
           <Route path="/jornada" element={<Jornada />} />
           <Route path="/jornada/colilla" element={<Colilla />} />
+          <Route path="/jornada/configuracion" element={<ConfigNomina />} />
           <Route path="/horario" element={<Horario />} />
           <Route path="/jornada/horario" element={<Navigate to="/horario" replace />} />
           <Route path="/mercado" element={<Mercado />} />
